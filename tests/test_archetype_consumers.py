@@ -689,7 +689,7 @@ def test_component_composition_gets_new_snapshot_identity_only_when_fabric_chang
 
 @pytest.mark.parametrize("key", HANDOFF_BASELINES)
 def test_nominal_handoff_preservation_under_python_311_summation(key, monkeypatch):
-    import epsm_data.nominal as nominal
+    import epsm_data.catalogue.handover as nominal
 
     def historical_sum(items, start=0):
         result = start

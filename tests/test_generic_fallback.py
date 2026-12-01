@@ -9,7 +9,7 @@ from epsm_data import (
     archetype_to_dict,
     validate_nominal_handover,
 )
-from epsm_data.classification import ERAS, ZONES, states_for_era
+from epsm_data.catalogue.keys import ERAS, ZONES, states_for_era
 
 from epsm.catalogue_application import resolve_building_archetype
 from epsm.catalogue_release import core_inputs

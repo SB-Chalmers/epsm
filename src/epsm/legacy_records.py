@@ -1007,7 +1007,7 @@ def _single_family_later_build(record, policy, year, renovation_state, overrides
     Returns (component_states, component_sources), or None when the rule does not apply.
     Applies only to single-family SE.06 in the existing state with no caller-chosen components.
     """
-    from epsm_data.classification import era_for_year
+    from epsm_data.catalogue.keys import era_for_year
 
     if (
         not policy.single_family_se06_later_build
@@ -1045,7 +1045,7 @@ def _school_earlier_build(record, policy, year, renovation_state, overrides, rec
 
     Applies only to the existing state with no caller-chosen components.
     """
-    from epsm_data.classification import era_for_year
+    from epsm_data.catalogue.keys import era_for_year
 
     enabled = {
         BuildingType.SCHOOL: policy.school_se06_earlier_build,
@@ -1197,7 +1197,7 @@ class EPSMBuilding:
                 "assumed" if "construction_year" in overrides else "reported",
             )
             # SE.07 has one catalogue configuration; older eras default to existing.
-            from epsm_data.classification import era_for_year
+            from epsm_data.catalogue.keys import era_for_year
 
             if era_for_year(int(year)) == "SE.07":
                 if renovation_state is not None:
