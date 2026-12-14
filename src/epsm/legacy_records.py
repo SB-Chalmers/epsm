@@ -214,9 +214,34 @@ class ModelPolicy:
 
 
 class ModelAssemblyError(ValueError):
+    """The record could not become a model; ``receipt`` says which step failed."""
+
     def __init__(self, message, receipt):
         self.receipt = receipt
         super().__init__(message)
+
+
+class EnergyPlusUnavailableError(RuntimeError):
+    """EnergyPlus 24.2 cannot be found or started, so the preflight compile cannot run.
+
+    This is a problem with the computer, not with the building record, so it is not a
+    ``ModelAssemblyError`` and ``from_records`` stops at the first record instead of
+    failing every building in turn.
+    """
+
+
+def _preflight_compiler(energyplus):
+    """Core's EnergyPlus compiler, or a clear error when the executable is unavailable."""
+    from epsm_core.compiler import EnergyPlusCompiler
+
+    try:
+        return EnergyPlusCompiler(energyplus)
+    except (FileNotFoundError, PermissionError, ValueError, OSError) as error:
+        raise EnergyPlusUnavailableError(
+            "EnergyPlus executable not found or not usable for the preflight compile; "
+            "set ENERGYPLUS_EXE to EnergyPlus 24.2, pass energyplus=, or pass "
+            f"preflight=False to assemble without compiling ({error})"
+        ) from error
 
 
 def _positive(value):
@@ -339,6 +364,7 @@ def _ventilation(record, policy, receipt, override):
         if override not in {"S", "F", "FT", "FTX"}:
             raise ValueError("Ventilation must be S, F, FT or FTX")
         _field(receipt, "ventilation", override, "assumed", "Caller-supplied ventilation topology")
+        receipt.fields["ventilation"]["ventilation_source"] = "caller"
         return override
     observed = _observed_systems(record)
     result = observed.ventilation if observed else None
@@ -367,6 +393,7 @@ def _ventilation(record, policy, receipt, override):
                 + ("recovery carried by the heat pump's COP" if result == "F" else "no heat-pump heating carrier")
             )
         _field(receipt, "ventilation", result, "reported_raw_mapping")
+        receipt.fields["ventilation"]["ventilation_source"] = "epc"
     else:
         result = policy.ventilation_by_type[record.type.value]
         status = observed.ventilation_status if observed else "unavailable"
@@ -379,6 +406,9 @@ def _ventilation(record, policy, receipt, override):
             + ("; with catalogue templates the era's default template sets the airflow"
                if policy.catalogue_templates else ""),
         )
+        # With catalogue templates, _ventilation_template replaces this with the
+        # system the era's template actually runs.
+        receipt.fields["ventilation"]["ventilation_source"] = "type_default"
     return result
 
 
@@ -766,6 +796,22 @@ def _ventilation_template(record, policy, receipt, ventilation, era, state, over
     identifier = ventilation_template_id(record.type.value, era, state, ventilation if reported else None)
     airflow = dict(ventilation_templates()[identifier].values["airflow"])
     receipt.identities["ventilation_template"] = identifier
+    # The receipt names the system that actually runs, not the type default that
+    # stood in before the template was chosen.
+    topology = airflow["topology"]
+    record_field = receipt.fields["ventilation"]
+    if state == "advanced":
+        source = "renovation_package"
+    elif not reported:
+        source = "era_default"
+    else:
+        source = record_field.get("ventilation_source")
+    if topology != record_field.get("model_value") or source != record_field.get("ventilation_source"):
+        if not reported:
+            record_field["type_default"] = record_field.get("model_value")
+        elif state == "advanced":
+            record_field["existing_system"] = record_field.get("model_value")
+        record_field.update(model_value=topology, ventilation_source=source)
     _field(
         receipt,
         "ventilation_template",
@@ -952,8 +998,46 @@ def _operation(
             "Natural ventilation uses the source normal-use outdoor-air timetable "
             "as an equivalent-flow assumption, not a pressure-driven airflow model"
         )
+    receipt.identities.setdefault("airflow_rules", {})[name] = _airflow_rule(
+        air, profile, topology, measured=total is not None
+    )
     source = profile.profile_id + (" + " + dhw.profile_id if name == "residential" else "")
     return use, air, source
+
+
+def _schedule_mean(schedule):
+    """Annual mean of a Core schedule's fractions."""
+    values = schedule.annual_values if schedule.annual_values is not None else schedule.values
+    return math.fsum(values) / len(values)
+
+
+def _airflow_rule(air, profile, topology, *, measured):
+    """Which outdoor-air rule a programme uses, with its rates, for the receipt.
+
+    A self-draught (S) programme takes its natural exchange from the programme's
+    normal-use outdoor-air flow and keeps that flow's timetable, so an office or school
+    is ventilated only in occupied hours. With measured stock operation the exchange
+    comes from a measured total air change instead. Mechanical systems keep the
+    programme's flow and timetable.
+    """
+    if topology == "S":
+        rule = "measured_total_air_change" if measured else "normal_use_flow_in_active_hours"
+        active = air.natural_exchange_ach
+        schedule = air.natural_exchange_fraction
+    else:
+        rule = "mechanical_normal_use_flow"
+        active = None
+        schedule = air.mechanical_vent_fraction
+    mean = _schedule_mean(schedule)
+    return {
+        "topology": topology,
+        "rule": rule,
+        "profile": profile.profile_id,
+        "natural_exchange_ach_when_active": active,
+        "natural_exchange_ach_annual_mean": None if active is None else active * mean,
+        "mechanical_vent_l_s_m2": air.mechanical_vent_l_s_m2,
+        "active_fraction_annual_mean": mean,
+    }
 
 
 def _context(record, policy, receipt, geometry, rows):
@@ -1117,6 +1201,9 @@ class EPSMBuilding:
         preflight=True,
         energyplus=None,
     ):
+        # The preflight compile needs EnergyPlus. Check for it before assembly, so a
+        # missing executable is not reported as a broken model.
+        compiler = _preflight_compiler(energyplus) if preflight else None
         receipt = deepcopy(record.receipt)
         try:
             if isinstance(policy, str):
@@ -1138,14 +1225,12 @@ class EPSMBuilding:
                 raise ValueError("EPC temporal conflict requires review")
             from epsm_core import (
                 BuildingSpec,
-                FoundationSpec,
                 ProgramBlend,
                 ProgramComponent,
                 ScheduleSpec,
                 UnconditionedExchangeSpec,
                 ZoneUseSpec,
             )
-            from epsm_core.compiler import EnergyPlusCompiler
             from epsm_core.specs.provenance import ProvenanceSpec, SourceRecord
 
             from .catalogue_application import resolve_building_archetype
@@ -1217,6 +1302,14 @@ class EPSMBuilding:
             else:
                 _field(receipt, "atemp_m2", area, "reported_raw_mapping")
             ventilation = _ventilation(record, policy, receipt, overrides.get("ventilation"))
+            # Only an observed or caller-supplied system goes to the catalogue; otherwise
+            # Data applies the era default, the same system the airflow template runs.
+            observed_ventilation = (
+                ventilation
+                if receipt.fields["ventilation"]["ventilation_source"] in {"caller", "epc"}
+                or not policy.catalogue_templates
+                else None
+            )
             zone = overrides.get("climate_zone", policy.catalogue_climate_zone)
             receipt.assumptions.append(
                 f"Catalogue climate classification {zone}; default is an explicit classification assumption, not geographic inference"
@@ -1230,7 +1323,7 @@ class EPSMBuilding:
                 category=record.type.value,
                 construction_year=int(year),
                 climate_zone=zone,
-                ventilation=ventilation,
+                ventilation=observed_ventilation,
                 default_state=renovation_state,
                 component_states=component_states,
                 component_sources=component_sources,
@@ -1243,7 +1336,7 @@ class EPSMBuilding:
                     category=record.type.value,
                     construction_year=policy.school_earlier_build_donor_year,
                     climate_zone=zone,
-                    ventilation=ventilation,
+                    ventilation=observed_ventilation,
                     default_state="existing",
                     tabula_reference_area_m2=area,
                     conditioned_volume_m3=geometry.conditioned_volume_m3,
@@ -1488,7 +1581,7 @@ class EPSMBuilding:
                 for name in ("epsm", "epsm_db", "epsm_core", "epsm_data")
             }
             if preflight:
-                _, compiled = EnergyPlusCompiler(energyplus).compile(spec)
+                _, compiled = compiler.compile(spec)
                 receipt.identities["compilation"] = {
                     "run_id": compiled.run_id,
                     "spec_sha256": compiled.spec_sha256,

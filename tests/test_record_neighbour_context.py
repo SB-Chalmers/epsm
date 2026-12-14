@@ -131,10 +131,10 @@ def test_policy_version_six_has_context_on_by_default():
 
 def test_cleaned_neighbour_never_overlaps_target():
     """A lake neighbour (relative coordinates) whose cleaned outline crept 0.002 m2 over a school."""
+    from epsm_core.specs.geometry import Footprint
     from shapely.geometry import Polygon
 
     from epsm._context import context_spec
-    from epsm_core.specs.geometry import Footprint
 
     target = Footprint(exterior=((-28.031, -0.996), (21.234, -20.487), (29.363, 0.271), (-22.72, 20.831)))
     rows = [{"id": "n1", "height_m": 12.14, "geometry": 'MULTIPOLYGON (((-61.260 10.234, -43.518 67.449, -18.151 62.229, -18.220 61.957, -12.661 60.550, -17.269 42.345, -22.720 20.831, -28.031 -0.996, -61.260 10.234)))'}]

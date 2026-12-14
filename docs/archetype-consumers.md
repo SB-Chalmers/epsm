@@ -66,6 +66,34 @@ and generic programmes have no adopted measured value and keep normal use, and t
 receipt or the profile's notes say so. Measured energy also includes terms the model
 does not simulate: `epsm_data.select_epc_comparison_terms` gives those values.
 
+## Self-draught airflow
+
+A self-draught (S) building has no fan, so the `ubem_v1` route turns each
+programme's normal-use outdoor-air flow into an equivalent natural air change and
+keeps that flow's timetable:
+
+```text
+natural exchange (ACH) = flow (l/s per m² Atemp) × Atemp × 3.6 / conditioned volume
+```
+
+For offices and schools the Sveby flow runs only in occupied hours, so the exchange
+does too. The Sveby office timetable is active for about 31 % of the year's hours,
+so an SE.01 self-draught office with 0.77 ACH while occupied averages about 0.24 ACH. Earlier versions used a constant
+0.50 ACH around the clock, so office heating changes noticeably per building when
+compared with those runs. Residential programmes run their flow all day. This is an
+equivalent-flow assumption, not a pressure-driven airflow model. With
+`ModelPolicy(operating_standard="measured")`, a programme that has a measured total
+air change uses that instead (see above).
+
+The receipt records the rule each programme used under
+`receipt.identities["airflow_rules"]`: the topology, the rule name
+(`normal_use_flow_in_active_hours`, `measured_total_air_change` or
+`mechanical_normal_use_flow`), the profile, the exchange while active, its annual
+mean and the active fraction. `receipt.fields["ventilation"]` names the system that
+actually runs and says where it came from in `ventilation_source`: `epc`, `caller`,
+`era_default` (the catalogue's era template, with the building type's default kept
+as `type_default`), `renovation_package` or `type_default` (catalogue templates off).
+
 ## Existing stock scenarios
 
 `epsm.legacy_records.EPSMBuilding.from_record` retains its explicit `ubem_v1`
