@@ -80,6 +80,29 @@ likely reasons. Energy results gain `floor_areas`, `annual_delivered_energy_kwh_
 `space_heating_demand_kwh_m2`, all per m² of the reference area (Atemp on the record
 route). Geometry and absolute results are unchanged (#57).
 
+## One self-draught rule on both routes
+
+`Building.apply_archetype` used Data's self-draught template as given: a constant 0.5 ACH.
+The record route used the programme's normal-use flow on the building's own volume and
+timetable. The catalogue route now uses the record route's rule, so the same building gets
+the same natural exchange either way. Self-draught buildings built from the catalogue
+change: their exchange now follows their own Atemp-to-volume ratio instead of a fixed
+2.5 m room height, and office and school exchange follows the occupied hours. Record-route
+results are unchanged (#120).
+
+## Fewer rejected runs
+
+These changes were merged after 0.8.0rc1 for an rc2 that was never published:
+
+- Neighbours placed by EPSM no longer creep back over the target after their outline is
+  cleaned, and short edges left by that clip are removed. Core used to reject these
+  models with "Context building … overlaps target geometry" or near-coincident vertices.
+- `EPSMBuilding.simulate` turns on Core's context-shadow retry
+  (`recover_context_shadows=True`) unless the caller turns it off. It acts only after a
+  shadow-capacity rejection and records any approximation.
+- Receipts, docs and comments describe each change in plain words instead of internal
+  version numbers.
+
 ## Version from package metadata
 
 `epsm.__version__` is read from the installed package metadata, so it always matches

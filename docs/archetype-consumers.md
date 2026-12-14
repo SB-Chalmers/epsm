@@ -68,9 +68,14 @@ does not simulate: `epsm_data.select_epc_comparison_terms` gives those values.
 
 ## Self-draught airflow
 
-A self-draught (S) building has no fan, so the `ubem_v1` route turns each
-programme's normal-use outdoor-air flow into an equivalent natural air change and
-keeps that flow's timetable:
+A self-draught (S) building has no fan, so EPSM turns each programme's normal-use
+outdoor-air flow into an equivalent natural air change and keeps that flow's
+timetable. The record route (`ubem_v1`) and the catalogue route
+(`Building.apply_archetype`) use this same rule. Data's `epsm.ventilation.S`
+template states it at a fixed 2.5 m room height (0.5 ACH); EPSM uses the building's
+own volume instead. On the catalogue route the rule needs geometry and a
+load-reference area; until both are set the template's 0.5 ACH stays, and the
+application report says so.
 
 ```text
 natural exchange (ACH) = flow (l/s per m² Atemp) × Atemp × 3.6 / conditioned volume
