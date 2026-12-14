@@ -1,7 +1,7 @@
 """Optional native construction integration checks."""
 import math
 
-from epsm_data.nominal import validate_nominal_handover
+from epsm_data import validate_nominal_handover
 
 
 def validate_native_handover(bundle):
