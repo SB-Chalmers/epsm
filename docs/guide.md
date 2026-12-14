@@ -65,6 +65,32 @@ has a switch that restores the earlier behaviour. The module was called
 `epsm.legacy_records` before the December 2026 release. That name still works and
 warns.
 
+## Floor area and Atemp (record route)
+
+A record model has two floor areas, and both are reported:
+
+- **EPC Atemp**, the heated floor area measured inside the outer walls. Internal
+  gains, ventilation and infiltration flows are set per m² of Atemp, and per-m²
+  results use it.
+- **Model floor area**, footprint × storeys on the outer outline. The envelope is
+  built on this outline, so it is normally about 12 % larger than Atemp even when
+  the model is right.
+
+The geometry is never shrunk to Atemp and results are never rescaled. Instead,
+`receipt.identities["floor_area_reconciliation"]` lists both areas, their ratio,
+the ratio after the expected 0.88 net-to-gross factor
+(`ModelPolicy.atemp_net_to_gross_area`), where each component's storey count came
+from (`epc`, `override`, `height` or `area_check`) and, when the rest is more than
+15 % off, the likely reasons, with a quality note. Storeys inferred from height are
+the most common cause.
+
+On the results, `evaluation.energy.floor_areas` gives the reference and model areas,
+and `annual_delivered_energy_kwh_m2` and `space_heating_demand_kwh_m2` are per m² of
+the reference area (Atemp on the record route, or the building's
+`load_reference_area_m2`; the model area when neither is set). Core's own
+`*_eui_kwh_m2` scalars are per m² of model floor area; compare buildings with the
+Atemp-based values.
+
 ## Storeys from stored heights (record route)
 
 `EPSMBuilding.from_record` uses the EPC storey count (`EgenAntalPlan`) when it gives a

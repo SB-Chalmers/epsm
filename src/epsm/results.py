@@ -121,6 +121,32 @@ class EnergyResult(_FrozenJSON):
             else None
         )
 
+    @property
+    def floor_areas(self):
+        """Reference (Atemp) and model floor areas in m2, or None for older saved results.
+
+        See ``epsm.energy.floor_areas``. Per-m² values use ``reference_m2``.
+        """
+        return self.diagnostics.get("floor_areas")
+
+    def _per_reference_m2(self, value):
+        areas = self.floor_areas
+        if value is None or not areas:
+            return None
+        return value / areas["reference_m2"]
+
+    @property
+    def annual_delivered_energy_kwh_m2(self):
+        """Annual delivered energy per m² of reference area (EPC Atemp on the record route)."""
+        return self._per_reference_m2(self.annual_delivered_energy_kwh)
+
+    @property
+    def space_heating_demand_kwh_m2(self):
+        """Annual space-heating demand per m² of reference area (EPC Atemp on the record route)."""
+        if not self.annual:
+            return None
+        return self._per_reference_m2(self.scalars.get("space_heating_demand_kwh"))
+
     def summary(self):
         """Inspect calculation boundaries and completeness without hourly arrays."""
         return dict(
@@ -130,6 +156,9 @@ class EnergyResult(_FrozenJSON):
             boundary=self.boundary,
             requirements=self.requirements,
             annual_delivered_energy_kwh=self.annual_delivered_energy_kwh,
+            annual_delivered_energy_kwh_m2=self.annual_delivered_energy_kwh_m2,
+            space_heating_demand_kwh_m2=self.space_heating_demand_kwh_m2,
+            floor_areas=self.floor_areas,
         )
 
     def __repr__(self):

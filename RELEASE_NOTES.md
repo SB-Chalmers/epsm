@@ -61,6 +61,15 @@ with Core's `climate_from_epw`. Pass an EPW path; an existing `WeatherReference`
 works, and its year and checksum are kept. The receipt's weather identity has the same
 keys as before. The `database` extra now includes `smhi2epw` (#128).
 
+## Atemp and model floor area side by side
+
+Record models report EPC Atemp and the model's floor area together in
+`receipt.identities["floor_area_reconciliation"]`, with the ratio after an expected 0.88
+net-to-gross factor, the source of each storey count and, when more than 15 % is left, the
+likely reasons. Energy results gain `floor_areas`, `annual_delivered_energy_kwh_m2` and
+`space_heating_demand_kwh_m2`, all per m² of the reference area (Atemp on the record
+route). Geometry and absolute results are unchanged (#57).
+
 ## Version from package metadata
 
 `epsm.__version__` is read from the installed package metadata, so it always matches

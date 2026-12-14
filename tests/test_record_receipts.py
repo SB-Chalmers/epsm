@@ -159,3 +159,60 @@ def test_record_weather_is_read_with_smhi2epw_not_the_database(weather, tmp_path
     copy.write_text("not an epw\n")
     with pytest.raises(ValueError, match="Weather file rejected"):
         lr._record_weather(copy, 2023)
+
+
+def test_atemp_and_model_area_are_reported_side_by_side(weather):
+    # Atemp 90 m2 on a 10 m x 10 m one-storey model: 0.9, within 0.88 ± 15 %.
+    building, receipt = _assemble(weather, year=1977)
+    areas = receipt.identities["floor_area_reconciliation"]
+    assert areas["atemp_m2"] == 90 and areas["model_conditioned_floor_area_m2"] == 100
+    assert areas["atemp_to_model_ratio"] == pytest.approx(0.9)
+    assert areas["residual_after_net_to_gross"] == pytest.approx(0.9 / 0.88)
+    assert areas["storey_sources"] == ["epc"]
+    assert areas["likely_reasons"] == [] and not areas["geometry_scaled"]
+    assert building.spec.geometry.conditioned_floor_area_m2 == 100  # not shrunk
+
+
+def test_large_atemp_gap_is_flagged_with_its_likely_cause(weather):
+    # No EPC storey count and a 6 m body: two storeys from height, so Atemp 90 m2
+    # against 200 m2 of model floor.
+    record = replace(_legacy_record(1977), type=db.BuildingType("multi_family"))
+    record.heights[0]["representative_height_m"] = 6
+    record.heights[0]["eave_height_m"] = 6
+    observations = [o for o in record.observations if o["source_field"] != "EgenAntalPlan"]
+    record = replace(record, observations=tuple(observations))
+    _, receipt = lr.EPSMBuilding.from_record(record, weather=weather, preflight=False)
+    areas = receipt.identities["floor_area_reconciliation"]
+    assert areas["storey_sources"] == ["height"]
+    assert areas["atemp_to_model_ratio"] == pytest.approx(0.45)
+    assert any("too many" in reason for reason in areas["likely_reasons"])
+    assert any("net-to-gross" in note for note in receipt.quality)
+
+
+def test_energy_intensities_use_the_reference_area():
+    from epsm.results import EnergyResult
+
+    result = EnergyResult(
+        engine="test",
+        scalars={"space_heating_demand_kwh": 9000.0},
+        hourly={},
+        units={},
+        diagnostics={
+            "floor_areas": {
+                "reference_m2": 90.0,
+                "model_m2": 100.0,
+                "reference_to_model_ratio": 0.9,
+                "reference_basis": "load_reference",
+            }
+        },
+        artifacts={},
+        delivered_by_carrier={"district_heat": 9900.0},
+    )
+    assert result.space_heating_demand_kwh_m2 == pytest.approx(100.0)
+    assert result.annual_delivered_energy_kwh_m2 == pytest.approx(110.0)
+    assert result.summary()["floor_areas"]["model_m2"] == 100.0
+    older = EnergyResult(
+        engine="test", scalars={}, hourly={}, units={}, diagnostics={}, artifacts={},
+        delivered_by_carrier={},
+    )
+    assert older.floor_areas is None and older.annual_delivered_energy_kwh_m2 is None
