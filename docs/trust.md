@@ -1,0 +1,80 @@
+# How far can I trust this?
+
+Every row of an `evaluate()` result carries three kinds of information about
+itself: what it covers, what was assumed and which inputs produced it. Read them
+with `results.table("trust")`, or in the export.
+
+## Status
+
+| Status | Meaning |
+| --- | --- |
+| `complete` | Energy, climate impact and cost are all calculated from stated inputs |
+| `incomplete` | At least one part could not be calculated. The other parts are valid |
+| `not applicable` | No measure of the package fits this building |
+| `not ready` | The building lacks inputs the engine needs. `missing` lists them |
+| `failed` | The energy run stopped. `missing` holds the reason |
+
+A missing value is shown as a dash and stored as empty, never as zero. A total
+is given only when every part of it is known. For example, when the removed
+windows have no waste-treatment factor, the row keeps its operational impact
+(`carbon_b6_kgco2e`) but has no `carbon_total_kgco2e`.
+
+## Coverage
+
+Each part of a row is `covered`, `incomplete` or `excluded`:
+
+| Column | Part |
+| --- | --- |
+| `coverage_energy` | Annual delivered energy from the engine |
+| `coverage_carbon_a1_a5` | Production, transport and installation of the work |
+| `coverage_carbon_b4` | Replacements within the period |
+| `coverage_carbon_b6` | Operational energy over the period |
+| `coverage_carbon_c` | Removal and waste treatment of what the work took out |
+| `coverage_investment` | Cost of the work |
+| `coverage_energy_cost` | Cost of delivered energy |
+| `coverage_replacement_cost` | Cost of replacements within the period |
+
+`excluded` means you chose not to count the part, for example with
+`replacements=False`. `incomplete` means a needed input is missing, and the
+`missing` column names it: the product and factor, the measure without a cost
+estimate, or the carrier without a price.
+
+With the public catalogue alone, expect package rows to be incomplete. It has no
+public cost estimates for most measures and lacks some waste-treatment and
+equipment climate factors. Supply your own catalogue with
+`evaluate(..., renovations=...)`, or limit what is counted with
+`assessment={...}`; the row then states the narrower scope.
+
+## Assumptions
+
+The `assumptions` column lists what was assumed for the row:
+
+- Building inputs the source did not state, such as Atemp taken as 88 % of the
+  gross floor area, the storey height, the archetype's window share, the heating
+  supply and the fan power.
+- The engine and its modelling choices, such as the RC ground and airflow
+  policies.
+- The design outdoor temperature used to size a heat pump, when it was derived
+  from the weather file.
+- How factors and prices were supplied and that they were held constant.
+
+Buildings made from footprints and archetypes are typical buildings of their
+type and age. Use their results to compare packages and to learn the workflow.
+Do not read them as predictions for the real address.
+
+## Engines
+
+Both engines calculate space heating and fan electricity for the same building
+description. RC is fast and suits comparisons across many buildings and
+packages. EnergyPlus is the detailed reference. On the sample buildings the two
+agree within about 15 % on delivered energy, and they rank the packages in the
+same order. To see the difference for your buildings, run both and compare.
+
+## Provenance
+
+`provenance_id` identifies the inputs of a row: the building states, the energy
+runs, the assessment settings and the package versions. Two rows with the same
+ID were calculated from the same inputs. `evaluation_id` names the saved energy
+run in the `directory` you gave, so a row can be traced back to its engine
+output. The export's settings sheet records the engine, period, factors, prices
+and package versions for the whole result.

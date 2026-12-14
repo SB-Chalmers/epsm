@@ -16,7 +16,15 @@ readme = "README.md"
 rc = ["epsm_rc>=0.12.0"]
 database = ["epsm_db>=0.6.0", "smhi2epw>=1.4.0,<2"]
 workflows = ["epsm_workflows>=0.5.0"]
-examples = ["nbclient>=0.10", "nbformat>=5", "ipykernel>=6", "matplotlib>=3.8"]
+examples = [
+  "nbclient>=0.10",
+  "nbformat>=5",
+  "ipykernel>=6",
+  "matplotlib>=3.8",
+  "pandas>=2",
+  "openpyxl>=3.1",
+  "epsm_core[gis]",
+]
 all = [
   "epsm_rc>=0.12.0",
   "epsm_db>=0.6.0",

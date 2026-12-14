@@ -1,0 +1,475 @@
+# SPDX-License-Identifier: MIT
+# Copyright (c) 2026 EPSM Development contributors
+# License: See LICENSE at the project root.
+"""Portfolio, packages, evaluate() and its results, with actual RC runs."""
+
+import csv
+import json
+import os
+from importlib.resources import files
+
+import pytest
+
+pytest.importorskip("epsm_rc")
+from shapely.geometry import box
+
+import epsm
+from epsm import Portfolio, RenovationPackage, StagedPackage
+from epsm.portfolio_results import COLUMNS, PortfolioResults
+
+FACTORS = {"district_heat": 0.056, "electricity": 0.037}
+PRICES = {"district_heat": 1.1, "electricity": 1.8}
+
+
+@pytest.fixture(scope="module")
+def weather():
+    return epsm.Weather.from_epw(files("epsm_rc") / "data/epw/goteborg.epw")
+
+
+def _items():
+    return [
+        dict(
+            footprint=box(0, 0, 12, 9),
+            category="single_family",
+            construction_year=1975,
+            storeys=2,
+            storey_height_m=2.7,
+            identifier="house",
+        ),
+        dict(
+            footprint=box(0, 0, 30, 12),
+            category="multi_family",
+            construction_year=1955,
+            storeys=3,
+            storey_height_m=2.8,
+            identifier="block",
+        ),
+    ]
+
+
+@pytest.fixture(scope="module")
+def portfolio(weather):
+    return Portfolio.from_archetypes(_items(), weather=weather)
+
+
+@pytest.fixture(scope="module")
+def packages():
+    envelope = RenovationPackage.standard("envelope")
+    heat_pump = RenovationPackage.standard("heat_pump")
+    staged = StagedPackage(
+        "Envelope, then heat pump", [(2027, envelope), (2035, heat_pump)]
+    )
+    return envelope, heat_pump, staged
+
+
+@pytest.fixture(scope="module")
+def results(portfolio, packages, tmp_path_factory):
+    return portfolio.evaluate(
+        packages,
+        engine="rc",
+        period=(2027, 2076),
+        factors=FACTORS,
+        prices=PRICES,
+        directory=tmp_path_factory.mktemp("runs"),
+    )
+
+
+def test_packages_validate_and_suggest_the_next_step():
+    package = RenovationPackage("Walls", ["insulate_wall.stone_wool_100"])
+    assert "try building.evaluate" in repr(package)
+    assert RenovationPackage.standard("envelope").measures[1] == (
+        "insulate_roof.attic_loose_glass_wool_200",
+        "insulate_roof.roof_stone_wool_board_150",
+    )
+    with pytest.raises(ValueError, match="at least one measure"):
+        RenovationPackage("Empty", [])
+    with pytest.raises(ValueError, match="repeat"):
+        RenovationPackage("Twice", ["a.b", "a.b"])
+    with pytest.raises(ValueError, match="choose one of"):
+        RenovationPackage.standard("everything")
+    with pytest.raises(ValueError, match="must increase"):
+        StagedPackage("Backwards", [(2035, package), (2027, package)])
+    with pytest.raises(ValueError, match="whole calendar year"):
+        StagedPackage("Offset", [(8.5, package)])
+    staged = StagedPackage("Later", [(2030, package)])
+    assert staged.years == (2030,) and "2030: Walls" in repr(staged)
+
+
+def test_unknown_measure_is_refused_before_any_simulation(portfolio, tmp_path):
+    typo = RenovationPackage("Typo", ["insulate_wall.stone_wool_1000"])
+    with pytest.raises(ValueError, match="did you mean insulate_wall.stone_wool_100"):
+        portfolio.evaluate([typo], directory=tmp_path)
+    assert not list(tmp_path.iterdir())
+
+
+def test_portfolio_from_archetypes_is_ready_and_states_its_assumptions(portfolio):
+    assert len(portfolio) == 2 and portfolio["house"].identifier == "house"
+    assert "try .check()" in repr(portfolio)
+    for engine in ("rc", "energyplus"):
+        report = portfolio.check(engine=engine)
+        assert report.ready and "next: portfolio.evaluate" in repr(report)
+    notes = portfolio.assumptions["block"]
+    assert any("Atemp" in note for note in notes)
+    assert any("Window share" in note for note in notes)
+    assert any("district heat" in note for note in notes)
+    assert portfolio["block"].load_reference_area_m2 == pytest.approx(
+        0.88 * 30 * 12 * 3
+    )
+
+
+def test_portfolio_from_authored_buildings_and_its_checks(weather, portfolio):
+    draft = epsm.Building(identifier="draft")
+    mixed = Portfolio(
+        [portfolio["house"], draft],
+        weather=weather,
+        assumptions={"draft": ["An empty draft"]},
+    )
+    report = mixed.check()
+    assert not report.ready and "see .table()" in repr(report)
+    assert report.table()[1]["ready"] == "no" and report.table()[1]["to_fix"]
+    assert mixed.assumptions["draft"] == ("An empty draft",)
+    with pytest.raises(ValueError, match="unique"):
+        Portfolio([portfolio["house"], portfolio["house"]], weather=weather)
+    with pytest.raises(TypeError, match="epsm.Building"):
+        Portfolio(["house"], weather=weather)
+    assert not draft.check(engine="rc")
+
+
+def test_portfolio_from_stock_records_and_skipped_records(weather):
+    db = pytest.importorskip("epsm_db")
+    from datetime import date
+
+    from epsm_db.enums import BuildingType
+
+    def record(identifier, facts, storeys="3", atemp="950"):
+        return db.BuildingRecord(
+            "source",
+            identifier,
+            BuildingType.RESIDENTIAL_MULTIFAMILY,
+            box(0, 0, 30, 12),
+            facts,
+            certificates=(
+                {
+                    "certificate_id": "c",
+                    "certificate_date": date(2024, 1, 1),
+                    "date_status": "verified",
+                    "subject_count": 1,
+                    "loaded_building_count": 1,
+                    "matching_status": "fully_matched",
+                },
+            ),
+            observations=tuple(
+                {
+                    "certificate_id": "c",
+                    "source_field": name,
+                    "raw_values": [value],
+                    "mapping_status": "verified",
+                }
+                for name, value in (("EgenAntalPlan", storeys), ("EgenAtemp", atemp))
+            ),
+        )
+
+    stock = [record("r1", {"construction_year": 1962}), record("r2", {})]
+    built = Portfolio.from_stock(stock, weather=weather)
+    assert [b.identifier for b in built] == ["r1"]
+    assert built.skipped == (
+        {"building": "r2", "reason": "the record has no construction year"},
+    )
+    assert "1 records skipped" in repr(built)
+    assert built["r1"].load_reference_area_m2 == 950
+    assert any("Storey height 3 m assumed" in note for note in built.assumptions["r1"])
+    assert built.check().ready
+
+
+def test_evaluate_gives_baseline_then_one_row_per_package_and_stage(results, packages):
+    assert results.buildings == ("house", "block")
+    assert results.packages == tuple(package.name for package in packages)
+    rows = results.filter(building="block").rows
+    assert [(r["package"], r["stage"], r["year"]) for r in rows] == [
+        ("Baseline", 0, 2027),
+        ("Envelope", 1, 2027),
+        ("Heat pump", 1, 2027),
+        ("Envelope, then heat pump", 1, 2027),
+        ("Envelope, then heat pump", 2, 2035),
+    ]
+    baseline, envelope, heat_pump, stage_1, stage_2 = rows
+    assert baseline["status"] == "complete"
+    assert envelope["delivered_kwh"] < baseline["delivered_kwh"]
+    assert envelope["energy_saving_kwh"] == pytest.approx(
+        baseline["delivered_kwh"] - envelope["delivered_kwh"]
+    )
+    # The staged package's first stage is the same state as the envelope package.
+    assert stage_1["delivered_kwh"] == envelope["delivered_kwh"]
+    assert stage_2["delivered_kwh"] < heat_pump["delivered_kwh"]
+    assert set(heat_pump["delivered_by_carrier"]) == {"electricity"}
+    assert "PortfolioResults(2 buildings × 3 packages, 10 rows" in repr(results)
+
+
+def test_baseline_carbon_and_cost_follow_from_energy_by_hand(results):
+    baseline = results.filter(building="block", package="Baseline")[0]
+    heat = baseline["delivered_by_carrier"]["district_heat"]
+    assert baseline["carbon_b6_kgco2e"] == pytest.approx(heat * 0.056 * 50)
+    assert baseline["carbon_total_kgco2e"] == pytest.approx(heat * 0.056 * 50)
+    assert baseline["energy_cost_per_year"] == pytest.approx(heat * 1.1)
+    assert baseline["global_cost"] == pytest.approx(heat * 1.1 * 50)
+    assert baseline["delivered_kwh_m2"] == pytest.approx(
+        heat / baseline["reference_area_m2"]
+    )
+
+
+def test_staged_energy_carbon_uses_each_state_from_its_year(results):
+    baseline, _, _, stage_1, stage_2 = results.filter(building="block").rows
+    after = stage_2["delivered_by_carrier"]["electricity"]
+    expected = (
+        stage_1["delivered_by_carrier"]["district_heat"] * 0.056 * 8
+        + after * 0.037 * 42
+    )
+    assert stage_2["carbon_b6_kgco2e"] == pytest.approx(expected, rel=1e-6)
+
+
+def test_measure_that_does_not_fit_is_marked_not_applicable_and_skipped(results):
+    envelope = results.filter(building="block", package="Envelope")[0]
+    assert any(
+        note.startswith("insulate_roof.attic_loose_glass_wool_200")
+        for note in envelope["not_applicable"]
+    )
+    assert "insulate_wall.stone_wool_100" in envelope["measures"]
+    assert "seal_envelope.renovated_joints" in envelope["measures"]
+
+
+def test_package_with_no_fitting_measure_gets_a_not_applicable_row(portfolio, tmp_path):
+    attic = RenovationPackage(
+        "Attic only", ["insulate_roof.attic_loose_glass_wool_200"]
+    )
+    rows = portfolio.evaluate([attic], factors=FACTORS, directory=tmp_path).rows
+    row = next(
+        r for r in rows if r["package"] == "Attic only" and r["building"] == "house"
+    )
+    assert row["status"] == "not applicable" and row["delivered_kwh"] is None
+    assert row["carbon_total_kgco2e"] is None and row["not_applicable"]
+
+
+def test_every_row_carries_coverage_assumptions_and_provenance(results):
+    ids = set()
+    for row in results:
+        assert set(row["coverage"]) == {
+            "energy",
+            "carbon_a1_a5",
+            "carbon_b4",
+            "carbon_b6",
+            "carbon_c",
+            "investment",
+            "energy_cost",
+            "replacement_cost",
+        }
+        assert any("RC" in note for note in row["assumptions"])
+        assert any("Atemp" in note for note in row["assumptions"])
+        assert len(row["provenance_id"]) == 16
+        ids.add(row["provenance_id"])
+        assert row["energy_boundary"] == "space_heating_and_fans"
+    assert len(ids) == len(results)
+
+
+def test_missing_values_are_none_with_a_reason_never_zero(results):
+    heat_pump = results.filter(building="house", package="Heat pump")[0]
+    assert heat_pump["status"] == "incomplete"
+    assert heat_pump["coverage"]["carbon_a1_a5"] == "incomplete"
+    assert heat_pump["carbon_a1_a5_kgco2e"] is None
+    assert heat_pump["carbon_total_kgco2e"] is None
+    assert heat_pump["investment"] is None and heat_pump["global_cost"] is None
+    assert any("heat_pump.air_water_unit" in reason for reason in heat_pump["missing"])
+    assert any(reason.startswith("Cost:") for reason in heat_pump["missing"])
+    assert heat_pump["carbon_b6_kgco2e"] > 0  # what is known stays visible
+
+
+def test_without_factors_or_prices_energy_carbon_and_cost_stay_incomplete(
+    portfolio, packages, tmp_path, monkeypatch
+):
+    from epsm import evaluate as module
+
+    monkeypatch.setattr(module, "_scenarios", lambda: None)
+    rows = (
+        Portfolio([portfolio["house"]], weather=portfolio.weather)
+        .evaluate([packages[0]], directory=tmp_path)
+        .rows
+    )
+    assert (
+        rows[0]["carbon_b6_kgco2e"] is None
+        and rows[0]["coverage"]["carbon_b6"] == "incomplete"
+    )
+    assert rows[0]["energy_cost_per_year"] is None
+    assert any("pass factors=" in reason for reason in rows[0]["missing"])
+    assert rows[0]["delivered_kwh"] > 0
+
+
+def test_assessment_choices_reach_the_lca_settings(portfolio, packages, tmp_path):
+    rows = (
+        portfolio["block"]
+        .evaluate(
+            [packages[0]],
+            weather=portfolio.weather,
+            factors=FACTORS,
+            directory=tmp_path,
+            assessment={"material_modules": ("A1A3", "A4", "A5.1")},
+        )
+        .rows
+    )
+    envelope = rows[1]
+    assert (
+        envelope["coverage"]["carbon_c"] == "excluded"
+        and envelope["carbon_c_kgco2e"] is None
+    )
+    assert envelope["carbon_total_kgco2e"] == pytest.approx(
+        envelope["carbon_a1_a5_kgco2e"]
+        + envelope["carbon_b4_kgco2e"]
+        + envelope["carbon_b6_kgco2e"]
+    )
+    assert envelope["carbon_saving_kgco2e"] > 0 and envelope["carbon_payback_years"] > 0
+
+
+def test_evaluate_rejects_bad_requests_before_running(portfolio, packages, tmp_path):
+    envelope, _, staged = packages
+    with pytest.raises(ValueError, match="outside the period"):
+        portfolio.evaluate([staged], period=(2028, 2060), directory=tmp_path)
+    with pytest.raises(ValueError, match="give period="):
+        portfolio.evaluate([staged], period=50, directory=tmp_path)
+    with pytest.raises(ValueError, match="unique"):
+        portfolio.evaluate([envelope, envelope], directory=tmp_path)
+    with pytest.raises(ValueError, match="engine must be"):
+        portfolio.evaluate([envelope], engine="trnsys", directory=tmp_path)
+    with pytest.raises(TypeError, match="RenovationPackage"):
+        portfolio.evaluate(["envelope"], directory=tmp_path)
+    assert not list(tmp_path.iterdir())
+
+
+def test_a_building_that_is_not_ready_does_not_stop_the_others(
+    weather, portfolio, packages, tmp_path
+):
+    mixed = Portfolio(
+        [epsm.Building(identifier="draft"), portfolio["house"]], weather=weather
+    )
+    out = mixed.evaluate([packages[0]], factors=FACTORS, directory=tmp_path)
+    draft = out.filter(building="draft").rows
+    assert {row["status"] for row in draft} == {"not ready"}
+    assert draft[0]["missing"] and draft[0]["delivered_kwh"] is None
+    assert out.filter(building="house")[0]["delivered_kwh"] > 0
+
+
+def test_workers_give_the_same_rows(portfolio, packages, results, tmp_path):
+    parallel = portfolio.evaluate(
+        packages, workers=2, factors=FACTORS, prices=PRICES, directory=tmp_path
+    )
+    for mine, theirs in zip(parallel, results):
+        for name in ("building", "package", "stage", "status", "coverage", "missing"):
+            assert mine[name] == theirs[name]
+        assert mine["delivered_kwh"] == pytest.approx(theirs["delivered_kwh"])
+
+
+def test_tables_show_missing_as_a_dash(results):
+    table = results.table()
+    assert table.columns[:3] == ("building", "package", "stage_name")
+    text = repr(table)
+    assert "Envelope, then heat pump" in text and "–" in text
+    assert "<table>" in table._repr_html_()
+    trust = results.table("trust")
+    assert trust[1]["missing"] and isinstance(trust[1]["assumptions"], tuple)
+    assert tuple(results.table("all").columns) == tuple(COLUMNS)
+    with pytest.raises(ValueError, match="view is one of"):
+        results.table("everything")
+
+
+def test_export_writes_csv_excel_and_json_without_overwriting(results, tmp_path):
+    path = results.export(tmp_path / "results.csv")
+    with path.open(encoding="utf-8", newline="") as stream:
+        rows = list(csv.DictReader(stream))
+    assert len(rows) == len(results) and list(rows[0]) == list(COLUMNS)
+    heat_pump = next(r for r in rows if r["package"] == "Heat pump")
+    assert (
+        heat_pump["carbon_total_kgco2e"] == ""
+        and heat_pump["coverage_carbon_a1_a5"] == "incomplete"
+    )
+    with pytest.raises(FileExistsError):
+        results.export(path)
+    assert results.export(path, overwrite=True) == path
+    saved = json.loads(
+        results.export(tmp_path / "results.json").read_text(encoding="utf-8")
+    )
+    assert saved["format"] == "epsm-portfolio-results-1" and len(saved["rows"]) == len(
+        results
+    )
+    with pytest.raises(ValueError, match="must end in"):
+        results.export(tmp_path / "results.txt")
+    with pytest.raises(FileNotFoundError):
+        results.export(tmp_path / "missing" / "results.csv")
+    openpyxl = pytest.importorskip("openpyxl")
+    book = openpyxl.load_workbook(results.export(tmp_path / "results.xlsx"))
+    assert book.sheetnames == ["results", "columns", "settings"]
+    assert book["results"].max_row == len(results) + 1
+    assert not [p for p in tmp_path.iterdir() if p.suffix == ".part"]
+
+
+def test_to_dataframe_has_every_column(results):
+    pandas = pytest.importorskip("pandas")
+    frame = results.to_dataframe()
+    assert list(frame.columns) == list(COLUMNS) and len(frame) == len(results)
+    assert pandas.isna(
+        frame.loc[frame["package"] == "Heat pump", "carbon_total_kgco2e"]
+    ).all()
+
+
+def test_plots_return_a_figure_and_leave_global_settings_alone(results):
+    matplotlib = pytest.importorskip("matplotlib")
+    matplotlib.use("Agg")
+    before = dict(matplotlib.rcParams)
+    for kind in ("carbon", "cost", "energy"):
+        figure = results.plot(kind)
+        assert len(figure.axes) == 2 and figure.axes[0].get_ylabel()
+    assert dict(matplotlib.rcParams) == before
+    from matplotlib import pyplot
+
+    own, axis = pyplot.subplots()
+    assert results.filter(building="house").plot("energy", ax=axis) is own
+    with pytest.raises(ValueError, match="one building"):
+        results.plot("energy", ax=axis)
+    with pytest.raises(ValueError, match="kind is one of"):
+        results.plot("comfort")
+    pyplot.close(own)
+
+
+def test_empty_results_and_the_top_level_stay_small():
+    assert (
+        repr(PortfolioResults([]))
+        == "PortfolioResults(0 rows; evaluate a Portfolio to fill it)"
+    )
+    for name in (
+        "Building",
+        "Portfolio",
+        "RenovationPackage",
+        "StagedPackage",
+        "sample",
+    ):
+        assert name in epsm.__all__
+
+
+@pytest.mark.skipif(
+    not os.environ.get("ENERGYPLUS_EXE"), reason="needs EnergyPlus 24.2"
+)
+def test_evaluate_runs_with_energyplus(portfolio, packages, tmp_path):
+    rows = (
+        portfolio["house"]
+        .evaluate(
+            [packages[2]],
+            weather=portfolio.weather,
+            engine="energyplus",
+            factors=FACTORS,
+            prices=PRICES,
+            directory=tmp_path,
+        )
+        .rows
+    )
+    assert [row["engine"] for row in rows] == ["energyplus"] * 3
+    assert (
+        rows[0]["status"] == "complete"
+        and rows[2]["delivered_kwh"] < rows[0]["delivered_kwh"]
+    )
+    assert any("EnergyPlus" in note for note in rows[0]["assumptions"])

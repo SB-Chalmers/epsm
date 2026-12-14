@@ -2,6 +2,34 @@
 
 Changes on `dev` since 0.8.0rc1. Physical model inputs are unchanged unless a section says otherwise.
 
+## Portfolio, renovation packages and evaluate()
+
+The main journey is now a few lines: `epsm.sample()` or `epsm.Portfolio` for the
+buildings, `RenovationPackage` and `StagedPackage` for what to compare, and
+`portfolio.evaluate(packages)` or `building.evaluate(packages, weather=...)` for
+energy, climate impact and cost with either engine (RC by default). The result
+has `.table()`, `.plot()`, `.export()` and `.to_dataframe()`.
+
+- `Portfolio` takes authored buildings, footprints with Data archetypes
+  (`from_archetypes`) or epsm_db stock records (`from_stock`). `check()` reports
+  readiness per building.
+- `RenovationPackage.standard("envelope" | "windows_ftx" | "deep" | "heat_pump")`
+  gives Data's ready-made packages. A measure that does not fit a building is
+  skipped and reported. Stages of a `StagedPackage` are dated by calendar year.
+- Every result row carries its coverage, the reasons for missing values, the
+  assumptions behind it and a provenance ID. Missing values are empty, never
+  zero. See [docs/trust.md](docs/trust.md).
+- `epsm.sample()` loads the public sample dataset from a path, `EPSM_SAMPLE` or
+  the local cache.
+- `examples/00_quickstart.ipynb` runs three buildings and three packages, one
+  staged, with both engines.
+
+With the public catalogue, package rows are usually incomplete on climate impact
+and cost because some factors and all public cost estimates are missing. Energy
+is complete. The `examples` extra now also installs pandas, openpyxl and
+`epsm_core[gis]`. See [docs/portfolio.md](docs/portfolio.md) (#94, #95, #96, #97,
+#98, #99).
+
 ## Public sample dataset build
 
 `scripts/build_sample_dataset.py` builds the public sample dataset from the pinned
