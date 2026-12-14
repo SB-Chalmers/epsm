@@ -1211,6 +1211,34 @@ def _delivery(record, policy, receipt, era=None):
     return DeliverySpec(heating=HeatingDeliverySpec(**options))
 
 
+def _record_omitted_openings(report, receipt):
+    """Note windows that Core reduced or left out because they were too small for EnergyPlus.
+
+    Core drops window fragments below its edge-length and area limits instead of letting
+    one sliver reject the building (epsm_core#147). The facade report gives the reason
+    per wall; the receipt lists those walls so the change is visible.
+    """
+    data = getattr(report, "data", None) or {}
+    rows = [
+        {
+            "surface": row.get("surface"),
+            "facade_id": row.get("facade_id"),
+            "storey": row.get("storey"),
+            "window_area_m2": row.get("window_area_m2"),
+            "requested_window_area_m2": row.get("requested_window_area_m2"),
+            "reason": row["opening_suppression_reason"],
+        }
+        for row in data.get("facades") or ()
+        if row.get("opening_suppression_reason")
+    ]
+    if rows:
+        receipt.identities["omitted_openings"] = rows
+        receipt.quality.append(
+            f"{len(rows)} wall(s) had window panes reduced or omitted as too small for "
+            "EnergyPlus; see identities['omitted_openings']"
+        )
+
+
 @dataclass(frozen=True)
 class EPSMBuilding:
     spec: object
@@ -1613,6 +1641,7 @@ class EPSMBuilding:
                     "run_id": compiled.run_id,
                     "spec_sha256": compiled.spec_sha256,
                 }
+                _record_omitted_openings(compiled, receipt)
                 receipt.ready_for_simulation = True
             else:
                 receipt.quality.append(

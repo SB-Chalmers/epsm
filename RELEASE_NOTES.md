@@ -45,6 +45,14 @@ The module that turns Database records into models is the supported path, so it 
 descriptive name and module documentation. `import epsm.legacy_records` still returns the
 same module, with a `DeprecationWarning`; the alias will be removed in a later release (#103).
 
+## Omitted window panes in the receipt
+
+After the preflight compile, `receipt.identities["omitted_openings"]` lists the walls where
+Core reduced or left out window panes that were too small for EnergyPlus, with Core's
+reason, and a quality note says how many. With epsm_core#147, a pane below 0.0011 m² is
+dropped instead of rejecting the building, as happened to one SE.02 multi-family building
+with a 5.7e-4 m² window (#63).
+
 ## Version from package metadata
 
 `epsm.__version__` is read from the installed package metadata, so it always matches
