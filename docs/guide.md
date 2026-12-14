@@ -201,6 +201,29 @@ still creates a separate combined evaluation and retains its own files. EPSM
 uses the packages' public APIs and configures no logging handlers; an application
 can choose its own logging output.
 
+### Run times and time limits
+
+Each evaluation records how long its energy calculation took, in seconds:
+
+```python
+result = building.simulate(weather=weather, timeout_seconds=900)
+print(result.diagnostics["run_times"])
+# {'wall_seconds': 41.2, 'compile_seconds': 1.8, 'simulation_seconds': 38.9}
+```
+
+`wall_seconds` is measured around the engine call. `compile_seconds` and
+`simulation_seconds` come from EnergyPlus; RC reports neither. All three are None
+when the energy was reused from the cache. Compare `simulation_seconds` across
+buildings to tell a slow model from a busy machine.
+
+`timeout_seconds` limits one EnergyPlus run; Core's default is 1800 s. The limit
+does not change the result, so it is not part of the energy identity. A run that
+reaches it raises `epsm.energy.SimulationTimeoutError`, a Core `SimulationError`
+that carries `timeout_seconds`, `elapsed_seconds` and the run directory. Large
+buildings can take much longer than small ones, so set the limit per run when a
+batch mixes sizes. `EPSMBuilding.simulate` on the record route does the same and
+adds `wall_seconds` to the result's scalars.
+
 For generated SMHI actual-year weather,
 `Weather.from_epw(epw_path, provenance_path=receipt_path)` keeps the quality
 receipt and explicit year. Typical-year files use the documented 2023 calendar
