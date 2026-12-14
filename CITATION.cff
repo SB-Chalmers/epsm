@@ -1,0 +1,20 @@
+cff-version: 1.2.0
+message: "If you use EPSM in your research, please cite it as below, with the version you used."
+title: "EPSM: build, simulate and compare buildings and renovation options"
+type: software
+authors:
+  - family-names: Somanath
+    given-names: Sanjay
+    affiliation: Chalmers University of Technology
+  - family-names: Hollberg
+    given-names: Alexander
+    affiliation: Chalmers University of Technology
+repository-code: "https://github.com/SB-Chalmers/epsm"
+license: MIT
+abstract: "The researcher-facing Python interface of the EPSM platform: build buildings, run energy simulations and compare renovation options with energy and climate results."
+keywords:
+  - urban building energy modelling
+  - UBEM
+  - renovation
+  - building energy simulation
+  - life cycle assessment
