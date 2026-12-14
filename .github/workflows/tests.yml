@@ -161,22 +161,22 @@ jobs:
       run: python scripts/record_compatibility.py --mode '${{ matrix.mode }}' --manifest "$PLATFORM_MANIFEST" --wheels .ci/wheels --energyplus-exe "$ENERGYPLUS_EXE" --output build/compatibility-receipt.json
     - name: Verify the installed logging cohort
       run: python scripts/verify_logging_installation.py --mode '${{ matrix.mode }}' --manifest "$PLATFORM_MANIFEST"
-    - name: Require installed handoffs and execute the platform suite
+    - name: Require installed handovers and execute the platform suite
       env:
         EPSM_LOGGING_INTEGRATION: '1'
       run: |
-        python scripts/check_installed_platform.py --require-wheels --directory build/installed-handoff
+        python scripts/check_installed_platform.py --require-wheels --directory build/installed-platform
         python -m pytest -q
     - name: Require installed archetype authoring, application and real engines
       run: |
-        python scripts/check_archetype_handoff.py --require-wheels \
-          --directory build/archetype-handoff --wheels .ci/wheels \
+        python scripts/check_installed_archetypes.py --require-wheels \
+          --directory build/installed-archetypes --wheels .ci/wheels \
           --compatibility-receipt build/compatibility-receipt.json \
           --energyplus-exe "$ENERGYPLUS_EXE"
     - name: Require bounded grid and Jansen studies with both real engines
       run: |
-        python scripts/check_workflow_handoff.py --require-wheels \
-          --directory build/workflow-handoff --wheels .ci/wheels \
+        python scripts/check_installed_workflows.py --require-wheels \
+          --directory build/installed-workflows --wheels .ci/wheels \
           --compatibility-receipt build/compatibility-receipt.json \
           --energyplus-exe "$ENERGYPLUS_EXE"
     - name: Require complete paired study and portable archive
@@ -196,9 +196,9 @@ jobs:
         path: |
           build/compatibility-receipt.json
           build/logging-verification.json
-          build/installed-handoff
-          build/archetype-handoff
-          build/workflow-handoff
+          build/installed-platform
+          build/installed-archetypes
+          build/installed-workflows
           build/study-platform
           build/executed-examples
           build/lca-executed-examples
@@ -210,9 +210,9 @@ jobs:
         path: |
           build/compatibility-receipt.json
           build/logging-verification.json
-          build/installed-handoff/compatibility-report.json
-          build/archetype-handoff/archetype-compatibility-report.json
-          build/workflow-handoff/workflow-compatibility-report.json
+          build/installed-platform/compatibility-report.json
+          build/installed-archetypes/archetype-compatibility-report.json
+          build/installed-workflows/workflow-compatibility-report.json
   display:
     name: display (${{ matrix.python }}, ${{ matrix.mode }})
     needs: combination
@@ -267,19 +267,19 @@ jobs:
         python -m pip install .ci/display-wheels/*.whl
         python -m pip install 'epsm_core[geometry]'
         python -m pip check
-    - name: Require installed Core to Python and JavaScript Viewer handoff
+    - name: Require installed Core to Python and JavaScript Viewer handover
       run: |
-        python scripts/check_viewer_handoff.py --mode '${{ matrix.mode }}' \
+        python scripts/check_viewer_scene.py --mode '${{ matrix.mode }}' \
           --manifest "$PLATFORM_MANIFEST" \
           --viewer-javascript-root .ci/epsm_viewer \
           --core-revision "$(git -C .ci/epsm_core rev-parse HEAD)" \
           --viewer-revision "$(git -C .ci/epsm_viewer rev-parse HEAD)" \
-          --output build/viewer-handoff.json
+          --output build/viewer-scene.json
     - uses: actions/upload-artifact@v4
       if: always()
       with:
         name: epsm-display-${{ matrix.python }}-${{ matrix.mode }}
-        path: build/viewer-handoff.json
+        path: build/viewer-scene.json
 'on':
   workflow_dispatch:
     inputs:

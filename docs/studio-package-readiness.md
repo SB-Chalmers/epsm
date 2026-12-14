@@ -31,7 +31,7 @@ The normal installed-package lanes run on Python 3.11 and 3.13 with EnergyPlus
 actual executable identity. Existing logging checks and fresh-kernel examples
 share these lanes.
 
-The workflow handoff runs a bounded two-row grid and six-row Jansen design for
+The workflow handover runs a bounded two-row grid and six-row Jansen design for
 both engines. It checks ordered outputs, unchanged physical inputs, finite annual
 values, nonempty EnergyPlus settings round trips, retained controlled failures,
 explicit retries and completed resume without duplicate attempts. This tiny Jansen

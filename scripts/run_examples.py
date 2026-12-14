@@ -22,7 +22,7 @@ def main():
     parser.add_argument(
         "--logging",
         action="store_true",
-        help="Run the coordinated logging handoff notebook",
+        help="Run the coordinated logging handover notebook",
     )
     parser.add_argument("--output", type=Path, default=Path("build/executed-examples"))
     args = parser.parse_args()

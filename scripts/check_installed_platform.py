@@ -1,6 +1,6 @@
 # SPDX-License-Identifier: MIT
 # Copyright (c) 2026 EPSM Development contributors
-"""Require offline record → Building → scene and RC → renovation LCA handoffs.
+"""Require offline record → Building → scene and RC → renovation LCA handovers.
 
 Database records and stock iteration use synthetic evidence; energy is a real
 annual RC calculation. No live database, provider acquisition or cluster is used.
@@ -249,12 +249,12 @@ def main():
         assert decoded.atemp_m2 is None and len(decoded.subjects) == 2
     PaperStudy(
         name="offline-platform-contract",
-        question="Do installed package handoffs preserve meaning?",
+        question="Do installed package handovers preserve meaning?",
         configuration={"synthetic_evidence": True},
         sources={"record": expected},
     ).save(directory / "protocol.json")
     if any(name in sys.modules for name in ("epsm_viewer", "anywidget", "ipywidgets")):
-        raise RuntimeError("Scientific handoffs imported display dependencies")
+        raise RuntimeError("Scientific handovers imported display dependencies")
     result = {
         "packages": installed,
         "wheel_imports_required": args.require_wheels,

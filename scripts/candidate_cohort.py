@@ -33,8 +33,8 @@ from packaging.version import Version
 SCENARIOS = {
     "installed-platform": "scripts/check_installed_platform.py",
     "study-platform": "scripts/check_study_platform.py",
-    "archetype-handoff": "scripts/check_archetype_handoff.py",
-    "workflow-handoff": "scripts/check_workflow_handoff.py",
+    "installed-archetypes": "scripts/check_installed_archetypes.py",
+    "installed-workflows": "scripts/check_installed_workflows.py",
 }
 
 SCENARIO_TRAMPOLINE = "\n".join(
@@ -63,7 +63,7 @@ def scenario_command(name, worker, source, directory, candidate, wheels):
     ]
     if name != "installed-platform":
         command.extend(["--compatibility-receipt", candidate, "--wheels", wheels])
-    if name in {"archetype-handoff", "workflow-handoff"}:
+    if name in {"installed-archetypes", "installed-workflows"}:
         engine = os.environ.get("ENERGYPLUS_EXE")
         if not engine or not engine.strip():
             raise ValueError(

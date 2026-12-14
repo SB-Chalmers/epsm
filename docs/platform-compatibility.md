@@ -32,7 +32,7 @@ The root metadata checkout retains full history so a detached PR checkout still
 has `origin/main`. The guard therefore reads EPSM's actual main metadata beside
 the peers' main metadata, rather than mixing new feature bounds with released
 peers. Candidate feature bounds are checked separately in the selected installed
-wheel cohort. The display handoff also receives that selected manifest explicitly;
+wheel cohort. The display handover also receives that selected manifest explicitly;
 its strict revision and installed-version checks use the same choice as its matrix.
 
 ## Automatic, bounded work
@@ -70,7 +70,7 @@ evidence and no longer selects the active logging matrix.
 The remote guard uses the repository-specific read-only deploy keys already
 configured in EPSM for Data, Core, RC, LCA, DB, Studies, Workflows and Viewer. Weather is
 public. It checks required key presence before cloning; it never publishes keys or
-grants access. Viewer is private and has a separate display handoff; scientific
+grants access. Viewer is private and has a separate display handover; scientific
 workers do not install it. Its `package.json`, tracked `VERSION` and Python
 distribution versions must agree. The developer handbook has no scientific distribution in
 this registry. Studio's application environment remains a separate consumer.
@@ -104,7 +104,7 @@ logging checkout values are generated directly from the same manifest.
    dependency bounds and CI references. Read the package's migration notes.
 2. Update an EPSM candidate branch with the intended exact pins and compatible
    bounds. Workflows participates in the installed scientific cohort; the separate
-   display check verifies Core-to-Viewer handoffs.
+   display check verifies Core-to-Viewer handovers.
 3. Run the necessary installed checks once for that candidate. Record actual
    versions, source revisions and engine identities using the existing receipt.
 4. Promote the tested combination through the normal release review. Regenerate
@@ -146,7 +146,7 @@ Matrix rows contain `python`, `mode`, `manifest_revision` and each dependency's
 immutable revision. An external consumer's `epsm: self` resolves to that captured
 SHA; EPSM's own workflow uses its calling checkout. Unknown dependencies, moving
 supported revisions and unresolved `self` values fail before any matrix is emitted.
-Default matrices exclude entries with `role: display`; a display handoff can select
+Default matrices exclude entries with `role: display`; a display handover can select
 Core and Viewer explicitly with `--packages`.
 
 Consumers adopt promoted combinations on their next normal CI run. They do not
@@ -188,7 +188,7 @@ lane. A development run on another interpreter is useful evidence for that
 interpreter only. `--scenario study-platform` selects the six-evaluation study
 acceptance script when that script exists at the captured EPSM revision. A
 selected missing script fails; it never becomes a passing or skipped gate.
-`--scenario archetype-handoff` and `--scenario workflow-handoff` call the existing
+`--scenario installed-archetypes` and `--scenario installed-workflows` call the existing
 installed authoring and callback-design gates with the same frozen source
 receipt and wheels. Both require `ENERGYPLUS_EXE`; the harness passes that
 explicit selection as the gate's `--energyplus-exe` argument. Repeat the option

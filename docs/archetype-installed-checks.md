@@ -7,15 +7,15 @@ The checkout's `compatibility.json` records the coordinated revisions.
 
 ```sh
 python scripts/record_compatibility.py --mode pinned --output build/compatibility-receipt.json
-python scripts/check_archetype_handoff.py --require-wheels \
-  --directory build/archetype-handoff --wheels .ci/wheels \
+python scripts/check_installed_archetypes.py --require-wheels \
+  --directory build/installed-archetypes --wheels .ci/wheels \
   --compatibility-receipt build/compatibility-receipt.json \
   --energyplus-exe /absolute/path/to/energyplus
 ```
 
 `record_compatibility.py` expects the dependency source checkouts under `.ci/`,
 as in the hosted workflow. It checks the actual commits and installed versions.
-The handoff check rejects editable imports and missing/moving revision evidence.
+The handover check rejects editable imports and missing/moving revision evidence.
 It retains import paths, versions, exact source revisions, wheel SHA-256 hashes
 and the actual EnergyPlus version alongside its results.
 

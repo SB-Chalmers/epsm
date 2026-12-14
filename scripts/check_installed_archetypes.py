@@ -107,7 +107,7 @@ def sha256(path):
 
 
 def run_cases(directory, energyplus):
-    """Apply both definitions to existing geometry and execute real engine handoffs."""
+    """Apply both definitions to existing geometry and execute real engine handovers."""
     from epsm_data import (
         Archetype,
         Catalogue,

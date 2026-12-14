@@ -224,10 +224,10 @@ teaching results after a package update; previous outputs do not establish that
 the new combination works.
 
 Explicit release verification builds and installs the supported wheel combination, records exact revisions,
-and checks public handoffs, real engines and notebooks on Python 3.11 and 3.13.
+and checks public handovers, real engines and notebooks on Python 3.11 and 3.13.
 A manually selected main-dependency lane checks Python 3.13. Workflows is part of
 the installed scientific cohort: bounded grid and six-row Jansen studies run
-through both engines. Viewer has a separate Core scene handoff; it is not
+through both engines. Viewer has a separate Core scene handover; it is not
 installed in scientific workers. Studio remains outside this package release.
 
 EPSM owns the [platform metadata guard](../docs/platform-compatibility.md). One short
@@ -237,8 +237,8 @@ or downstream workflows. The generated report identifies constraints that cannot
 be satisfied, newly available main revisions and consumer pins needing review.
 Missing required source access fails explicitly.
 
-To run the required offline cross-package handoff locally, use
-`python scripts/check_installed_platform.py --directory build/installed-handoff`.
+To run the required offline cross-package handover locally, use
+`python scripts/check_installed_platform.py --directory build/installed-platform`.
 Add `--require-wheels` in a clean wheel environment. The check uses synthetic DB
 evidence, retains shared-certificate scope and runs actual annual RC energy and
 renovation LCA. It performs no live database query or provider acquisition.
@@ -284,7 +284,7 @@ reset_logging()  # Restore the host application's settings.
 EPSM is needed only for this combined configuration, not for ordinary library
 logging. Existing scripts can keep using `logging.basicConfig(level=logging.INFO)`.
 
-See [the logging notebook](../examples/05_logging.ipynb), [handoff example](../examples/logging_walkthrough.py) and [worker queue example](../examples/logging_workers.py).
+See [the logging notebook](../examples/05_logging.ipynb), [handover example](../examples/logging_walkthrough.py) and [worker queue example](../examples/logging_workers.py).
 
 
 ## Coordinated logging release
