@@ -45,7 +45,6 @@ from epsm_db.records import (
     implementation_hash,
     json_default,
 )
-from epsm_db.weather import WeatherReference
 
 from ._solar_shading import solar_shading_factor, validate_solar_shading
 
@@ -1239,6 +1238,39 @@ def _record_omitted_openings(report, receipt):
         )
 
 
+def _record_weather(weather, calendar_year):
+    """Read and check the EPW for one building; return Core's climate and its identity.
+
+    ``weather`` is an EPW path, or an object with ``epw_path``, ``calendar_year`` and
+    ``sha256`` (such as an older ``epsm_db.weather.WeatherReference``), whose year and
+    checksum are then kept. smhi2epw reads the file, places it on the calendar year and
+    requires every field EnergyPlus needs; a changed checksum is an error. The identity
+    has the same keys the receipt used before: ``epw_path``, ``calendar_year`` and
+    ``sha256``.
+    """
+    from epsm_core.weather import climate_from_epw
+    from smhi2epw import ENERGYPLUS_REQUIRED_FIELDS, ValidationError, read_epw
+
+    expected = None
+    if hasattr(weather, "epw_path") and hasattr(weather, "sha256"):
+        expected = weather.sha256
+        calendar_year = weather.calendar_year
+        weather = weather.epw_path
+    path = Path(weather).resolve()
+    try:
+        frame = read_epw(path, calendar_year=calendar_year, require=ENERGYPLUS_REQUIRED_FIELDS)
+    except ValidationError as error:
+        # A ValueError, so from_record reports it as an assembly failure with the receipt.
+        raise ValueError(f"Weather file rejected: {error}") from error
+    sha256 = frame.attrs["sha256"]
+    if expected is not None and sha256 != expected:
+        raise ValueError(f"Weather file changed since it was referenced: {path}")
+    climate = climate_from_epw(path, calendar_year=calendar_year)
+    if climate.weather_sha256 != sha256:
+        raise ValueError(f"Weather file changed while it was read: {path}")
+    return climate, {"epw_path": str(path), "calendar_year": calendar_year, "sha256": sha256}
+
+
 @dataclass(frozen=True)
 class EPSMBuilding:
     spec: object
@@ -1429,10 +1461,9 @@ class EPSMBuilding:
                 weather = weather(record)
             elif isinstance(weather, dict):
                 weather = weather[record.building_id]
-            if not isinstance(weather, WeatherReference):
-                weather = WeatherReference.from_epw(weather, calendar_year=policy.calendar_year)
-            climate = weather.climate()
-            receipt.identities["weather"] = asdict(weather)
+            climate, receipt.identities["weather"] = _record_weather(
+                weather, policy.calendar_year
+            )
             primary = (
                 "residential"
                 if record.type.value.startswith(("single", "multi"))

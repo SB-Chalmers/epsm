@@ -15,11 +15,8 @@ from epsm.record_assembly import EPSMBuilding, ModelPolicy
 
 @pytest.fixture
 def weather():
-    from epsm_db.weather import WeatherReference
 
-    return WeatherReference.from_epw(
-        files("epsm_rc") / "data/epw/goteborg.epw", calendar_year=2023
-    )
+    return files("epsm_rc") / "data/epw/goteborg.epw"
 
 
 def rows():

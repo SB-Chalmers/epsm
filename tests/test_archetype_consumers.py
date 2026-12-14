@@ -442,15 +442,11 @@ def test_legacy_record_handover_preserves_area_evidence_and_portable_definition(
     pytest.importorskip("epsm_db")
     from importlib.resources import files
 
-    from epsm_db.weather import WeatherReference
-
     from epsm.record_assembly import EPSMBuilding
 
     record = _legacy_record()
     before = record.to_dict()
-    weather = WeatherReference.from_epw(
-        files("epsm_rc") / "data/epw/goteborg.epw", calendar_year=2023
-    )
+    weather = files("epsm_rc") / "data/epw/goteborg.epw"
     result, receipt = EPSMBuilding.from_record(
         record,
         weather=weather,
@@ -488,13 +484,9 @@ def test_legacy_record_handover_runs_se07_without_renovation_state():
     pytest.importorskip("epsm_db")
     from importlib.resources import files
 
-    from epsm_db.weather import WeatherReference
-
     from epsm.record_assembly import EPSMBuilding, ModelAssemblyError
 
-    weather = WeatherReference.from_epw(
-        files("epsm_rc") / "data/epw/goteborg.epw", calendar_year=2023
-    )
+    weather = files("epsm_rc") / "data/epw/goteborg.epw"
     record = _legacy_record(2023)
     _, receipt = EPSMBuilding.from_record(record, weather=weather, preflight=False)
     assert receipt.identities["archetype_assignment"]["era"] == "SE.07"
@@ -551,13 +543,9 @@ def test_legacy_record_handover_reads_gis_lake_evidence():
     from dataclasses import replace
     from importlib.resources import files
 
-    from epsm_db.weather import WeatherReference
-
     from epsm.record_assembly import EPSMBuilding, ModelAssemblyError
 
-    weather = WeatherReference.from_epw(
-        files("epsm_rc") / "data/epw/goteborg.epw", calendar_year=2023
-    )
+    weather = files("epsm_rc") / "data/epw/goteborg.epw"
     record = _legacy_record()
     lake = _lake_record(record)
     legacy, _ = EPSMBuilding.from_record(record, weather=weather, preflight=False)
@@ -590,13 +578,9 @@ def test_legacy_record_handover_uses_catalogue_ventilation_and_facade_templates(
     pytest.importorskip("epsm_db")
     from importlib.resources import files
 
-    from epsm_db.weather import WeatherReference
-
     from epsm.record_assembly import EPSMBuilding, ModelPolicy
 
-    weather = WeatherReference.from_epw(
-        files("epsm_rc") / "data/epw/goteborg.epw", calendar_year=2023
-    )
+    weather = files("epsm_rc") / "data/epw/goteborg.epw"
     record = _legacy_record()  # 1977 multifamily, no reported ventilation
     existing, receipt = EPSMBuilding.from_record(
         record, weather=weather, preflight=False

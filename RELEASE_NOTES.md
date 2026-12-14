@@ -53,6 +53,14 @@ reason, and a quality note says how many. With epsm_core#147, a pane below 0.001
 dropped instead of rejecting the building, as happened to one SE.02 multi-family building
 with a 5.7e-4 m² window (#63).
 
+## Record-route weather read with smhi2epw
+
+`EPSMBuilding.from_record` no longer imports the deprecated `epsm_db.weather`. It reads the
+EPW with `smhi2epw.read_epw(..., require=ENERGYPLUS_REQUIRED_FIELDS)` and builds the climate
+with Core's `climate_from_epw`. Pass an EPW path; an existing `WeatherReference` still
+works, and its year and checksum are kept. The receipt's weather identity has the same
+keys as before. The `database` extra now includes `smhi2epw` (#128).
+
 ## Version from package metadata
 
 `epsm.__version__` is read from the installed package metadata, so it always matches

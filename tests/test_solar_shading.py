@@ -64,13 +64,9 @@ def _record_route(policy=None, record=None):
     pytest.importorskip("epsm_db")
     from importlib.resources import files
 
-    from epsm_db.weather import WeatherReference
-
     from epsm.record_assembly import EPSMBuilding
 
-    climate = WeatherReference.from_epw(
-        files("epsm_rc") / "data/epw/goteborg.epw", calendar_year=2023
-    )
+    climate = files("epsm_rc") / "data/epw/goteborg.epw"
     kwargs = {} if policy is None else {"policy": policy}
     return EPSMBuilding.from_record(
         record or _legacy_record(), weather=climate, preflight=False, **kwargs
