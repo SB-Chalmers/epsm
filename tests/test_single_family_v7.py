@@ -9,7 +9,7 @@ db = pytest.importorskip("epsm_db")
 from epsm_core import Footprint, GeometrySpec  # noqa: E402
 from epsm_core.specs.physics import ConstructionSpec, LayerSpec, MaterialSpec  # noqa: E402
 
-from epsm.legacy_records import ModelPolicy, _foundation, _operation  # noqa: E402
+from epsm.record_assembly import ModelPolicy, _foundation, _operation  # noqa: E402
 
 
 def _material(k, rho=30.0, cp=1400.0):

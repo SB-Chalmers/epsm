@@ -39,6 +39,12 @@ limit without changing the energy identity. A run that reaches its limit raises
 general `SimulationError`. `EPSMBuilding.simulate` does the same and adds `wall_seconds`
 to the result's scalars (#62).
 
+## `epsm.legacy_records` is now `epsm.record_assembly`
+
+The module that turns Database records into models is the supported path, so it has a
+descriptive name and module documentation. `import epsm.legacy_records` still returns the
+same module, with a `DeprecationWarning`; the alias will be removed in a later release (#103).
+
 ## Version from package metadata
 
 `epsm.__version__` is read from the installed package metadata, so it always matches

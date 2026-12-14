@@ -96,7 +96,8 @@ as `type_default`), `renovation_package` or `type_default` (catalogue templates 
 
 ## Existing stock scenarios
 
-`epsm.legacy_records.EPSMBuilding.from_record` retains its explicit `ubem_v1`
+`epsm.record_assembly.EPSMBuilding.from_record` (called `epsm.legacy_records`
+before the December 2026 release) retains its explicit `ubem_v1`
 completion policy and mixed-programme behavior. Its Data profile selections now
 use Core's public converter. Residential BEN selection, labelled generic
 fallbacks, normal/leap-year schedules, assumed office/school calendars and

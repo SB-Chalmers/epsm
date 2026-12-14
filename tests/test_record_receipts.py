@@ -12,7 +12,7 @@ from epsm_db.weather import WeatherReference  # noqa: E402
 from test_archetype_consumers import _legacy_record  # noqa: E402
 
 import epsm  # noqa: E402
-import epsm.legacy_records as lr  # noqa: E402
+import epsm.record_assembly as lr  # noqa: E402
 
 
 @pytest.fixture
@@ -100,3 +100,16 @@ def test_version_matches_installed_metadata():
     from importlib.metadata import version
 
     assert epsm.__version__ == version("epsm")
+
+
+def test_old_module_name_is_the_same_module_with_a_warning():
+    import importlib
+    import sys
+
+    import epsm.record_assembly as current
+
+    sys.modules.pop("epsm.legacy_records", None)
+    with pytest.warns(DeprecationWarning, match="epsm.record_assembly"):
+        old = importlib.import_module("epsm.legacy_records")
+    assert old is current
+    assert old.EPSMBuilding is current.EPSMBuilding

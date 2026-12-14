@@ -100,7 +100,7 @@ class _Ready:
 def test_record_simulate_adds_wall_time_and_names_timeouts(tmp_path, monkeypatch):
     import epsm_core
 
-    from epsm.legacy_records import EPSMBuilding
+    from epsm.record_assembly import EPSMBuilding
 
     class Runner:
         def __init__(self, energyplus=None):

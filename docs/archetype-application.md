@@ -78,7 +78,7 @@ compiled models: nominal U-value and total mass do not detect reversed layers.
 
 Office and school programmes use an explicit `Atemp` load-reference basis and
 caller-supplied active dates. They describe normal use rather than installed
-historic ventilation. The legacy record assembler's natural-ventilation option
+historic ventilation. The record assembler's (`epsm.record_assembly`) natural-ventilation option
 preserves the programme timetable as a scheduled equivalent-flow assumption;
 it is not a pressure-driven natural-ventilation calculation.
 

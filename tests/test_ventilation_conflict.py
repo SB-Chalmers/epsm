@@ -8,7 +8,7 @@ db = pytest.importorskip("epsm_db")
 
 from epsm_db.epc_systems import observed_systems_from_raw  # noqa: E402
 
-import epsm.legacy_records as lr  # noqa: E402
+import epsm.record_assembly as lr  # noqa: E402
 
 FIELDS = {
     "S": "VentTypSjalvdrag",

@@ -45,6 +45,26 @@ ground transfer with a conductance multiplier. It reports these choices in
 explicitly supported approximation is selected. EnergyPlus has its own settings
 and requires a supported executable installed separately.
 
+## Buildings from Database records (record route)
+
+`epsm.record_assembly` is the supported way to turn `epsm_db` evidence into a model.
+Install it with `pip install epsm[database]`.
+
+```python
+from epsm.record_assembly import EPSMBuilding
+
+building, receipt = EPSMBuilding.from_record(record, weather="weather.epw")
+print(receipt.completeness)      # what was observed and what was assumed, per field
+result = building.simulate("outputs/one")
+```
+
+`EPSMBuilding.from_records(stock.records(), weather=...)` does the same for a
+selection and returns one receipt per building, including the ones that failed.
+Assembly follows the named `ModelPolicy("ubem_v1")`; each rule in the sections below
+has a switch that restores the earlier behaviour. The module was called
+`epsm.legacy_records` before the December 2026 release. That name still works and
+warns.
+
 ## Storeys from stored heights (record route)
 
 `EPSMBuilding.from_record` uses the EPC storey count (`EgenAntalPlan`) when it gives a
