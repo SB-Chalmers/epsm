@@ -17,7 +17,7 @@ from epsm_core import (
 from epsm_data import Archetype, archetype_to_dict
 
 from ._logging import context_logger
-from ._programme_airflow import measured_air_change
+from ._programme_airflow import measured_air_change, self_draught_exchange_ach
 from ._solar_shading import (
     DEFAULT_SOLAR_SHADING,
     solar_shading_factor,
@@ -389,6 +389,27 @@ def apply_archetype(
                 **template_airflow,
                 **envelope_airflow,
             }
+            # Self-draught follows the record route's rule: the programme's normal-use
+            # flow on this building's own volume and timetable, not the template's
+            # fixed-height 0.5 ACH.
+            flow = profile_airflow.get("mechanical_vent_l_s_m2")
+            if composed["airflow"].get("topology") == "S" and flow is not None:
+                area = building.load_reference_area_m2
+                if building.geometry is not None and area:
+                    composed["airflow"]["natural_exchange_ach"] = self_draught_exchange_ach(
+                        flow, area, building.geometry.conditioned_volume_m3
+                    )
+                    netted = ("hvac.airflow.natural_exchange_ach",)
+                    if "mechanical_vent_fraction" in profile_airflow:
+                        composed["airflow"]["natural_exchange_fraction"] = profile_airflow[
+                            "mechanical_vent_fraction"
+                        ]
+                        netted += ("hvac.airflow.natural_exchange_fraction",)
+                else:
+                    assumptions.append(
+                        "Self-draught exchange needs geometry and a load-reference area; "
+                        "the template's fixed 0.5 ACH is used until both are set"
+                    )
             resolution = HVACSystem.resolve_template(
                 template.with_changes(values=composed), previous=building.hvac
             )
