@@ -123,7 +123,7 @@ def test_mixed_components_preserve_others_and_have_repeatable_identity(catalogue
     expected_window_link = core_inputs("mf_se02", "advanced", catalogue=catalogue)[
         "nominal_bundle"
     ]["roles"]["WINDOW"]["window_reference"]
-    assert expected_window_link.get("honeybee_id")
+    assert expected_window_link.get("thermal_id")
     assert (
         selected["nominal_bundle"]["roles"]["WINDOW"]["window_reference"]
         == expected_window_link
