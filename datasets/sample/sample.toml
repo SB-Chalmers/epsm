@@ -1,0 +1,57 @@
+# Pinned inputs for the public EPSM sample dataset.
+# Rebuild with: python scripts/build_sample_dataset.py datasets/sample/sample.toml
+# See docs/sample-dataset.md for the format, sources and licences.
+
+dataset_id = "epsm-sample-gothenburg"
+version = "2026.12"
+title = "EPSM sample: three Gothenburg buildings with 2023 SMHI weather"
+
+# OpenStreetMap state used for selection. Overpass answers as of this date, so
+# a rebuild picks the same ways even after later OSM edits.
+osm_date = "2026-12-01T00:00:00Z"
+
+[weather]
+station_id = 71420          # SMHI MetObs Göteborg A
+year = 2023
+city = "Gothenburg"
+latitude = 57.7089
+longitude = 11.9746
+
+# Each building is the lowest-numbered OSM way inside bbox that carries one of
+# building_tags and has a footprint area within area_m2. Ways that record
+# building:levels are preferred. OSM start_date and building:levels replace the
+# assumed values when present; the output records which one was used.
+# bbox is [south, west, north, east] in WGS84 degrees.
+
+[[buildings]]
+id = "single-family-1970s"
+name = "Single-family house, 1970s"
+category = "single_family"
+bbox = [57.6330, 11.9330, 57.6370, 11.9420]   # Askim
+building_tags = ["house", "detached"]
+area_m2 = [80.0, 250.0]
+assumed_construction_year = 1975
+assumed_storeys = 1
+storey_height_m = 2.7
+
+[[buildings]]
+id = "multi-family-1950s"
+name = "Multi-family slab block, 1950s"
+category = "multi_family"
+bbox = [57.6860, 11.9180, 57.6900, 11.9280]   # Kungsladugård
+building_tags = ["apartments", "residential"]
+area_m2 = [250.0, 1500.0]
+assumed_construction_year = 1955
+assumed_storeys = 3
+storey_height_m = 2.8
+
+[[buildings]]
+id = "multi-family-1970"
+name = "Multi-family block, Million Programme era"
+category = "multi_family"
+bbox = [57.7800, 12.0280, 57.7850, 12.0400]   # Hammarkullen
+building_tags = ["apartments", "residential"]
+area_m2 = [300.0, 3000.0]
+assumed_construction_year = 1970
+assumed_storeys = 4
+storey_height_m = 2.8

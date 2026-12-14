@@ -2,6 +2,16 @@
 
 Changes on `dev` since 0.8.0rc1. Physical model inputs are unchanged unless a section says otherwise.
 
+## Public sample dataset build
+
+`scripts/build_sample_dataset.py` builds the public sample dataset from the pinned
+inputs in `datasets/sample/sample.toml`. The dataset holds three OpenStreetMap
+footprints with Data archetype assignments, 2023 SMHI weather for Göteborg A from
+smhi2epw, and an epsm_data catalogue export. It comes with a manifest, SHA-256
+checksums and per-file licences (ODbL for footprints, CC BY 4.0 for weather). It
+needs no PostGIS and no licensed data. `--check` verifies a built copy offline. See
+[docs/sample-dataset.md](docs/sample-dataset.md) (#104).
+
 ## Record receipts name the ventilation that runs
 
 When the EPC reports no ventilation system, `EPSMBuilding.from_record` used to write the
