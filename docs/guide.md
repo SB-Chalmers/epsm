@@ -65,6 +65,17 @@ has a switch that restores the earlier behaviour. The module was called
 `epsm.legacy_records` before the December 2026 release; the old name no longer
 imports.
 
+## Heating system (record route)
+
+The heating carrier sets how heat demand becomes delivered energy. Assembly reads it
+from the building's own EPC. When there is no single-building EPC, or it reports more
+than one carrier, the model reports ideal heat demand only and the delivered-energy
+outputs are unavailable. Pass `overrides={"heating": ...}` to name it yourself:
+`district_heat`, `electric_direct`, `heat_pump` or `fuel`. The override also wins over
+the EPC. The receipt records it as a caller-supplied assumption
+(`receipt.identities["heating_carrier_source"] == "caller"`), with the EPC carrier when
+they differ.
+
 ## Floor area and Atemp (record route)
 
 A record model has two floor areas, and both are reported:
