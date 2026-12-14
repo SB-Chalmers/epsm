@@ -63,7 +63,7 @@ def test_legacy_programme_uses_public_definition_conversion_with_same_outputs(
     import epsm_core
     from epsm_db.records import Receipt
 
-    from epsm.legacy_records import ModelPolicy, _operation
+    from epsm.record_assembly import ModelPolicy, _operation
 
     def denied(*args, **kwargs):
         pytest.fail(
@@ -145,7 +145,7 @@ def test_natural_ventilation_preserves_normal_use_closures(name, expected_hours,
     import numpy as np
     from epsm_db.records import Receipt
 
-    from epsm.legacy_records import ModelPolicy, _operation
+    from epsm.record_assembly import ModelPolicy, _operation
 
     geometry = GeometrySpec.from_footprint(
         Footprint.rectangle(10, 10), storeys=1, storey_height_m=3
@@ -444,7 +444,7 @@ def test_legacy_record_handover_preserves_area_evidence_and_portable_definition(
 
     from epsm_db.weather import WeatherReference
 
-    from epsm.legacy_records import EPSMBuilding
+    from epsm.record_assembly import EPSMBuilding
 
     record = _legacy_record()
     before = record.to_dict()
@@ -490,7 +490,7 @@ def test_legacy_record_handover_runs_se07_without_renovation_state():
 
     from epsm_db.weather import WeatherReference
 
-    from epsm.legacy_records import EPSMBuilding, ModelAssemblyError
+    from epsm.record_assembly import EPSMBuilding, ModelAssemblyError
 
     weather = WeatherReference.from_epw(
         files("epsm_rc") / "data/epw/goteborg.epw", calendar_year=2023
@@ -553,7 +553,7 @@ def test_legacy_record_handover_reads_gis_lake_evidence():
 
     from epsm_db.weather import WeatherReference
 
-    from epsm.legacy_records import EPSMBuilding, ModelAssemblyError
+    from epsm.record_assembly import EPSMBuilding, ModelAssemblyError
 
     weather = WeatherReference.from_epw(
         files("epsm_rc") / "data/epw/goteborg.epw", calendar_year=2023
@@ -592,7 +592,7 @@ def test_legacy_record_handover_uses_catalogue_ventilation_and_facade_templates(
 
     from epsm_db.weather import WeatherReference
 
-    from epsm.legacy_records import EPSMBuilding, ModelPolicy
+    from epsm.record_assembly import EPSMBuilding, ModelPolicy
 
     weather = WeatherReference.from_epw(
         files("epsm_rc") / "data/epw/goteborg.epw", calendar_year=2023

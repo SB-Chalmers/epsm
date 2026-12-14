@@ -50,7 +50,7 @@ def test_invalid_choices_are_rejected(choice):
 
 
 def test_policy_defaults_to_behaviour_and_validates():
-    from epsm.legacy_records import ModelPolicy
+    from epsm.record_assembly import ModelPolicy
 
     policy = ModelPolicy()
     assert policy.solar_shading == "behaviour"
@@ -66,7 +66,7 @@ def _record_route(policy=None, record=None):
 
     from epsm_db.weather import WeatherReference
 
-    from epsm.legacy_records import EPSMBuilding
+    from epsm.record_assembly import EPSMBuilding
 
     climate = WeatherReference.from_epw(
         files("epsm_rc") / "data/epw/goteborg.epw", calendar_year=2023
@@ -81,7 +81,7 @@ def _record_route(policy=None, record=None):
     "choice, expected", [("behaviour", 1.0), ("total", 1.0), (None, 1.0), (0.9, 0.9)]
 )
 def test_record_route_sets_the_facade_factor(choice, expected):
-    from epsm.legacy_records import ModelPolicy
+    from epsm.record_assembly import ModelPolicy
 
     built, receipt = _record_route(ModelPolicy(solar_shading=choice))
     assert built.spec.facade.solar_shading_factor == expected
@@ -91,7 +91,7 @@ def test_record_route_sets_the_facade_factor(choice, expected):
 def test_record_route_default_is_sveby_behaviour_even_with_version_3_facade():
     from epsm_db.enums import BuildingType
 
-    from epsm.legacy_records import ModelPolicy
+    from epsm.record_assembly import ModelPolicy
 
     sf = replace(_legacy_record(), type=BuildingType.RESIDENTIAL_SINGLE_FAMILY)
     earlier, _ = _record_route(ModelPolicy(version="3", catalogue_templates=False), sf)
@@ -105,7 +105,7 @@ def test_record_route_default_is_sveby_behaviour_even_with_version_3_facade():
 def test_record_route_school_uses_the_school_factor():
     from epsm_db.enums import BuildingType
 
-    from epsm.legacy_records import ModelPolicy
+    from epsm.record_assembly import ModelPolicy
 
     record = _legacy_record()
     school = replace(record, type=BuildingType.SCHOOL)
@@ -208,7 +208,7 @@ def test_multi_family_named_choices_are_not_applied_but_numbers_are():
 
 
 def test_record_route_explicit_number_still_applies_to_multi_family():
-    from epsm.legacy_records import ModelPolicy
+    from epsm.record_assembly import ModelPolicy
 
     built, _ = _record_route(ModelPolicy(solar_shading=0.8))
     assert built.spec.facade.solar_shading_factor == 0.8

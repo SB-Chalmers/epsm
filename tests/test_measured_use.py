@@ -9,7 +9,7 @@ from epsm_db.records import Receipt
 from epsm import Building
 from epsm._programme_airflow import measured_air_change
 from epsm.catalogue_application import resolve_building_archetype
-from epsm.legacy_records import ModelPolicy, _delivery, _operation
+from epsm.record_assembly import ModelPolicy, _delivery, _operation
 
 MEASURED = ModelPolicy(operating_standard="measured")
 INFILTRATION = {"envelope_infiltration_ach": 0.1}
@@ -99,7 +99,7 @@ def systems(carriers, heat_pump_type=None):
 )
 def test_delivery_takes_the_heat_pump_cop_from_data(monkeypatch, carrier, cop):
     monkeypatch.setattr(
-        "epsm.legacy_records._observed_systems", lambda record: systems([carrier])
+        "epsm.record_assembly._observed_systems", lambda record: systems([carrier])
     )
     receipt = Receipt("test")
     heating = _delivery(None, ModelPolicy(), receipt).heating
@@ -120,7 +120,7 @@ def test_delivery_cop_follows_the_epc_pump_type_where_data_supports_it(monkeypat
     from epsm_data.templates import heating_delivery_template
 
     monkeypatch.setattr(
-        "epsm.legacy_records._observed_systems",
+        "epsm.record_assembly._observed_systems",
         lambda record: systems(["heat_pump"], "exhaust_air"),
     )
     receipt = Receipt("test")
@@ -139,7 +139,7 @@ def test_delivery_cop_follows_the_epc_pump_type_where_data_supports_it(monkeypat
 @pytest.mark.parametrize("observed", [None, systems(["heat_pump", "fuel"])])
 def test_mixed_or_unknown_carriers_report_ideal_demand(monkeypatch, observed):
     monkeypatch.setattr(
-        "epsm.legacy_records._observed_systems", lambda record: observed
+        "epsm.record_assembly._observed_systems", lambda record: observed
     )
     receipt = Receipt("test")
     assert _delivery(None, ModelPolicy(), receipt).heating is None

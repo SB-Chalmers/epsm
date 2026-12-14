@@ -10,7 +10,7 @@ from test_archetype_consumers import (
 )
 
 from epsm._context import context_spec
-from epsm.legacy_records import EPSMBuilding, ModelPolicy
+from epsm.record_assembly import EPSMBuilding, ModelPolicy
 
 
 @pytest.fixture
@@ -169,7 +169,7 @@ def test_simulate_turns_on_context_shadow_retry(monkeypatch):
     """EPSMBuilding.simulate asks Core for the context-shadow retry unless told otherwise."""
     import epsm_core
 
-    from epsm.legacy_records import EPSMBuilding
+    from epsm.record_assembly import EPSMBuilding
 
     seen = {}
 
