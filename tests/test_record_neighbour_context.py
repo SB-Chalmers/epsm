@@ -1,6 +1,7 @@
 """Shading-only neighbour context on the record route, synthetic inputs only."""
 
 from importlib.resources import files
+from types import SimpleNamespace
 
 import pytest
 from shapely.geometry import box
@@ -178,12 +179,12 @@ def test_simulate_turns_on_context_shadow_retry(monkeypatch):
 
         def run(self, spec, directory, **kwargs):
             seen.update(kwargs)
-            return "ok"
+            return SimpleNamespace(scalars={})
 
     monkeypatch.setattr(epsm_core, "EnergyPlusRunner", Runner)
     building = object.__new__(EPSMBuilding)
     building.__dict__["spec"] = None
-    assert EPSMBuilding.simulate(building, "run") == "ok"
+    assert "wall_seconds" in EPSMBuilding.simulate(building, "run").scalars
     assert seen["recover_context_shadows"] is True
     EPSMBuilding.simulate(building, "run", recover_context_shadows=False)
     assert seen["recover_context_shadows"] is False

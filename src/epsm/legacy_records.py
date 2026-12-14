@@ -1624,12 +1624,34 @@ class EPSMBuilding:
         return tuple(buildings), tuple(receipts)
 
     def simulate(self, directory, *, energyplus=None, **kwargs):
-        """Run EnergyPlus. Core's context-shadow retry is on unless the caller turns it off;
-        it acts only after a shadow-capacity rejection and records any approximation."""
+        """Run EnergyPlus and return Core's validated result.
+
+        Core's context-shadow retry is on unless the caller turns it off; it acts only
+        after a shadow-capacity rejection and records any approximation. Pass
+        ``timeout_seconds`` to set the run's time limit (Core's default is 1800 s).
+
+        The result's scalars hold ``wall_seconds``, the wall-clock time of the whole
+        call, beside Core's ``compile_seconds`` and ``simulation_seconds``. A run that
+        reaches its time limit raises ``epsm.energy.SimulationTimeoutError`` with the
+        limit and the elapsed time, so a slow model can be told apart from a failed one.
+        """
+        import time
+
         from epsm_core import EnergyPlusRunner
 
+        from .energy import timeout_from
+
         kwargs.setdefault("recover_context_shadows", True)
-        return EnergyPlusRunner(energyplus).run(self.spec, directory, **kwargs)
+        started = time.perf_counter()
+        try:
+            result = EnergyPlusRunner(energyplus).run(self.spec, directory, **kwargs)
+        except Exception as error:
+            timeout = timeout_from(error, directory, time.perf_counter() - started)
+            if timeout is None:
+                raise
+            raise timeout from error
+        result.scalars["wall_seconds"] = time.perf_counter() - started
+        return result
 
     def write(self, path):
         """Write model and receipt beside it; refuse to overwrite either file."""

@@ -29,6 +29,16 @@ it raises `EnergyPlusUnavailableError`, which says to set `ENERGYPLUS_EXE`, pass
 `ModelAssemblyError`, as if the building were broken. `from_records` now stops at the first
 record instead of failing every building (#61).
 
+## Run times and timeouts
+
+`Building.simulate` records `diagnostics["run_times"]` for each evaluation: the wall-clock
+time of the energy calculation and EnergyPlus's compile and simulation times, in seconds
+(None when energy was reused). A new `timeout_seconds` argument sets the EnergyPlus time
+limit without changing the energy identity. A run that reaches its limit raises
+`epsm.energy.SimulationTimeoutError` with the limit and the elapsed time, instead of a
+general `SimulationError`. `EPSMBuilding.simulate` does the same and adds `wall_seconds`
+to the result's scalars (#62).
+
 ## Version from package metadata
 
 `epsm.__version__` is read from the installed package metadata, so it always matches

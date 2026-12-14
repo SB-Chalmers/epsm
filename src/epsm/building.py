@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import json
 import shutil
+import time
 import uuid
 from copy import deepcopy
 from pathlib import Path
@@ -16,7 +17,7 @@ from epsm._logging import bind_context, call_with_context, context_logger
 from epsm._logging import operation as logged_operation
 
 from .cache import EvaluationCache
-from .energy import cached_energy_matches, normalize_energy
+from .energy import cached_energy_matches, normalize_energy, run_times, timeout_from
 from .provenance import evaluation_identity, implementation_identity
 from .results import Evaluation, Results, encode, identity
 
@@ -145,7 +146,14 @@ class Building(CoreBuilding):
 
     @logged_operation("evaluation", traceback=True)
     def simulate(
-        self, *, engine="energyplus", weather, directory=None, cache=None, **options
+        self,
+        *,
+        engine="energyplus",
+        weather,
+        directory=None,
+        cache=None,
+        timeout_seconds=None,
+        **options,
     ):
         """Freeze inputs, calculate energy, assess LCA and append one evaluation.
 
@@ -158,7 +166,21 @@ class Building(CoreBuilding):
         LCA is one reached state's cumulative material and energy result. Use
         ``assess_renovation`` with each evaluation's ``annual_energy()`` to compare
         the baseline and all recorded steps.
+
+        ``timeout_seconds`` limits one EnergyPlus run (Core's default, 1800 s, when
+        None). It does not change the calculation, so it is not part of the energy
+        identity and cached energy is reused whatever the limit. A run that reaches the
+        limit raises ``epsm.energy.SimulationTimeoutError`` with the limit and the
+        elapsed time. ``evaluation.diagnostics["run_times"]`` holds the wall-clock time
+        of the energy calculation and the engine's compile and simulation times, all in
+        seconds; they are None when energy was reused from the cache.
         """
+        if timeout_seconds is not None and (
+            isinstance(timeout_seconds, bool) or not timeout_seconds > 0
+        ):
+            raise ValueError("timeout_seconds must be a positive number of seconds or None")
+        if timeout_seconds is not None and engine != "energyplus":
+            raise ValueError("timeout_seconds applies to the EnergyPlus engine only")
         if engine not in {"energyplus", "epsm_rc"}:
             raise ValueError("engine must be 'energyplus' or 'epsm_rc'")
         if not isinstance(weather, Weather):
@@ -229,17 +251,29 @@ class Building(CoreBuilding):
                 "epsm_details": {"reused": reused_energy, "energy_id": key},
             },
         )
+        times = dict.fromkeys(("wall_seconds", "compile_seconds", "simulation_seconds"))
         if energy_data is None:
+            started = time.perf_counter()
             if engine == "energyplus":
                 from epsm_core import run_building
 
-                raw = call_with_context(
-                    run_building,
-                    frozen,
-                    weather=frozen_weather,
-                    directory=output / "energy",
-                    **options,
-                )
+                limit = {} if timeout_seconds is None else {"timeout_seconds": timeout_seconds}
+                try:
+                    raw = call_with_context(
+                        run_building,
+                        frozen,
+                        weather=frozen_weather,
+                        directory=output / "energy",
+                        **options,
+                        **limit,
+                    )
+                except Exception as error:
+                    timeout = timeout_from(
+                        error, output / "energy", time.perf_counter() - started
+                    )
+                    if timeout is None:
+                        raise
+                    raise timeout from error
             else:
                 from epsm_rc import simulate_building
 
@@ -250,6 +284,7 @@ class Building(CoreBuilding):
                     directory=output / "energy",
                     **options,
                 )
+            times = run_times(raw, wall_seconds=time.perf_counter() - started)
             energy = normalize_energy(
                 spec, raw, engine=engine, state_id=snapshot.sha256
             )
@@ -335,6 +370,7 @@ class Building(CoreBuilding):
             material_flows=flows,
             diagnostics=dict(
                 energy_reused=reused_energy,
+                run_times=times,
                 lca_reused=reused_lca,
                 energy_boundary=energy.boundary,
                 lca_status=lca_data["status"],
