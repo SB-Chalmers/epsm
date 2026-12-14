@@ -126,6 +126,40 @@ In SE.07 this changes 381 of 897 houses and moves the median Atemp ÷ modelled a
 `storeys` overrides and valid EPC storey counts are not affected.
 `ModelPolicy(single_family_storey_check=False)` restores the height-only inference.
 
+## Record models in EnergyPlus and RC (record route)
+
+`EPSMBuilding.simulate` runs EnergyPlus on the assembled specification. To run the
+same model in either engine, turn it into an authoring `epsm.Building`:
+
+```python
+from epsm_rc import RCSettings
+
+model, receipt = EPSMBuilding.from_record(record, weather="weather.epw")
+building = model.to_building()
+rc = RCSettings(
+    airflow_policy="sensible_only_unlimited_supply",
+    ground_policy="conductance_multiplier",
+)
+evaluation = building.simulate(engine="epsm_rc", weather="weather.epw", settings=rc)
+```
+
+The Building carries the record model's geometry, facade, Atemp, foundation,
+operation, airflow, delivery and attic or basement exchange, and the catalogue
+construction set behind its envelope. RC's simplifications are always stated in
+`RCSettings`: it rejects Kiva ground, unstated airflow and some cold-attic and
+shading inputs unless a policy is chosen.
+
+`epsm.record_assembly.record_building_differences(model, weather)` lists every value
+where `building.to_spec(weather)` differs from `model.spec`, leaving out layer names,
+the last floating-point digit and envelope slots no surface uses. It is empty for
+flat-roof buildings. Known differences:
+
+- **Cold attic gables:** Core builds the attic's gable walls from the external wall;
+  the record model uses the roof's weather shell. The Building needs
+  `Catalogue.weather_shell` from epsm_data (#115) for any cold attic.
+- **Heated basements:** Core gives the floor at ground level the ground-floor
+  construction; the record model uses the intermediate floor (epsm_core#158).
+
 ## Install and examples
 
 Python 3.11+. The coordinated packages live in private repositories; install

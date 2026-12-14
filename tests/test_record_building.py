@@ -1,0 +1,116 @@
+"""A record model becomes an authoring Building that either engine can run (#37)."""
+
+from dataclasses import replace
+from importlib.resources import files
+
+import pytest
+
+pytest.importorskip("epsm_core")
+db = pytest.importorskip("epsm_db")
+epsm_rc = pytest.importorskip("epsm_rc")
+from test_archetype_consumers import _legacy_record  # noqa: E402
+
+import epsm  # noqa: E402
+import epsm.record_assembly as lr  # noqa: E402
+
+
+@pytest.fixture
+def weather():
+    return files("epsm_rc") / "data/epw/goteborg.epw"
+
+
+def _record(kind, year, *, pitched=False, basements=0, storeys=1):
+    """The synthetic record, with a measured roof form, basement and storey count."""
+    record = _legacy_record(year)
+    heights = tuple(
+        dict(
+            height,
+            roof_form="pitched_ridge" if pitched else "flat",
+            eave_height_m=3.0 * storeys,
+            ridge_height_m=3.0 * storeys + (2.5 if pitched else 0.0),
+            representative_height_m=3.0 * storeys + (1.0 if pitched else 0.0),
+        )
+        for height in record.heights
+    )
+    counts = {
+        "EgenAntalPlan": storeys,
+        "EgenAntalKallarplan": basements,
+        "EgenAtemp": 90 * storeys,
+    }
+    observations = tuple(
+        dict(row, raw_values=[str(counts[row["source_field"]])])
+        if row["source_field"] in counts
+        else row
+        for row in record.observations
+    )
+    return replace(
+        record, type=db.BuildingType(kind), heights=heights, observations=observations
+    )
+
+
+def _model(record, weather):
+    model, receipt = lr.EPSMBuilding.from_record(
+        record, weather=weather, preflight=False
+    )
+    assert model is not None, receipt.errors
+    return model
+
+
+@pytest.mark.parametrize("kind", ["multi_family", "single_family", "office", "school"])
+@pytest.mark.parametrize("year", [1930, 1977, 2010])
+def test_flat_roof_building_reproduces_the_record_model(kind, year, weather):
+    model = _model(_record(kind, year), weather)
+    building = model.to_building()
+    assert isinstance(building, epsm.Building)
+    assert lr.record_building_differences(model, model.spec.climate.epw_path) == []
+
+
+@pytest.mark.parametrize("kind", ["multi_family", "office"])
+def test_cold_attic_differs_only_in_its_gable_walls(kind, weather):
+    catalogue = pytest.importorskip("epsm_data").Catalogue.load()
+    if not hasattr(catalogue, "weather_shell"):
+        pytest.skip("needs Catalogue.weather_shell (epsm_data#115)")
+    model = _model(_record(kind, 1977, pitched=True, storeys=2), weather)
+    differences = lr.record_building_differences(model, model.spec.climate.epw_path)
+    assert len(differences) == 1
+    assert differences[0].startswith("surface_constructions:")
+    assert "attic_Wall" in differences[0]
+
+
+def test_heated_basement_differs_only_in_the_floor_above_it(weather):
+    model = _model(_record("multi_family", 1977, basements=1, storeys=3), weather)
+    assert model.spec.geometry.basement_conditioned
+    differences = lr.record_building_differences(model, model.spec.climate.epw_path)
+    # epsm_core#158: Core gives that floor the ground-floor construction.
+    assert len(differences) == 1
+    assert "basement_-1_ceiling_contact" in differences[0]
+
+
+def test_older_data_without_weather_shell_is_named(weather, monkeypatch):
+    model = _model(_record("multi_family", 1977, pitched=True, storeys=2), weather)
+    monkeypatch.setitem(model.authoring, "weather_shell", None)
+    with pytest.raises(ValueError, match="weather shell"):
+        model.to_building()
+
+
+def test_model_without_its_construction_set_cannot_become_a_building(weather):
+    model = _model(_record("multi_family", 1977), weather)
+    bare = lr.EPSMBuilding(model.spec, model.type, model.receipt)
+    with pytest.raises(ValueError, match="from_record"):
+        bare.to_building()
+
+
+def test_same_building_runs_in_rc(weather, tmp_path):
+    model = _model(_record("multi_family", 1977), weather)
+    settings = epsm_rc.RCSettings(
+        airflow_policy="sensible_only_unlimited_supply",
+        ground_policy="conductance_multiplier",
+    )
+    evaluation = model.to_building().simulate(
+        engine="epsm_rc",
+        weather=model.spec.climate.epw_path,
+        settings=settings,
+        directory=tmp_path,
+    )
+    # The synthetic record reports no heating system, so RC gives demand only.
+    assert evaluation.energy.space_heating_demand_kwh_m2 > 0

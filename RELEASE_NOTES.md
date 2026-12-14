@@ -75,6 +75,16 @@ with Core's `climate_from_epw`. Pass an EPW path; an existing `WeatherReference`
 works, and its year and checksum are kept. The receipt's weather identity has the same
 keys as before. The `database` extra now includes `smhi2epw` (#128).
 
+## Record models in both engines
+
+`EPSMBuilding.to_building()` returns the record model as an authoring `epsm.Building`,
+so `simulate(engine="energyplus" | "epsm_rc")` runs the same inputs in either engine,
+with RC's simplifications stated in `RCSettings`. `record_building_differences` lists
+where the Building's specification differs from the record model: nothing for flat
+roofs; for cold attics, the gable walls; for heated basements, the floor at ground
+level (#37). Record models are unchanged; all 32 reference buildings keep their
+physical hash.
+
 ## Atemp and model floor area side by side
 
 Record models report EPC Atemp and the model's floor area together in
