@@ -113,3 +113,26 @@ def test_old_module_name_is_the_same_module_with_a_warning():
         old = importlib.import_module("epsm.legacy_records")
     assert old is current
     assert old.EPSMBuilding is current.EPSMBuilding
+
+
+def test_omitted_window_panes_are_noted_in_the_receipt():
+    from types import SimpleNamespace
+
+    receipt = db.Receipt("test")
+    report = SimpleNamespace(
+        data={
+            "facades": [
+                {"surface": "a", "facade_id": "f1", "storey": 0, "window_area_m2": 1.2,
+                 "requested_window_area_m2": 1.2, "opening_suppression_reason": None},
+                {"surface": "b", "facade_id": "f2", "storey": 1, "window_area_m2": 0.9,
+                 "requested_window_area_m2": 0.9006,
+                 "opening_suppression_reason": "Opening of 5.70e-04 m2 omitted"},
+            ]
+        }
+    )
+    lr._record_omitted_openings(report, receipt)
+    assert [row["surface"] for row in receipt.identities["omitted_openings"]] == ["b"]
+    assert any("too small for EnergyPlus" in note for note in receipt.quality)
+    clean = db.Receipt("test")
+    lr._record_omitted_openings(SimpleNamespace(data={"facades": []}), clean)
+    assert "omitted_openings" not in clean.identities and not clean.quality
