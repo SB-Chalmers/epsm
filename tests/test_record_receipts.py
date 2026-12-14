@@ -7,8 +7,6 @@ import pytest
 
 pytest.importorskip("epsm_core")
 db = pytest.importorskip("epsm_db")
-
-from epsm_db.weather import WeatherReference  # noqa: E402
 from test_archetype_consumers import _legacy_record  # noqa: E402
 
 import epsm  # noqa: E402
@@ -17,9 +15,7 @@ import epsm.record_assembly as lr  # noqa: E402
 
 @pytest.fixture
 def weather():
-    return WeatherReference.from_epw(
-        files("epsm_rc") / "data/epw/goteborg.epw", calendar_year=2023
-    )
+    return files("epsm_rc") / "data/epw/goteborg.epw"
 
 
 def _assemble(weather, kind="multi_family", year=1930, **options):
@@ -136,3 +132,30 @@ def test_omitted_window_panes_are_noted_in_the_receipt():
     clean = db.Receipt("test")
     lr._record_omitted_openings(SimpleNamespace(data={"facades": []}), clean)
     assert "omitted_openings" not in clean.identities and not clean.quality
+
+def test_record_weather_is_read_with_smhi2epw_not_the_database(weather, tmp_path):
+    import shutil
+    import subprocess
+    import sys
+    from types import SimpleNamespace
+
+    code = (
+        "import sys, epsm.record_assembly; "
+        "print('epsm_db.weather' in sys.modules)"
+    )
+    out = subprocess.run([sys.executable, "-c", code], capture_output=True, text=True)
+    assert out.stdout.strip() == "False", out.stderr
+    climate, identity = lr._record_weather(weather, 2023)
+    assert identity["calendar_year"] == 2023
+    assert identity["sha256"] == climate.weather_sha256
+    # An older WeatherReference-like object keeps its year and checksum.
+    reference = SimpleNamespace(**identity)
+    assert lr._record_weather(reference, 2024)[1] == identity
+    copy = tmp_path / "weather.epw"
+    shutil.copyfile(identity["epw_path"], copy)
+    stale = SimpleNamespace(epw_path=str(copy), calendar_year=2023, sha256="0" * 64)
+    with pytest.raises(ValueError, match="changed since it was referenced"):
+        lr._record_weather(stale, 2023)
+    copy.write_text("not an epw\n")
+    with pytest.raises(ValueError, match="Weather file rejected"):
+        lr._record_weather(copy, 2023)
