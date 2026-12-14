@@ -8,7 +8,7 @@ from shapely.geometry import box
 pytest.importorskip("epsm_core")
 db = pytest.importorskip("epsm_db")
 
-from epsm.legacy_records import ModelPolicy, _geometry  # noqa: E402
+from epsm.record_assembly import ModelPolicy, _geometry  # noqa: E402
 
 
 def _record(

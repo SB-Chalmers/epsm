@@ -1,6 +1,7 @@
 """Shading-only neighbour context on the record route, synthetic inputs only."""
 
 from importlib.resources import files
+from types import SimpleNamespace
 
 import pytest
 from shapely.geometry import box
@@ -9,7 +10,7 @@ from test_archetype_consumers import (
 )
 
 from epsm._context import context_spec
-from epsm.legacy_records import EPSMBuilding, ModelPolicy
+from epsm.record_assembly import EPSMBuilding, ModelPolicy
 
 
 @pytest.fixture
@@ -131,10 +132,10 @@ def test_policy_version_six_has_context_on_by_default():
 
 def test_cleaned_neighbour_never_overlaps_target():
     """A lake neighbour (relative coordinates) whose cleaned outline crept 0.002 m2 over a school."""
+    from epsm_core.specs.geometry import Footprint
     from shapely.geometry import Polygon
 
     from epsm._context import context_spec
-    from epsm_core.specs.geometry import Footprint
 
     target = Footprint(exterior=((-28.031, -0.996), (21.234, -20.487), (29.363, 0.271), (-22.72, 20.831)))
     rows = [{"id": "n1", "height_m": 12.14, "geometry": 'MULTIPOLYGON (((-61.260 10.234, -43.518 67.449, -18.151 62.229, -18.220 61.957, -12.661 60.550, -17.269 42.345, -22.720 20.831, -28.031 -0.996, -61.260 10.234)))'}]
@@ -168,7 +169,7 @@ def test_simulate_turns_on_context_shadow_retry(monkeypatch):
     """EPSMBuilding.simulate asks Core for the context-shadow retry unless told otherwise."""
     import epsm_core
 
-    from epsm.legacy_records import EPSMBuilding
+    from epsm.record_assembly import EPSMBuilding
 
     seen = {}
 
@@ -178,12 +179,12 @@ def test_simulate_turns_on_context_shadow_retry(monkeypatch):
 
         def run(self, spec, directory, **kwargs):
             seen.update(kwargs)
-            return "ok"
+            return SimpleNamespace(scalars={})
 
     monkeypatch.setattr(epsm_core, "EnergyPlusRunner", Runner)
     building = object.__new__(EPSMBuilding)
     building.__dict__["spec"] = None
-    assert EPSMBuilding.simulate(building, "run") == "ok"
+    assert "wall_seconds" in EPSMBuilding.simulate(building, "run").scalars
     assert seen["recover_context_shadows"] is True
     EPSMBuilding.simulate(building, "run", recover_context_shadows=False)
     assert seen["recover_context_shadows"] is False

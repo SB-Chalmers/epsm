@@ -11,8 +11,8 @@ import pytest
 
 @pytest.fixture
 def checker():
-    path = Path(__file__).resolve().parents[1] / "scripts/check_archetype_handoff.py"
-    spec = importlib.util.spec_from_file_location("check_archetype_handoff", path)
+    path = Path(__file__).resolve().parents[1] / "scripts/check_installed_archetypes.py"
+    spec = importlib.util.spec_from_file_location("check_installed_archetypes", path)
     module = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(module)
     return module
@@ -49,7 +49,7 @@ def test_exact_receipt_is_retained_for_installed_results(checker, tmp_path):
 
 
 def test_command_retains_failed_prerequisite_evidence(tmp_path):
-    script = Path(__file__).resolve().parents[1] / "scripts/check_archetype_handoff.py"
+    script = Path(__file__).resolve().parents[1] / "scripts/check_installed_archetypes.py"
     output = tmp_path / "output"
     result = subprocess.run(
         [

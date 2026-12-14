@@ -155,7 +155,7 @@ def test_default_scientific_matrix_excludes_display_packages(
     assert all("epsm_viewer" not in row for row in result["include"])
 
 
-def test_display_handoff_can_select_only_core_and_viewer(tmp_path, platform_manifest):
+def test_display_handover_can_select_only_core_and_viewer(tmp_path, platform_manifest):
     platform_manifest["packages"]["epsm_viewer"] = {
         "version": "0.1.0",
         "revision": "d" * 40,

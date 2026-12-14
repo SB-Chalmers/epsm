@@ -45,6 +45,26 @@ ground transfer with a conductance multiplier. It reports these choices in
 explicitly supported approximation is selected. EnergyPlus has its own settings
 and requires a supported executable installed separately.
 
+## Buildings from Database records (record route)
+
+`epsm.record_assembly` is the supported way to turn `epsm_db` evidence into a model.
+Install it with `pip install epsm[database]`.
+
+```python
+from epsm.record_assembly import EPSMBuilding
+
+building, receipt = EPSMBuilding.from_record(record, weather="weather.epw")
+print(receipt.completeness)      # what was observed and what was assumed, per field
+result = building.simulate("outputs/one")
+```
+
+`EPSMBuilding.from_records(stock.records(), weather=...)` does the same for a
+selection and returns one receipt per building, including the ones that failed.
+Assembly follows the named `ModelPolicy("ubem_v1")`; each rule in the sections below
+has a switch that restores the earlier behaviour. The module was called
+`epsm.legacy_records` before the December 2026 release. That name still works and
+warns.
+
 ## Storeys from stored heights (record route)
 
 `EPSMBuilding.from_record` uses the EPC storey count (`EgenAntalPlan`) when it gives a
@@ -201,6 +221,29 @@ still creates a separate combined evaluation and retains its own files. EPSM
 uses the packages' public APIs and configures no logging handlers; an application
 can choose its own logging output.
 
+### Run times and time limits
+
+Each evaluation records how long its energy calculation took, in seconds:
+
+```python
+result = building.simulate(weather=weather, timeout_seconds=900)
+print(result.diagnostics["run_times"])
+# {'wall_seconds': 41.2, 'compile_seconds': 1.8, 'simulation_seconds': 38.9}
+```
+
+`wall_seconds` is measured around the engine call. `compile_seconds` and
+`simulation_seconds` come from EnergyPlus; RC reports neither. All three are None
+when the energy was reused from the cache. Compare `simulation_seconds` across
+buildings to tell a slow model from a busy machine.
+
+`timeout_seconds` limits one EnergyPlus run; Core's default is 1800 s. The limit
+does not change the result, so it is not part of the energy identity. A run that
+reaches it raises `epsm.energy.SimulationTimeoutError`, a Core `SimulationError`
+that carries `timeout_seconds`, `elapsed_seconds` and the run directory. Large
+buildings can take much longer than small ones, so set the limit per run when a
+batch mixes sizes. `EPSMBuilding.simulate` on the record route does the same and
+adds `wall_seconds` to the result's scalars.
+
 For generated SMHI actual-year weather,
 `Weather.from_epw(epw_path, provenance_path=receipt_path)` keeps the quality
 receipt and explicit year. Typical-year files use the documented 2023 calendar
@@ -224,10 +267,10 @@ teaching results after a package update; previous outputs do not establish that
 the new combination works.
 
 Explicit release verification builds and installs the supported wheel combination, records exact revisions,
-and checks public handoffs, real engines and notebooks on Python 3.11 and 3.13.
+and checks public handovers, real engines and notebooks on Python 3.11 and 3.13.
 A manually selected main-dependency lane checks Python 3.13. Workflows is part of
 the installed scientific cohort: bounded grid and six-row Jansen studies run
-through both engines. Viewer has a separate Core scene handoff; it is not
+through both engines. Viewer has a separate Core scene handover; it is not
 installed in scientific workers. Studio remains outside this package release.
 
 EPSM owns the [platform metadata guard](../docs/platform-compatibility.md). One short
@@ -237,8 +280,8 @@ or downstream workflows. The generated report identifies constraints that cannot
 be satisfied, newly available main revisions and consumer pins needing review.
 Missing required source access fails explicitly.
 
-To run the required offline cross-package handoff locally, use
-`python scripts/check_installed_platform.py --directory build/installed-handoff`.
+To run the required offline cross-package handover locally, use
+`python scripts/check_installed_platform.py --directory build/installed-platform`.
 Add `--require-wheels` in a clean wheel environment. The check uses synthetic DB
 evidence, retains shared-certificate scope and runs actual annual RC energy and
 renovation LCA. It performs no live database query or provider acquisition.
@@ -284,7 +327,7 @@ reset_logging()  # Restore the host application's settings.
 EPSM is needed only for this combined configuration, not for ordinary library
 logging. Existing scripts can keep using `logging.basicConfig(level=logging.INFO)`.
 
-See [the logging notebook](../examples/05_logging.ipynb), [handoff example](../examples/logging_walkthrough.py) and [worker queue example](../examples/logging_workers.py).
+See [the logging notebook](../examples/05_logging.ipynb), [handover example](../examples/logging_walkthrough.py) and [worker queue example](../examples/logging_workers.py).
 
 
 ## Coordinated logging release

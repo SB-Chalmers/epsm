@@ -17,5 +17,11 @@ cause, then rerun only the affected checks. Preserve failing evidence.
 See the [shared branch and CI policy](https://github.com/SB-Chalmers/epsm_development/blob/main/docs/branches-and-releases.md).
 
 EPSM development checks cover compatibility metadata and acceptance-harness
-contracts. Simulation identity and installed scientific handoffs remain in the
+contracts. Simulation identity and installed scientific handovers remain in the
 full release suite, which installs their required packages.
+
+## Agent and session artefact check
+
+The `artefacts` job calls the handbook's shared
+[artefact check](https://github.com/SB-Chalmers/epsm_development/blob/dev/docs/ci.md#artefact-check),
+which every EPSM repository runs.

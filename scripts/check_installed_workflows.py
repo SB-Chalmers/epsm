@@ -19,10 +19,10 @@ from importlib.resources import files
 from pathlib import Path
 from unittest.mock import patch
 
-from check_archetype_handoff import (
+from check_installed_archetypes import (
     REQUIRED_PACKAGES as _BASE_PACKAGES,
 )
-from check_archetype_handoff import (
+from check_installed_archetypes import (
     installed_packages,
     read_receipt,
     require_energyplus,
@@ -110,7 +110,7 @@ def _run_plan(
         directory,
         cases,
         environment={
-            "acceptance": "installed-workflow-handoff",
+            "acceptance": "installed-installed-workflows",
             "metric_boundary": BOUNDARY,
             "controlled_fault_injection": design is not None,
         },

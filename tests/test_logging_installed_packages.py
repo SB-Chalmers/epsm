@@ -17,7 +17,7 @@ from epsm import Building, configure_logging, reset_logging
 EXAMPLES = Path(__file__).resolve().parents[1] / "examples"
 
 
-def test_real_record_rc_lca_handoff(tmp_path, monkeypatch):
+def test_real_record_rc_lca_handover(tmp_path, monkeypatch):
     from epsm_data import Catalogue
     from epsm_rc import simulate_building
 

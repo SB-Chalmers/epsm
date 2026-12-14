@@ -63,7 +63,7 @@ def test_legacy_programme_uses_public_definition_conversion_with_same_outputs(
     import epsm_core
     from epsm_db.records import Receipt
 
-    from epsm.legacy_records import ModelPolicy, _operation
+    from epsm.record_assembly import ModelPolicy, _operation
 
     def denied(*args, **kwargs):
         pytest.fail(
@@ -145,7 +145,7 @@ def test_natural_ventilation_preserves_normal_use_closures(name, expected_hours,
     import numpy as np
     from epsm_db.records import Receipt
 
-    from epsm.legacy_records import ModelPolicy, _operation
+    from epsm.record_assembly import ModelPolicy, _operation
 
     geometry = GeometrySpec.from_footprint(
         Footprint.rectangle(10, 10), storeys=1, storey_height_m=3
@@ -222,10 +222,10 @@ def test_record_without_archetype_remains_unassigned():
 # Captured from the original Data handovers before canonicalizing IDs and names.
 # Preserve all physical layer/glazing fields and numeric role metrics; curation
 # metadata and generated material names do not determine the physical model.
-_HANDOFF_FIXTURE = json.loads(
+_HANDOVER_FIXTURE = json.loads(
     (Path(__file__).parent / "fixtures/archetype-consumer-baseline.json").read_text()
 )
-HANDOFF_BASELINES = _HANDOFF_FIXTURE["configurations"]
+HANDOVER_BASELINES = _HANDOVER_FIXTURE["configurations"]
 
 
 def construction_physics(record):
@@ -237,8 +237,8 @@ def construction_physics(record):
     return normalized_physical_values(result)
 
 
-@pytest.mark.parametrize("key", HANDOFF_BASELINES)
-def test_nominal_handoff_uses_common_authoring_without_calibration_dependency(
+@pytest.mark.parametrize("key", HANDOVER_BASELINES)
+def test_nominal_handover_uses_common_authoring_without_calibration_dependency(
     key, monkeypatch
 ):
     from importlib import import_module
@@ -295,7 +295,7 @@ def test_nominal_handoff_uses_common_authoring_without_calibration_dependency(
     assert len(exported) == 1
     assert exported[0][0] is selected[0][2] is result["archetype"]
     assert exported[0][1] is described[0][2]
-    expected = HANDOFF_BASELINES[key]
+    expected = HANDOVER_BASELINES[key]
     actual = result["nominal_bundle"]
     assert {
         role: construction_physics(record) for role, record in actual["core"].items()
@@ -318,7 +318,7 @@ def test_nominal_handoff_uses_common_authoring_without_calibration_dependency(
         ) == normalized_physical_values(expected["core"][role])
     assert construction_physics(
         result["envelope"].weather_shell.model_dump(mode="json")
-    ) == normalized_physical_values(_HANDOFF_FIXTURE["weather_shell"])
+    ) == normalized_physical_values(_HANDOVER_FIXTURE["weather_shell"])
     for field, value in expected["core"]["WINDOW"].items():
         assert getattr(result["glazing"], field) == value
 
@@ -436,7 +436,7 @@ def _legacy_record(year=1977):
     return record
 
 
-def test_legacy_record_handoff_preserves_area_evidence_and_portable_definition(
+def test_legacy_record_handover_preserves_area_evidence_and_portable_definition(
     tmp_path,
 ):
     pytest.importorskip("epsm_db")
@@ -444,7 +444,7 @@ def test_legacy_record_handoff_preserves_area_evidence_and_portable_definition(
 
     from epsm_db.weather import WeatherReference
 
-    from epsm.legacy_records import EPSMBuilding
+    from epsm.record_assembly import EPSMBuilding
 
     record = _legacy_record()
     before = record.to_dict()
@@ -484,13 +484,13 @@ def test_legacy_record_handoff_preserves_area_evidence_and_portable_definition(
     )
 
 
-def test_legacy_record_handoff_runs_se07_without_renovation_state():
+def test_legacy_record_handover_runs_se07_without_renovation_state():
     pytest.importorskip("epsm_db")
     from importlib.resources import files
 
     from epsm_db.weather import WeatherReference
 
-    from epsm.legacy_records import EPSMBuilding, ModelAssemblyError
+    from epsm.record_assembly import EPSMBuilding, ModelAssemblyError
 
     weather = WeatherReference.from_epw(
         files("epsm_rc") / "data/epw/goteborg.epw", calendar_year=2023
@@ -546,14 +546,14 @@ def _lake_record(record):
     return replace(record, facts=facts, components=components, heights=heights)
 
 
-def test_legacy_record_handoff_reads_gis_lake_evidence():
+def test_legacy_record_handover_reads_gis_lake_evidence():
     pytest.importorskip("epsm_db")
     from dataclasses import replace
     from importlib.resources import files
 
     from epsm_db.weather import WeatherReference
 
-    from epsm.legacy_records import EPSMBuilding, ModelAssemblyError
+    from epsm.record_assembly import EPSMBuilding, ModelAssemblyError
 
     weather = WeatherReference.from_epw(
         files("epsm_rc") / "data/epw/goteborg.epw", calendar_year=2023
@@ -586,13 +586,13 @@ def test_legacy_record_handoff_reads_gis_lake_evidence():
             )
 
 
-def test_legacy_record_handoff_uses_catalogue_ventilation_and_facade_templates():
+def test_legacy_record_handover_uses_catalogue_ventilation_and_facade_templates():
     pytest.importorskip("epsm_db")
     from importlib.resources import files
 
     from epsm_db.weather import WeatherReference
 
-    from epsm.legacy_records import EPSMBuilding, ModelPolicy
+    from epsm.record_assembly import EPSMBuilding, ModelPolicy
 
     weather = WeatherReference.from_epw(
         files("epsm_rc") / "data/epw/goteborg.epw", calendar_year=2023
@@ -687,8 +687,8 @@ def test_component_composition_gets_new_snapshot_identity_only_when_fabric_chang
     assert mixed.valid_from_year is None
 
 
-@pytest.mark.parametrize("key", HANDOFF_BASELINES)
-def test_nominal_handoff_preservation_under_python_311_summation(key, monkeypatch):
+@pytest.mark.parametrize("key", HANDOVER_BASELINES)
+def test_nominal_handover_preservation_under_python_311_summation(key, monkeypatch):
     import epsm_data.catalogue.handover as nominal
 
     def historical_sum(items, start=0):
@@ -698,7 +698,7 @@ def test_nominal_handoff_preservation_under_python_311_summation(key, monkeypatc
         return result
 
     monkeypatch.setattr(nominal, "sum", historical_sum, raising=False)
-    test_nominal_handoff_uses_common_authoring_without_calibration_dependency(
+    test_nominal_handover_uses_common_authoring_without_calibration_dependency(
         key, monkeypatch
     )
 

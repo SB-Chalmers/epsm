@@ -14,10 +14,10 @@ import pytest
 
 @pytest.fixture
 def checker(monkeypatch):
-    path = Path(__file__).resolve().parents[1] / "scripts/check_workflow_handoff.py"
+    path = Path(__file__).resolve().parents[1] / "scripts/check_installed_workflows.py"
     # These are acceptance helpers from this same checkout, never sibling science packages.
     monkeypatch.syspath_prepend(str(path.parent))
-    spec = importlib.util.spec_from_file_location("check_workflow_handoff", path)
+    spec = importlib.util.spec_from_file_location("check_installed_workflows", path)
     module = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(module)
     return module
@@ -122,7 +122,7 @@ def test_incomplete_or_misaligned_rows_cannot_become_sensitivity_inputs(
 
 
 def test_command_records_missing_prerequisite_and_preserves_existing_report(tmp_path):
-    path = Path(__file__).resolve().parents[1] / "scripts/check_workflow_handoff.py"
+    path = Path(__file__).resolve().parents[1] / "scripts/check_installed_workflows.py"
     directory = tmp_path / "acceptance"
     command = [
         sys.executable,

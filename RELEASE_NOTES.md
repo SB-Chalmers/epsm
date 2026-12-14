@@ -1,3 +1,55 @@
+# Next release (unreleased)
+
+Changes on `dev` since 0.8.0rc1. Physical model inputs are unchanged unless a section says otherwise.
+
+## Record receipts name the ventilation that runs
+
+When the EPC reports no ventilation system, `EPSMBuilding.from_record` used to write the
+building type's default (for example F for multi-family) into `receipt.fields["ventilation"]`,
+while the airflow came from the catalogue's era template (for example self-draught for
+SE.01). The receipt now names the system the template runs, with `ventilation_source`
+(`epc`, `caller`, `era_default`, `renovation_package` or `type_default`) and the old type
+default kept as `type_default`. The archetype assignment audit no longer records the type
+default as an observed system. Model inputs and physical hashes are unchanged (#58).
+
+## Self-draught airflow rule in the receipt
+
+Self-draught offices and schools take their natural exchange from the programme's
+normal-use outdoor-air flow, only in occupied hours (about 31 % of the year for offices):
+for example 0.77 ACH while occupied and about 0.24 ACH on average for an SE.01 office,
+where earlier versions used a constant 0.50 ACH. Office heating per building differs from those older runs. The rule is
+documented in [docs/archetype-consumers.md](docs/archetype-consumers.md#self-draught-airflow),
+and `receipt.identities["airflow_rules"]` records the rule and rates each programme used (#64).
+
+## Clear error when EnergyPlus is missing
+
+`EPSMBuilding.from_record` checks for EnergyPlus before the preflight compile. Without it,
+it raises `EnergyPlusUnavailableError`, which says to set `ENERGYPLUS_EXE`, pass
+`energyplus=` or use `preflight=False`. Before, the missing executable surfaced as a
+`ModelAssemblyError`, as if the building were broken. `from_records` now stops at the first
+record instead of failing every building (#61).
+
+## Run times and timeouts
+
+`Building.simulate` records `diagnostics["run_times"]` for each evaluation: the wall-clock
+time of the energy calculation and EnergyPlus's compile and simulation times, in seconds
+(None when energy was reused). A new `timeout_seconds` argument sets the EnergyPlus time
+limit without changing the energy identity. A run that reaches its limit raises
+`epsm.energy.SimulationTimeoutError` with the limit and the elapsed time, instead of a
+general `SimulationError`. `EPSMBuilding.simulate` does the same and adds `wall_seconds`
+to the result's scalars (#62).
+
+## `epsm.legacy_records` is now `epsm.record_assembly`
+
+The module that turns Database records into models is the supported path, so it has a
+descriptive name and module documentation. `import epsm.legacy_records` still returns the
+same module, with a `DeprecationWarning`; the alias will be removed in a later release (#103).
+
+## Version from package metadata
+
+`epsm.__version__` is read from the installed package metadata, so it always matches
+`pyproject.toml` (#59).
+
 # Release candidate 0.8.0rc1 — Sveby shading, neighbours, SE.06 later builds and type checks (25 November 2026)
 
 A candidate for 0.8.0. The default `ubem_v1` model policy gains the nine changes below.

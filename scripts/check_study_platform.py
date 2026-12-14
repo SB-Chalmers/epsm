@@ -74,7 +74,7 @@ def build_study(energyplus):
         protocol={
             "synthetic_inputs": True,
             "calendar_year": YEAR,
-            "interpretation": "software handoff; not measured-building validation",
+            "interpretation": "software handover; not measured-building validation",
         },
     )
     study.add_subject(case["baseline"], id="one")
@@ -314,7 +314,7 @@ def main(argv=None):
         "live_services_used": False,
         "wheel_imports_required": args.require_wheels,
     }
-    helpers = runpy.run_path(str(ROOT / "scripts/check_archetype_handoff.py"))
+    helpers = runpy.run_path(str(ROOT / "scripts/check_installed_archetypes.py"))
     try:
         if args.energyplus_exe is None:
             raise RuntimeError(

@@ -96,7 +96,7 @@ def verify_checkout(distribution: str, module: str, checkout: Path) -> None:
 
 
 def verify_capabilities() -> None:
-    """Check public handoffs without running an engine, reading weather or using Git."""
+    """Check public handovers without running an engine, reading weather or using Git."""
     requirements = {
         "epsm_rc": ("ThermalModel", "RCSettings", "simulate_building"),
         "epsm_core": ("Building.resolve", "resolve_internal_gains"),

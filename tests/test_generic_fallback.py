@@ -1,4 +1,4 @@
-"""Platform handoffs preserve the explicit unknown-type/MF assumption."""
+"""Platform handovers preserve the explicit unknown-type/MF assumption."""
 
 import json
 
@@ -28,7 +28,7 @@ def catalogue():
 
 
 @pytest.mark.parametrize("era,year,state", CASES)
-def test_generic_handoff_uses_matching_mf_config_in_every_zone(
+def test_generic_handover_uses_matching_mf_config_in_every_zone(
     catalogue, era, year, state
 ):
     donor = catalogue.for_year("multi_family", year, state=state)
@@ -95,7 +95,7 @@ def test_generic_component_intervention_preserves_selection_audit(catalogue):
     assert restored.notes == generic["archetype"].notes
 
 
-def test_direct_generic_core_handoff_has_explicit_label_and_profile(catalogue):
+def test_direct_generic_core_handover_has_explicit_label_and_profile(catalogue):
     native = core_inputs("generic_se07", catalogue=catalogue)
     assert native["archetype"].display_name == LABEL
     assert native["selection"]["donor_archetype_id"] == "mf_se07"

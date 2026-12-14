@@ -1,6 +1,8 @@
 """EPSM platform entry point; importing it performs no catalogue or file I/O."""
 
 import logging as _stdlib_logging
+from importlib.metadata import PackageNotFoundError as _PackageNotFoundError
+from importlib.metadata import version as _package_version
 
 from epsm_core import HVACSystem, OperationProfile, Weather
 from epsm_data import (
@@ -34,7 +36,11 @@ from .requirements import (
 )
 from .results import EnergyResult, Evaluation, Results
 
-__version__ = "0.8.0rc1"
+try:
+    # pyproject.toml is the single source of the version.
+    __version__ = _package_version("epsm")
+except _PackageNotFoundError:  # pragma: no cover - source tree without installed metadata
+    __version__ = "0+unknown"
 __all__ = [
     "configure_logging",
     "reset_logging",

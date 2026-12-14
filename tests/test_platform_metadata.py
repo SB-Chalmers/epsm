@@ -113,7 +113,7 @@ def test_pinned_reads_old_commit_and_ignores_dirty_and_newer_main(platform):
 def test_main_resolves_main_instead_of_feature_head_or_dirty_work(platform):
     core = platform[1] / "epsm_core"
     sha = commit(core, {"pyproject.toml": project("epsm_core", "1.1.0")})
-    git(core, "checkout", "-qb", "codex/work-in-progress")
+    git(core, "checkout", "-qb", "feature/work-in-progress")
     commit(core, {"pyproject.toml": project("epsm_core", "99.0")})
     (core / "pyproject.toml").write_text("broken dirty metadata")
     report = check(platform, mode="main")
@@ -148,7 +148,7 @@ def test_remote_main_precedes_detached_head(platform):
 def test_umbrella_main_snapshot_does_not_read_feature_dependency_bounds(platform):
     root, _, _, _, main_sha, _ = platform
     git(root, "update-ref", "refs/remotes/origin/main", main_sha)
-    git(root, "checkout", "-qb", "codex/new-platform-bounds")
+    git(root, "checkout", "-qb", "feature/new-platform-bounds")
     feature_sha = commit(
         root,
         {"pyproject.toml": project("epsm", "2.0.0", dependencies=["epsm_core>=99"])},
@@ -167,7 +167,7 @@ def test_umbrella_main_snapshot_does_not_read_feature_dependency_bounds(platform
 
 def test_feature_branch_cannot_substitute_for_missing_main(platform):
     core = platform[1] / "epsm_core"
-    git(core, "branch", "-m", "codex/only-feature")
+    git(core, "branch", "-m", "feature/only-feature")
     report = check(platform, mode="main")
     assert report["status"] == "failed" and "metadata_invalid" in codes(report)
 

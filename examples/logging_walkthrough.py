@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: MIT
 # Copyright (c) 2026 EPSM Development contributors
 # License: See LICENSE at the project root.
-"""Trace real catalogue → portable record → Building → RC → LCA handoffs.
+"""Trace real catalogue → portable record → Building → RC → LCA handovers.
 
 Uses synthetic evidence, the packaged teaching weather and a real annual RC
 calculation. No live database or provider access is required. Logs describe

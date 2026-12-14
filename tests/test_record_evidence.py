@@ -113,7 +113,7 @@ def test_old_summary_only_building_remains_readable(source_record):
 def test_exhaust_with_recovery_follows_heating_carrier():
     from types import SimpleNamespace
 
-    from epsm.legacy_records import ModelPolicy, _ventilation
+    from epsm.record_assembly import ModelPolicy, _ventilation
 
     def record(vent, energy):
         fields = {**{f: ["Ja"] for f in vent}, **{f: [v] for f, v in energy.items()}}
