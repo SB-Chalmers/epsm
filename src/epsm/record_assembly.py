@@ -1237,6 +1237,7 @@ def _record_omitted_openings(report, receipt):
             "EnergyPlus; see identities['omitted_openings']"
         )
 
+
 def _record_weather(weather, calendar_year):
     """Read and check the EPW for one building; return Core's climate and its identity.
 
