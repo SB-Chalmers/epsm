@@ -29,6 +29,15 @@ and cost because some factors and all public cost estimates are missing. Energy
 is complete. The `examples` extra now also installs pandas, openpyxl and
 `epsm_core[gis]`. See [docs/portfolio.md](docs/portfolio.md) (#94, #95, #96, #97,
 #98, #99).
+## Renamed or removed
+
+| Old name | Replacement | Issue |
+| --- | --- | --- |
+| `epsm.legacy_records` | `epsm.record_assembly` | #103, #133 |
+
+The module that turns Database records into models is the supported path, so it has a
+descriptive name and module documentation. The old name is gone, with no deprecated
+alias: change `epsm.legacy_records` to `epsm.record_assembly` in imports.
 
 ## Public sample dataset build
 
@@ -77,12 +86,6 @@ limit without changing the energy identity. A run that reaches its limit raises
 general `SimulationError`. `EPSMBuilding.simulate` does the same and adds `wall_seconds`
 to the result's scalars (#62).
 
-## `epsm.legacy_records` is now `epsm.record_assembly`
-
-The module that turns Database records into models is the supported path, so it has a
-descriptive name and module documentation. `import epsm.legacy_records` still returns the
-same module, with a `DeprecationWarning`; the alias will be removed in a later release (#103).
-
 ## Omitted window panes in the receipt
 
 After the preflight compile, `receipt.identities["omitted_openings"]` lists the walls where
@@ -98,6 +101,16 @@ EPW with `smhi2epw.read_epw(..., require=ENERGYPLUS_REQUIRED_FIELDS)` and builds
 with Core's `climate_from_epw`. Pass an EPW path; an existing `WeatherReference` still
 works, and its year and checksum are kept. The receipt's weather identity has the same
 keys as before. The `database` extra now includes `smhi2epw` (#128).
+
+## Record models in both engines
+
+`EPSMBuilding.to_building()` returns the record model as an authoring `epsm.Building`,
+so `simulate(engine="energyplus" | "epsm_rc")` runs the same inputs in either engine,
+with RC's simplifications stated in `RCSettings`. `record_building_differences` lists
+where the Building's specification differs from the record model: nothing for flat
+roofs; for cold attics, the gable walls; for heated basements, the floor at ground
+level (#37). Record models are unchanged; all 32 reference buildings keep their
+physical hash.
 
 ## Atemp and model floor area side by side
 

@@ -23,8 +23,7 @@ carrying the receipt, when the evidence cannot make a valid model, and with
 :class:`EnergyPlusUnavailableError` when the preflight compile cannot find EnergyPlus.
 
 This module needs the ``database`` extra (``pip install epsm[database]``). It was
-called ``epsm.legacy_records`` before the December 2026 release; that name still
-imports this module, with a deprecation warning.
+called ``epsm.legacy_records`` before the December 2026 release.
 """
 
 from __future__ import annotations
@@ -1332,11 +1331,137 @@ def _record_weather(weather, calendar_year):
     return climate, {"epw_path": str(path), "calendar_year": calendar_year, "sha256": sha256}
 
 
+def _donor_construction_set(construction_set, donor_set):
+    """Return ``construction_set`` with the donor's wall, top floor and window."""
+    from epsm_data.domain import BuildingElement as Role
+
+    # The envelope's "top" is the top floor under an attic, otherwise the flat roof.
+    top = Role.TOP_FLOOR if Role.TOP_FLOOR in construction_set.elements else Role.ROOF
+    return _with_elements(construction_set, {
+        role: donor_set.elements[role]
+        for role in (Role.EXT_WALL, top, Role.WINDOW)
+        if role in donor_set.elements
+    })
+
+
+def _as_role(element, role):
+    """The same layered element, applied as ``role``."""
+    return element.with_changes(
+        application=role,
+        components=tuple(c.with_changes(application=role) for c in element.components),
+    )
+
+
+def _with_elements(construction_set, replacements):
+    """Return ``construction_set`` with some roles replaced, under a content identity."""
+    import json
+    from uuid import NAMESPACE_URL, uuid5
+
+    from epsm_data import ConstructionSet
+
+    elements = {**construction_set.elements, **replacements}
+    if elements == construction_set.elements:
+        return construction_set
+    roles = {role.value: element.to_dict() for role, element in elements.items()}
+    return ConstructionSet(
+        version_id=uuid5(
+            NAMESPACE_URL,
+            "epsm:composed:" + json.dumps(roles, sort_keys=True, allow_nan=False),
+        ),
+        elements=elements,
+    )
+
+
+def _catalogue_weather_shell(archetype_id, state):
+    """The catalogue's weather-shell ROOF element, or None if Data cannot give it.
+
+    The record envelope uses the default state's weather shell; ``Catalogue.weather_shell``
+    is new in epsm_data (#115), so an older Data returns None here.
+    """
+    from .catalogue_release import _catalogue_view
+
+    catalogue = _catalogue_view()
+    if not hasattr(catalogue, "weather_shell"):
+        return None
+    return catalogue.weather_shell(archetype_id, state=state)
+
+
+def record_building_differences(model, weather):
+    """List where ``model.to_building()`` differs from the record model's ``spec``.
+
+    Parameters
+    ----------
+    model : EPSMBuilding
+        A model from ``EPSMBuilding.from_record``.
+    weather : path-like, epsm_core.Weather or epsm_core.ClimateSpec
+        Weather for ``Building.to_spec``; usually ``model.spec.climate.epw_path``.
+
+    Returns
+    -------
+    list of str
+        One ``"path: record value | building value"`` line per differing value,
+        ignoring layer names, values equal to 12 significant digits, envelope slots
+        that no surface of the geometry uses, and the facade's window overrides where
+        they restate the same effective values. Empty when the two models agree.
+    """
+    building_spec = model.to_building().to_spec(weather)
+    record, built = model.spec.physical_dict(), building_spec.physical_dict()
+    # Compare the effective window values of every facade and storey either model
+    # names, since the Building restates them per storey from its window elements.
+    keys = {(o.facade_id, o.storey) for spec in (model.spec, building_spec)
+            for o in spec.facade.overrides}
+    for spec, data in ((model.spec, record), (building_spec, built)):
+        data["facade"]["overrides"] = {
+            f"{facade_id}/{storey}": [
+                spec.facade.value_for(name, facade_id, storey)
+                for name in ("wwr", "glazing", "layout", "reveal_depth_m", "overhang")
+            ]
+            for facade_id, storey in sorted(keys, key=str)
+        }
+    # An envelope slot no surface of this geometry uses cannot change the model.
+    from epsm_core.pipeline import resolve_geometry
+
+    graph = resolve_geometry(model.spec, panelize=True).graph
+    used = {face.construction.removesuffix("_reverse").removeprefix("unconditioned_")
+            for face in graph.surfaces}
+    if graph.internal_mass:
+        used.add("intermediate_floor")
+    for data in (record, built):
+        for slot in ("weather_shell", "basement_wall", "basement_ceiling", "intermediate_floor"):
+            if slot not in used:
+                data["envelope"].pop(slot, None)
+    lines = []
+
+    def compare(a, b, path):
+        if isinstance(a, dict) and isinstance(b, dict):
+            for key in sorted(set(a) | set(b), key=str):
+                if key != "name":
+                    compare(a.get(key), b.get(key), f"{path}.{key}" if path else str(key))
+        elif isinstance(a, (list, tuple)) and isinstance(b, (list, tuple)) and len(a) == len(b):
+            for index, (x, y) in enumerate(zip(a, b)):
+                compare(x, y, f"{path}[{index}]")
+        elif isinstance(a, float) and isinstance(b, float):
+            if not math.isclose(a, b, rel_tol=1e-12, abs_tol=0.0):
+                lines.append(f"{path}: {a!r} | {b!r}")
+        elif hasattr(a, "model_dump") or hasattr(b, "model_dump"):
+            compare(
+                a.model_dump(mode="json") if hasattr(a, "model_dump") else a,
+                b.model_dump(mode="json") if hasattr(b, "model_dump") else b,
+                path,
+            )
+        elif a != b:
+            lines.append(f"{path}: {str(a)[:120]} | {str(b)[:120]}")
+
+    compare(record, built, "")
+    return lines
+
+
 @dataclass(frozen=True)
 class EPSMBuilding:
     spec: object
     type: BuildingType
     receipt: Receipt
+    authoring: dict | None = field(default=None, repr=False, compare=False)
 
     @classmethod
     def from_record(
@@ -1492,6 +1617,10 @@ class EPSMBuilding:
                 )
                 fabric = dict(
                     fabric,
+                    construction_set=_donor_construction_set(
+                        fabric["archetype"].construction_set,
+                        donor["archetype"].construction_set,
+                    ),
                     envelope=fabric["envelope"].updated(
                         wall=donor["envelope"].wall, top=donor["envelope"].top
                     ),
@@ -1742,7 +1871,17 @@ class EPSMBuilding:
                 )
             receipt.assumptions = list(dict.fromkeys(receipt.assumptions))
             receipt.quality = list(dict.fromkeys(receipt.quality))
-            return cls(spec, record.type, receipt), receipt
+            assignment = fabric["assignment"]
+            authoring = {
+                "construction_set": fabric.get(
+                    "construction_set", fabric["archetype"].construction_set
+                ),
+                "weather_shell": _catalogue_weather_shell(
+                    assignment.get("requested_archetype_id", assignment["archetype_id"]),
+                    renovation_state,
+                ),
+            }
+            return cls(spec, record.type, receipt, authoring), receipt
         except (
             ValueError,
             TypeError,
@@ -1771,6 +1910,106 @@ class EPSMBuilding:
                 )
             receipts.append(receipt)
         return tuple(buildings), tuple(receipts)
+
+    def to_building(self):
+        """Return the same model as an authoring ``epsm.Building`` for either engine.
+
+        The Building carries the record's geometry, context, facade, Atemp, foundation,
+        operation, airflow, delivery, zone uses and attic or basement exchange, and the
+        catalogue construction set behind the envelope (with the earlier-build donor's
+        wall, top floor and window where that rule applied). ``Building.simulate`` then
+        runs it in EnergyPlus or, with explicit ``RCSettings``, in ``epsm_rc``.
+
+        Returns
+        -------
+        epsm.Building
+            Ready for ``simulate(engine="energyplus" | "epsm_rc")``.
+
+        Raises
+        ------
+        ValueError
+            If the model was not assembled by ``from_record``, so the construction
+            set behind its envelope is unknown, or if it has a cold attic and the
+            installed epsm_data cannot give the weather shell.
+
+        Notes
+        -----
+        ``to_building().to_spec(weather)`` matches ``spec`` in every value EnergyPlus
+        reads, with these known differences:
+
+        - Material layers are named after the catalogue layers rather than by hash.
+        - Over a cold attic, the catalogue's weather shell is added as the ``ROOF``
+          construction (this needs ``Catalogue.weather_shell`` from epsm_data, #115);
+          a flat-roof set's roof assembly becomes the attic floor, as in ``spec``.
+        - The gable walls of a cold attic are the external wall construction, as Core
+          builds them; ``spec`` gives them the weather shell. This is a real
+          difference in the attic's heat loss, kept because a gable is usually built
+          like the facade below it.
+        - Over a heated basement, Core gives the floor at ground level the ground-floor
+          construction until epsm_core#158; ``spec`` uses the intermediate floor.
+        - Envelope slots that no surface uses (such as the basement ceiling of a
+          building without a basement) can hold other constructions.
+        - Layer conductivities can differ in the last floating-point digit.
+
+        Use ``record_building_differences`` to list them for one building.
+        """
+        from epsm_core import HVACSystem, OperationProfile
+        from epsm_data.domain import BuildingElement as Role
+
+        from .building import Building
+
+        if self.authoring is None:
+            raise ValueError(
+                "to_building needs a model assembled by EPSMBuilding.from_record; "
+                "this one carries no catalogue construction set"
+            )
+        spec = self.spec
+        envelope = spec.envelope
+        foundation = envelope.foundation
+        construction_set = self.authoring["construction_set"]
+        cold_attic = any(
+            (part.roof or spec.geometry.roof).topology == "cold_attic"
+            for part in spec.geometry.parts
+        )
+        shell = self.authoring.get("weather_shell")
+        if cold_attic and (shell is None or construction_set.elements.get(Role.ROOF) != shell):
+            if shell is None:
+                raise ValueError(
+                    "A cold attic needs the catalogue's weather shell as a ROOF element; "
+                    "install an epsm_data with Catalogue.weather_shell (epsm_data#115)"
+                )
+            elements = construction_set.elements
+            replacements = {Role.ROOF: shell}
+            if Role.TOP_FLOOR not in elements and Role.ROOF in elements:
+                # A flat-roof set: the record model puts its roof assembly under the
+                # attic as the top floor, and the weather shell above it.
+                replacements[Role.TOP_FLOOR] = _as_role(elements[Role.ROOF], Role.TOP_FLOOR)
+            construction_set = _with_elements(construction_set, replacements)
+        operation = spec.use
+        return Building(
+            identifier=spec.identifier,
+            geometry=spec.geometry,
+            context=spec.context,
+            facade=spec.facade,
+            construction_set=construction_set,
+            # Readiness asks for every ground input to be stated, so restate them all.
+            foundation=None if foundation is None
+            else type(foundation).model_validate(foundation.model_dump()),
+            ground_temperature=envelope.ground_temperature,
+            thermal_bridge_uplift_fraction=envelope.thermal_bridge_uplift_fraction,
+            thermal_bridge_delta_u_w_m2k=envelope.thermal_bridge_delta_u_w_m2k,
+            operation=operation if isinstance(operation, OperationProfile)
+            else OperationProfile.model_validate(operation.model_dump()),
+            hvac=HVACSystem(
+                airflow=spec.airflow,
+                delivery=spec.delivery,
+                renewables=spec.renewables,
+            ),
+            zone_uses=spec.zone_uses,
+            unconditioned_exchange=spec.unconditioned_exchange,
+            load_reference_area_m2=spec.load_reference_area_m2,
+            provenance=spec.provenance,
+        )
 
     def simulate(self, directory, *, energyplus=None, **kwargs):
         """Run EnergyPlus and return Core's validated result.

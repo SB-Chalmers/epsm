@@ -98,17 +98,11 @@ def test_version_matches_installed_metadata():
     assert epsm.__version__ == version("epsm")
 
 
-def test_old_module_name_is_the_same_module_with_a_warning():
+def test_old_module_name_is_gone():
     import importlib
-    import sys
 
-    import epsm.record_assembly as current
-
-    sys.modules.pop("epsm.legacy_records", None)
-    with pytest.warns(DeprecationWarning, match="epsm.record_assembly"):
-        old = importlib.import_module("epsm.legacy_records")
-    assert old is current
-    assert old.EPSMBuilding is current.EPSMBuilding
+    with pytest.raises(ModuleNotFoundError):
+        importlib.import_module("epsm.legacy_records")
 
 
 def test_omitted_window_panes_are_noted_in_the_receipt():
