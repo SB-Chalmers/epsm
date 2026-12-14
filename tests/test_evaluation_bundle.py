@@ -135,6 +135,8 @@ def test_normalization_keeps_raw_engine_run_identity():
             hours_in_year=8760, weather_sha256="b" * 64, calendar_year=2023
         ),
         physical_hash=lambda: "a" * 64,
+        geometry=SimpleNamespace(conditioned_floor_area_m2=100.0),
+        load_reference_area_m2=90.0,
     )
     raw = SimpleNamespace(
         scalars={},

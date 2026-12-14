@@ -98,6 +98,26 @@ def _check_identity(diagnostics, expected):
             )
 
 
+def floor_areas(spec):
+    """The two floor areas of a building model, in m2, side by side.
+
+    ``reference_m2`` is the load-reference area: EPC Atemp on the record route, or the
+    caller's ``load_reference_area_m2``. Internal gains, ventilation and per-m² results
+    use it. ``model_m2`` is the conditioned floor area of the geometry, measured on the
+    outer outline, so it is normally larger than Atemp, which is measured inside the
+    outer walls. ``reference_basis`` says which one per-m² values use: ``"load_reference"``,
+    or ``"model_geometry"`` when no reference area was given.
+    """
+    model = spec.geometry.conditioned_floor_area_m2
+    reference = spec.load_reference_area_m2
+    return {
+        "reference_m2": reference if reference else model,
+        "model_m2": model,
+        "reference_to_model_ratio": (reference / model) if reference else 1.0,
+        "reference_basis": "load_reference" if reference else "model_geometry",
+    }
+
+
 def cached_energy_matches(spec, energy, *, engine):
     """Require captured input identity before reusing a normalized calculation.
 
@@ -120,6 +140,7 @@ def normalize_energy(spec, result, *, engine, state_id=None):
         captured["building_snapshot_id"] = state_id
     _check_identity(diagnostics, captured)
     diagnostics.update(captured)
+    diagnostics["floor_areas"] = floor_areas(spec)
     scalars = dict(result.scalars)
     requirements, carriers = [], {}
     delivery = spec.delivery.heating

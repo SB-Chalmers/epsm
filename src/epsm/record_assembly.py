@@ -93,6 +93,11 @@ class ModelPolicy:
     single_family_maximum_storeys: int = 3
     single_family_minimum_area_ratio: float = 0.6
     single_family_net_to_gross_area: float = 0.88
+    # EPC Atemp is measured inside the outer walls; model floor area is on the outer
+    # outline. The receipt compares the two after this factor and flags the rest when it
+    # is beyond the tolerance. Reporting only: geometry and results are not scaled.
+    atemp_net_to_gross_area: float = 0.88
+    atemp_residual_tolerance: float = 0.15
     # single-family slab edge and household electricity.
     # Swedish slab-on-grade has an insulated edge beam (kantelement): EPS-bygg
     # Grundboken p. 69, table 1 gives typical edge-beam psi 0.25-0.06 W/mK for
@@ -226,6 +231,10 @@ class ModelPolicy:
             raise ValueError("Single-family minimum area ratio must be between 0 and 1")
         if not 0 < self.single_family_net_to_gross_area <= 1:
             raise ValueError("Single-family net-to-gross area must be in (0,1]")
+        if not 0 < self.atemp_net_to_gross_area <= 1:
+            raise ValueError("Atemp net-to-gross area must be in (0,1]")
+        if not 0 < self.atemp_residual_tolerance < 1:
+            raise ValueError("Atemp residual tolerance must be in (0,1)")
         if not math.isfinite(self.single_family_slab_edge_insulation_m) or self.single_family_slab_edge_insulation_m < 0:
             raise ValueError("Slab edge insulation must be finite and nonnegative")
         if not math.isfinite(self.single_family_slab_edge_depth_m) or self.single_family_slab_edge_depth_m < 0:
@@ -552,6 +561,7 @@ def _geometry(record, policy, receipt, overrides):
     parts = []
     counts = []
     heights = []
+    storey_sources = []
     omitted_area = 0.0
     origin = record.geometry.centroid
     receipt.identities["geometry_coordinate_transform"] = {
@@ -638,6 +648,7 @@ def _geometry(record, policy, receipt, overrides):
                 f"Component {i}: unclear/missing-eave roof completed as compact flat roof at representative height"
             )
         count = n
+        storey_source = "override" if "storeys" in overrides else "epc"
         if (
             count is None
             or not policy.minimum_full_floor_height_m
@@ -649,6 +660,7 @@ def _geometry(record, policy, receipt, overrides):
                     "Explicit storey override contradicts the policy floor-height bounds"
                 )
             count = max(1, math.floor(height / policy.typical_floor_height_m + 0.5))
+            storey_source = "height"
             receipt.assumptions.append(
                 f"Component {i}: {count} storeys inferred from existing height/type policy; raw reported count retained"
             )
@@ -671,6 +683,7 @@ def _geometry(record, policy, receipt, overrides):
                         f"Component {i}: single-family height {height:.2f} m replaced by {anchor_source}-implied storeys"
                     )
                     count = implied
+                    storey_source = "area_check"
                     height = implied * policy.typical_floor_height_m
                     pitched = False
         count = int(count)
@@ -724,6 +737,7 @@ def _geometry(record, policy, receipt, overrides):
         )
         counts.append(count)
         heights.append(height)
+        storey_sources.append(storey_source)
     parts = _resolve_component_overlaps(parts, policy, receipt)
     basement = overrides.get("basement_storeys", record.basement_storeys)
     if isinstance(basement, bool) or basement not in (None, 0, 1, 2):
@@ -762,6 +776,7 @@ def _geometry(record, policy, receipt, overrides):
         source_crs="local_metres",
     )
     _field(receipt, "storeys", counts[0] if len(set(counts)) == 1 else counts, "inferred_geometry")
+    receipt.identities["storey_sources"] = storey_sources
     _field(
         receipt,
         "body_height_m",
@@ -1210,6 +1225,52 @@ def _delivery(record, policy, receipt, era=None):
     return DeliverySpec(heating=HeatingDeliverySpec(**options))
 
 
+def _floor_area_reconciliation(record, geometry, area, policy, receipt):
+    """Put EPC Atemp and the model's floor area side by side, with the likely reasons.
+
+    The model's conditioned floor area is footprint × storeys on the outer outline. EPC
+    Atemp is measured inside the outer walls, so even a correct model is larger by the
+    net-to-gross factor (``policy.atemp_net_to_gross_area``, 0.88). The geometry is not
+    shrunk to Atemp: the envelope belongs on the outer outline, and loads, airflow and
+    per-m² results already use Atemp. What is left after the factor is flagged with the
+    evidence that most often explains it: storeys inferred from height, or a basement.
+    """
+    model = geometry.conditioned_floor_area_m2
+    ratio = area / model
+    residual = ratio / policy.atemp_net_to_gross_area
+    sources = receipt.identities.get("storey_sources", [])
+    reasons = []
+    if residual < 1 - policy.atemp_residual_tolerance:
+        if "height" in sources:
+            reasons.append("storeys inferred from height may be too many")
+        if geometry.basement_conditioned:
+            reasons.append("a conditioned basement in the model may be unheated or outside Atemp")
+        reasons.append("unheated spaces (stairwells, attics, garages) inside the footprint are not in Atemp")
+    elif residual > 1 + policy.atemp_residual_tolerance:
+        if "height" in sources:
+            reasons.append("storeys inferred from height may be too few")
+        if not geometry.basement_conditioned:
+            reasons.append("Atemp may include a heated basement or roof rooms the model does not have")
+    receipt.identities["floor_area_reconciliation"] = {
+        "atemp_m2": area,
+        "atemp_source": receipt.fields["atemp_m2"]["model_state"],
+        "model_conditioned_floor_area_m2": model,
+        "atemp_to_model_ratio": ratio,
+        "expected_net_to_gross": policy.atemp_net_to_gross_area,
+        "residual_after_net_to_gross": residual,
+        "storey_sources": sources,
+        "basement_conditioned": geometry.basement_conditioned,
+        "likely_reasons": reasons,
+        "per_m2_basis": "atemp",
+        "geometry_scaled": False,
+    }
+    if reasons:
+        receipt.quality.append(
+            f"Atemp is {ratio:.2f} × the model floor area, {residual:.2f} × after the expected "
+            f"{policy.atemp_net_to_gross_area} net-to-gross factor; likely: " + "; ".join(reasons)
+        )
+
+
 def _record_omitted_openings(report, receipt):
     """Note windows that Core reduced or left out because they were too small for EnergyPlus.
 
@@ -1592,6 +1653,7 @@ class EPSMBuilding:
                 receipt.quality.append(
                     "Atemp/geometric conditioned area outside provisional 0.75–1.25 screen; review heated extent"
                 )
+            _floor_area_reconciliation(record, geometry, area, policy, receipt)
             sources = [
                 SourceRecord(
                     field_path="geometry",
