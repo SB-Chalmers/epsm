@@ -118,7 +118,7 @@ def prepare_javascript_scene(scene, root, node, expected_version):
     except (OSError, subprocess.SubprocessError) as error:
         detail = getattr(error, "stderr", None) or str(error)
         raise RuntimeError(
-            f"Required JavaScript scene handoff failed: {detail}"
+            f"Required JavaScript scene handover failed: {detail}"
         ) from error
     drawing = json.loads(result.stdout)
     if drawing.get("object_ids") != [obj["id"] for obj in scene["objects"]]:
@@ -133,7 +133,7 @@ def prepare_javascript_scene(scene, root, node, expected_version):
     return drawing
 
 
-def run_handoff(args):
+def run_handover(args):
     """Capture one synthetic public Core scene and require both Viewer consumers."""
     selected = read_combination(
         args.manifest, args.core_revision, args.viewer_revision, mode=args.mode
@@ -154,7 +154,7 @@ def run_handoff(args):
     schema = scene_schema()
     Draft202012Validator.check_schema(schema)
     Draft202012Validator(schema).validate(scene)
-    with tempfile.TemporaryDirectory(prefix="epsm-viewer-handoff-") as temporary:
+    with tempfile.TemporaryDirectory(prefix="epsm-viewer-scene-") as temporary:
         directory = write_scene(scene, directory=Path(temporary) / "preview")
         if json.loads((directory / "model.json").read_text()) != scene:
             raise RuntimeError("Python Viewer changed the producer scene")
@@ -184,7 +184,7 @@ def run_handoff(args):
         },
         "python_viewer": "public write_scene retained the unchanged scene",
         "javascript_viewer": drawing,
-        "scope": "Display handoff; no engine, browser, database or empirical accuracy claim",
+        "scope": "Display handover; no engine, browser, database or empirical accuracy claim",
     }
 
 
@@ -200,7 +200,7 @@ def main(argv=None):
     args = parser.parse_args(argv)
     args.output.parent.mkdir(parents=True, exist_ok=True)
     try:
-        report = run_handoff(args)
+        report = run_handover(args)
     except Exception as error:
         report = {
             "format": 1,
@@ -209,7 +209,7 @@ def main(argv=None):
             "error": f"{type(error).__name__}: {error}",
         }
     args.output.write_text(json.dumps(report, indent=2) + "\n")
-    print(f"Viewer handoff {report['status']}: {args.output}")
+    print(f"Viewer handover {report['status']}: {args.output}")
     return 0 if report["status"] == "passed" else 1
 
 

@@ -27,10 +27,10 @@ def test_platform_workflow_parses_and_candidate_source_is_explicit():
         "check_study_platform.py" in step.get("run", "") for step in platform["steps"]
     )
     assert any(
-        "check_workflow_handoff.py" in step.get("run", "") for step in platform["steps"]
+        "check_installed_workflows.py" in step.get("run", "") for step in platform["steps"]
     )
     assert any(
-        "check_archetype_handoff.py" in step.get("run", "")
+        "check_installed_archetypes.py" in step.get("run", "")
         for step in platform["steps"]
     )
 
@@ -51,12 +51,12 @@ def test_display_receipt_uses_the_same_explicit_manifest_as_scientific_checks():
     display = workflow["jobs"]["display"]
     selection = workflow["jobs"]["platform"]["env"]["PLATFORM_MANIFEST"]
     assert display.get("env", {}).get("PLATFORM_MANIFEST") == selection
-    handoff = next(
+    handover = next(
         step
         for step in display["steps"]
-        if "check_viewer_handoff.py" in step.get("run", "")
+        if "check_viewer_scene.py" in step.get("run", "")
     )
-    assert '--manifest "$PLATFORM_MANIFEST"' in handoff["run"]
+    assert '--manifest "$PLATFORM_MANIFEST"' in handover["run"]
 
 
 def test_main_metadata_checkout_retains_actual_remote_main_for_detached_prs():

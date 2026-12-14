@@ -76,7 +76,7 @@ def test_public_and_legacy_boundaries_agree(identifier, state, basement, weather
         calendar={
             "calendar_year": 2023,
             "active_dates": active_dates,
-            "calendar_source": "Explicit synthetic construction-handoff test calendar",
+            "calendar_source": "Explicit synthetic construction-handover test calendar",
         },
     )
     assert building.geometry == geometry

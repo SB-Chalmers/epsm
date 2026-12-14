@@ -240,7 +240,7 @@ def test_successful_receipt_only_claims_selected_checks(tmp_path, monkeypatch):
 
 
 @pytest.mark.parametrize(
-    "name", ["study-platform", "archetype-handoff", "workflow-handoff"]
+    "name", ["study-platform", "installed-archetypes", "installed-workflows"]
 )
 def test_scientific_scenarios_receive_the_same_frozen_receipt_and_wheels(
     tmp_path, name, monkeypatch
@@ -262,7 +262,7 @@ def test_scientific_scenarios_receive_the_same_frozen_receipt_and_wheels(
     assert "--require-wheels" in command
 
 
-@pytest.mark.parametrize("name", ["archetype-handoff", "workflow-handoff"])
+@pytest.mark.parametrize("name", ["installed-archetypes", "installed-workflows"])
 def test_engine_scenarios_require_an_explicit_selected_runtime(
     tmp_path, name, monkeypatch
 ):
@@ -273,7 +273,7 @@ def test_engine_scenarios_require_an_explicit_selected_runtime(
         )
 
 
-@pytest.mark.parametrize("name", ["archetype-handoff", "workflow-handoff"])
+@pytest.mark.parametrize("name", ["installed-archetypes", "installed-workflows"])
 def test_scenario_subprocess_imports_only_its_captured_helpers(
     tmp_path, name, monkeypatch
 ):

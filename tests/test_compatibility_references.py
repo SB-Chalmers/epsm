@@ -235,6 +235,6 @@ def test_installed_science_and_display_have_separate_manifest_owned_checkouts():
     assert "epsm_viewer" not in dependencies(science)
     assert dependencies(display) == {"epsm_core", "epsm_data", "epsm_viewer"}
     commands = "\n".join(step.get("run", "") for step in science["steps"])
-    assert "check_workflow_handoff.py --require-wheels" in commands
+    assert "check_installed_workflows.py --require-wheels" in commands
     assert '--energyplus-exe "$ENERGYPLUS_EXE"' in commands
-    assert "build/workflow-handoff" in str(science["steps"])
+    assert "build/installed-workflows" in str(science["steps"])

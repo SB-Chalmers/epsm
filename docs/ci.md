@@ -17,5 +17,20 @@ cause, then rerun only the affected checks. Preserve failing evidence.
 See the [shared branch and CI policy](https://github.com/SB-Chalmers/epsm_development/blob/main/docs/branches-and-releases.md).
 
 EPSM development checks cover compatibility metadata and acceptance-harness
-contracts. Simulation identity and installed scientific handoffs remain in the
+contracts. Simulation identity and installed scientific handovers remain in the
 full release suite, which installs their required packages.
+
+## Agent and session artefact check
+
+The `ci` job also runs `python scripts/check_agent_artefacts.py`. It fails on
+agent instruction files and settings folders, handoff file names, top-level
+`archive/` and `imports/` folders, and wording that names coding assistants or
+their sessions. Every EPSM repository runs the same check with one CI step:
+
+```yaml
+- uses: actions/checkout@v4
+- uses: SB-Chalmers/epsm/.github/actions/agent-artefact-check@dev
+```
+
+Run it locally from any repository root with
+`python <path-to-epsm>/scripts/check_agent_artefacts.py`.
