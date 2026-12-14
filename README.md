@@ -60,6 +60,7 @@ comparisons. EnergyPlus simulations need a separate EnergyPlus installation.
 
 - [Detailed guide and shared development environment](docs/guide.md)
 - [Worked notebooks](examples/README.md)
+- [Sample dataset](docs/sample-dataset.md)
 - [Platform and package overview](docs/platform.md)
 - [Compatibility and verification](docs/platform-compatibility.md)
 - [Release notes](RELEASE_NOTES.md)
