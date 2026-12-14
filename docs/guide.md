@@ -62,8 +62,8 @@ result = building.simulate("outputs/one")
 selection and returns one receipt per building, including the ones that failed.
 Assembly follows the named `ModelPolicy("ubem_v1")`; each rule in the sections below
 has a switch that restores the earlier behaviour. The module was called
-`epsm.legacy_records` before the December 2026 release. That name still works and
-warns.
+`epsm.legacy_records` before the December 2026 release; the old name no longer
+imports.
 
 ## Floor area and Atemp (record route)
 

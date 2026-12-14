@@ -2,6 +2,16 @@
 
 Changes on `dev` since 0.8.0rc1. Physical model inputs are unchanged unless a section says otherwise.
 
+## Renamed or removed
+
+| Old name | Replacement | Issue |
+| --- | --- | --- |
+| `epsm.legacy_records` | `epsm.record_assembly` | #103, #133 |
+
+The module that turns Database records into models is the supported path, so it has a
+descriptive name and module documentation. The old name is gone, with no deprecated
+alias: change `epsm.legacy_records` to `epsm.record_assembly` in imports.
+
 ## Public sample dataset build
 
 `scripts/build_sample_dataset.py` builds the public sample dataset from the pinned
@@ -48,12 +58,6 @@ limit without changing the energy identity. A run that reaches its limit raises
 `epsm.energy.SimulationTimeoutError` with the limit and the elapsed time, instead of a
 general `SimulationError`. `EPSMBuilding.simulate` does the same and adds `wall_seconds`
 to the result's scalars (#62).
-
-## `epsm.legacy_records` is now `epsm.record_assembly`
-
-The module that turns Database records into models is the supported path, so it has a
-descriptive name and module documentation. `import epsm.legacy_records` still returns the
-same module, with a `DeprecationWarning`; the alias will be removed in a later release (#103).
 
 ## Omitted window panes in the receipt
 

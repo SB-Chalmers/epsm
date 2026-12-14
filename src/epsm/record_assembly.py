@@ -23,8 +23,7 @@ carrying the receipt, when the evidence cannot make a valid model, and with
 :class:`EnergyPlusUnavailableError` when the preflight compile cannot find EnergyPlus.
 
 This module needs the ``database`` extra (``pip install epsm[database]``). It was
-called ``epsm.legacy_records`` before the December 2026 release; that name still
-imports this module, with a deprecation warning.
+called ``epsm.legacy_records`` before the December 2026 release.
 """
 
 from __future__ import annotations
