@@ -1104,6 +1104,18 @@ def _context(record, policy, receipt, geometry, rows):
     return context
 
 
+HEATING_CARRIERS = ("district_heat", "electric_direct", "heat_pump", "fuel")
+"""Carrier families a caller can name with the ``heating`` override (epsm_db's EPC families)."""
+
+
+def _heating_carrier(record, overrides):
+    """The caller's ``heating`` override, otherwise the carrier the building's own EPC reports."""
+    if overrides.get("heating"):
+        return overrides["heating"]
+    observed = _observed_systems(record)
+    return observed.heating_carrier if observed else None
+
+
 def _heat_pump_template(observed, era, receipt):
     """Data's heat-pump template, by the EPC pump type where Data supports it."""
     import inspect
@@ -1141,8 +1153,7 @@ def _single_family_later_build(record, policy, year, renovation_state, overrides
         or overrides.get("component_states")
     ):
         return None
-    observed = _observed_systems(record)
-    carrier = observed.heating_carrier if observed else None
+    carrier = _heating_carrier(record, overrides)
     electric = carrier in ("heat_pump", "electric_direct")
     if not (
         (electric and year >= policy.single_family_later_build_electric_year)
@@ -1197,11 +1208,18 @@ def _school_earlier_build(record, policy, year, renovation_state, overrides, rec
     return True
 
 
-def _delivery(record, policy, receipt, era=None):
+def _delivery(record, policy, receipt, era=None, heating=None):
     from epsm_core import DeliverySpec, HeatingDeliverySpec
 
     observed = _observed_systems(record)
-    carrier = observed.heating_carrier if observed else None
+    reported = observed.heating_carrier if observed else None
+    carrier = heating or reported
+    if heating:
+        receipt.assumptions.append(
+            f"Heating carrier {heating} supplied by the caller"
+            + (f"; the EPC reports {reported}" if reported and reported != heating else "")
+        )
+        receipt.identities["heating_carrier_source"] = "caller"
     if carrier is None:
         receipt.quality.append(
             "Heating carrier mixed/unavailable: model reports ideal thermal demand; no purchased-energy conversion"
@@ -1209,7 +1227,11 @@ def _delivery(record, policy, receipt, era=None):
         return DeliverySpec()
     options = {
         "carrier": carrier,
-        "source": "ubem_v1: carrier indicated by raw EPC energy fields; effective efficiency/COP assumption",
+        "source": (
+            "ubem_v1: carrier supplied by the caller; effective efficiency/COP assumption"
+            if heating
+            else "ubem_v1: carrier indicated by raw EPC energy fields; effective efficiency/COP assumption"
+        ),
     }
     if carrier == "heat_pump":
         template = _heat_pump_template(observed, era, receipt)
@@ -1520,8 +1542,11 @@ class EPSMBuilding:
                 "component_states",
                 "component_sources",
                 "context_rows",
+                "heating",
             }:
                 raise ValueError("Unknown model override")
+            if overrides.get("heating") not in (None, *HEATING_CARRIERS):
+                raise ValueError("heating must be one of " + ", ".join(HEATING_CARRIERS))
             context_rows = overrides.pop("context_rows", None)
             renovation_state = overrides.get("renovation_state")
             if renovation_state not in (None, "existing", "standard", "advanced"):
@@ -1841,7 +1866,9 @@ class EPSMBuilding:
                 airflow=airflow,
                 zone_uses=assignments,
                 unconditioned_exchange=exchanges,
-                delivery=_delivery(record, policy, receipt, fabric["assignment"]["era"]),
+                delivery=_delivery(
+                    record, policy, receipt, fabric["assignment"]["era"], overrides.get("heating")
+                ),
                 provenance=ProvenanceSpec(records=tuple(sources)),
             )
             receipt.identities["physical_hash"] = spec.physical_hash()

@@ -39,6 +39,14 @@ The module that turns Database records into models is the supported path, so it 
 descriptive name and module documentation. The old name is gone, with no deprecated
 alias: change `epsm.legacy_records` to `epsm.record_assembly` in imports.
 
+## Heating system override for records
+
+`EPSMBuilding.from_record` accepts `overrides={"heating": "district_heat"}` (or
+`electric_direct`, `heat_pump`, `fuel`) for buildings whose EPC gives no single
+carrier, such as a building drawn in Studio. Without it, such buildings still get
+ideal heat demand only. See "Heating system (record route)" in
+[docs/guide.md](docs/guide.md) (#139).
+
 ## Public sample dataset build
 
 `scripts/build_sample_dataset.py` builds the public sample dataset from the pinned
