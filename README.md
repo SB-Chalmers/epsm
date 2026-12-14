@@ -104,7 +104,8 @@ commits. See the [detailed guide](docs/guide.md#tested-package-combination) for 
 If you use EPSM in research, please cite the version you used. GitHub's
 "Cite this repository" button gives the reference from [CITATION.cff](CITATION.cff).
 
-Researchers outside the core team who want to contribute: see
+See [CONTRIBUTING.md](CONTRIBUTING.md) for how to make a change. Researchers outside
+the core team who want to contribute: see
 [Contributing as an outside researcher](https://github.com/SB-Chalmers/epsm_development/blob/main/docs/contributing-for-researchers.md).
 
 ## License
