@@ -1,0 +1,601 @@
+"""Results of ``evaluate``: one row per building, package and stage.
+
+Every row carries its values, what they cover, what was assumed and a provenance
+identity. A value that could not be calculated is None in the rows, blank in
+exports and shown as a dash in tables. It is never zero.
+"""
+
+from __future__ import annotations
+
+import csv
+import json
+import os
+import tempfile
+from collections.abc import Sequence
+from copy import deepcopy
+from html import escape
+from pathlib import Path
+
+__all__ = ["PortfolioResults", "Table", "COLUMNS"]
+
+#: Column order of the flat table, with the unit or meaning of each column.
+COLUMNS = {
+    "building": "Building identifier",
+    "package": "Package name; 'Baseline' is the existing building",
+    "stage": "0 for the baseline, then 1, 2, ... in the order the stages are carried out",
+    "stage_name": "Name of the package applied in this stage",
+    "year": "Calendar year of the stage (start of the period when undated)",
+    "status": "complete, incomplete, not applicable, not ready or failed",
+    "measures": "Measure IDs applied in this stage, including companions",
+    "engine": "Energy engine: epsm_rc or energyplus",
+    "energy_boundary": "End uses the delivered energy covers",
+    "reference_area_m2": "Floor area the per-m² values use (Atemp where known)",
+    "delivered_kwh": "Delivered energy per year, kWh",
+    "delivered_kwh_m2": "Delivered energy per year and m² of reference area",
+    "delivered_by_carrier": "Delivered energy per year by carrier, kWh",
+    "energy_saving_kwh": "Baseline delivered energy minus this state's, kWh per year",
+    "carbon_a1_a5_kgco2e": "Production, transport and installation of the work so far",
+    "carbon_b4_kgco2e": "Replacements of that work within the period",
+    "carbon_b6_kgco2e": "Operational energy over the period",
+    "carbon_c_kgco2e": "Removal and waste treatment of what the work took out",
+    "carbon_total_kgco2e": "Sum of the parts above; blank when any part is incomplete",
+    "carbon_saving_kgco2e": "Baseline total minus this row's total",
+    "carbon_payback_years": "Years until energy savings repay the renovation carbon",
+    "investment": "Cost of the stages so far",
+    "energy_cost_per_year": "Cost of delivered energy per year",
+    "global_cost": "Investment plus the present value of energy and replacements",
+    "cost_payback_years": "Years until energy cost savings repay the investment",
+    "currency": "Currency of the cost columns",
+    "coverage_energy": "covered, incomplete or excluded",
+    "coverage_carbon_a1_a5": "covered, incomplete or excluded",
+    "coverage_carbon_b4": "covered, incomplete or excluded",
+    "coverage_carbon_b6": "covered, incomplete or excluded",
+    "coverage_carbon_c": "covered, incomplete or excluded",
+    "coverage_investment": "covered, incomplete or excluded",
+    "coverage_energy_cost": "covered, incomplete or excluded",
+    "coverage_replacement_cost": "covered, incomplete or excluded",
+    "missing": "Why a value is missing, one reason per entry",
+    "not_applicable": "Measures skipped because they do not fit the building, with the reason",
+    "assumptions": "Assumptions behind the row: building inputs, engine settings, timing",
+    "provenance_id": "Identity of the inputs: building states, energy runs, settings, versions",
+    "evaluation_id": "Saved energy evaluation of this state",
+}
+_COVERAGE = tuple(
+    name[len("coverage_") :] for name in COLUMNS if name.startswith("coverage_")
+)
+_VIEWS = {
+    "summary": (
+        "building",
+        "package",
+        "stage_name",
+        "year",
+        "status",
+        "delivered_kwh_m2",
+        "carbon_total_kgco2e",
+        "global_cost",
+        "cost_payback_years",
+        "coverage",
+    ),
+    "energy": (
+        "building",
+        "package",
+        "stage_name",
+        "year",
+        "engine",
+        "energy_boundary",
+        "delivered_kwh",
+        "delivered_kwh_m2",
+        "energy_saving_kwh",
+        "coverage_energy",
+    ),
+    "carbon": (
+        "building",
+        "package",
+        "stage_name",
+        "year",
+        "carbon_a1_a5_kgco2e",
+        "carbon_b4_kgco2e",
+        "carbon_b6_kgco2e",
+        "carbon_c_kgco2e",
+        "carbon_total_kgco2e",
+        "carbon_saving_kgco2e",
+        "carbon_payback_years",
+    ),
+    "cost": (
+        "building",
+        "package",
+        "stage_name",
+        "year",
+        "investment",
+        "energy_cost_per_year",
+        "global_cost",
+        "cost_payback_years",
+        "currency",
+    ),
+    "trust": (
+        "building",
+        "package",
+        "stage_name",
+        "status",
+        "coverage",
+        "missing",
+        "not_applicable",
+        "assumptions",
+        "provenance_id",
+    ),
+}
+_PLOTS = {
+    "carbon": "Climate impact over the period, kg CO2e/m²",
+    "cost": "Global cost over the period, {currency}/m²",
+    "energy": "Delivered energy, kWh/m² per year",
+}
+_PARTS = (
+    ("carbon_a1_a5_kgco2e", "A1–A5 production and installation", "#E69F00"),
+    ("carbon_b4_kgco2e", "B4 replacements", "#CC79A7"),
+    ("carbon_b6_kgco2e", "B6 operational energy", "#0072B2"),
+    ("carbon_c_kgco2e", "C removal and waste", "#56B4E9"),
+)
+_MISSING_COLOUR = "#6B7280"
+
+
+def _flat(row):
+    """One row as plain export values: text for lists, one column per coverage part."""
+    flat = {}
+    for name in COLUMNS:
+        if name.startswith("coverage_"):
+            flat[name] = row["coverage"].get(name[len("coverage_") :])
+        elif name in {"missing", "not_applicable", "assumptions", "measures"}:
+            flat[name] = "; ".join(row[name])
+        elif name == "delivered_by_carrier":
+            value = row[name]
+            flat[name] = None if value is None else json.dumps(value, sort_keys=True)
+        else:
+            flat[name] = row[name]
+    return flat
+
+
+def _coverage_text(coverage):
+    if not coverage:
+        return "none"
+    gaps = [part for part in _COVERAGE if coverage.get(part) == "incomplete"]
+    excluded = [part for part in _COVERAGE if coverage.get(part) == "excluded"]
+    if not gaps:
+        return "complete" + (f" (excludes {', '.join(excluded)})" if excluded else "")
+    return "incomplete: " + ", ".join(gaps)
+
+
+def _text(value):
+    if value is None or value == "":
+        return "–"
+    if isinstance(value, bool):
+        return str(value)
+    if isinstance(value, float):
+        return f"{value:,.0f}" if abs(value) >= 100 else f"{value:,.1f}"
+    if isinstance(value, (tuple, list)):
+        return "; ".join(map(str, value)) or "–"
+    if isinstance(value, dict):
+        return ", ".join(f"{k}: {_text(v)}" for k, v in value.items()) or "–"
+    return str(value)
+
+
+class Table(list):
+    """Rows of a results view: a list of dicts that prints as a table.
+
+    ``columns`` gives the column order. In a notebook the table renders as
+    HTML; ``print(table)`` gives aligned text. Missing values show as a dash.
+    """
+
+    def __init__(self, rows, columns):
+        super().__init__(rows)
+        self.columns = tuple(columns)
+
+    def _cells(self):
+        return [[_text(row.get(column)) for column in self.columns] for row in self]
+
+    def __repr__(self):
+        cells = self._cells()
+        widths = [
+            min(
+                40,
+                max(len(column), *(len(line[i]) for line in cells))
+                if cells
+                else len(column),
+            )
+            for i, column in enumerate(self.columns)
+        ]
+
+        def line(values):
+            return "  ".join(v[:w].ljust(w) for v, w in zip(values, widths)).rstrip()
+
+        return "\n".join(
+            [line(self.columns), line(["-" * w for w in widths]), *map(line, cells)]
+        )
+
+    def _repr_html_(self):
+        head = "".join(f"<th>{escape(column)}</th>" for column in self.columns)
+        body = "".join(
+            "<tr>" + "".join(f"<td>{escape(cell)}</td>" for cell in line) + "</tr>"
+            for line in self._cells()
+        )
+        return f"<table><thead><tr>{head}</tr></thead><tbody>{body}</tbody></table>"
+
+
+class PortfolioResults(Sequence):
+    """Energy, climate impact and cost per building, package and stage.
+
+    Returned by ``Portfolio.evaluate`` and ``Building.evaluate``. The first row of
+    each building is its baseline. A staged package has one row per stage: row
+    *k* is the pathway with stages 1 to *k* carried out.
+
+    Notes
+    -----
+    Rows are plain dictionaries with the columns listed in
+    ``epsm.portfolio_results.COLUMNS``. A value that could not be calculated is
+    None, with the reason in ``missing`` and the affected part marked
+    ``incomplete`` in ``coverage``. Climate impacts are kg CO2e over the
+    assessment period; energy is per year.
+
+    Examples
+    --------
+    >>> results = PortfolioResults([])
+    >>> results
+    PortfolioResults(0 rows; evaluate a Portfolio to fill it)
+    """
+
+    def __init__(self, rows, *, settings=None):
+        self._rows = tuple(deepcopy(dict(row)) for row in rows)
+        self._settings = deepcopy(dict(settings or {}))
+
+    def __len__(self):
+        return len(self._rows)
+
+    def __getitem__(self, index):
+        return deepcopy(self._rows[index])
+
+    @property
+    def rows(self):
+        """Independent copies of every row, in evaluation order."""
+        return [deepcopy(row) for row in self._rows]
+
+    @property
+    def settings(self):
+        """Engine, period, discount rate, currency and weather used by every row."""
+        return deepcopy(self._settings)
+
+    @property
+    def buildings(self):
+        """Building identifiers, in evaluation order."""
+        return tuple(dict.fromkeys(row["building"] for row in self._rows))
+
+    @property
+    def packages(self):
+        """Package names, in evaluation order, without the baseline."""
+        return tuple(
+            dict.fromkeys(row["package"] for row in self._rows if row["stage"])
+        )
+
+    def filter(self, *, building=None, package=None, status=None):
+        """Return the rows of one building, package or status as new results.
+
+        Parameters
+        ----------
+        building, package, status : str, optional
+            Keep rows with this building identifier, package name or status.
+        """
+        chosen = [
+            row
+            for row in self._rows
+            if (building is None or row["building"] == building)
+            and (package is None or row["package"] == package)
+            and (status is None or row["status"] == status)
+        ]
+        return PortfolioResults(chosen, settings=self._settings)
+
+    def table(self, view="summary"):
+        """Return rows as a table that prints in a notebook or a terminal.
+
+        Parameters
+        ----------
+        view : {'summary', 'energy', 'carbon', 'cost', 'trust', 'all'}, optional
+            Which columns to show. ``'summary'`` has the headline value of each
+            kind and one coverage column. ``'trust'`` lists coverage, missing
+            information, skipped measures, assumptions and the provenance
+            identity. ``'all'`` has every column of the export.
+
+        Returns
+        -------
+        Table
+            A list of dictionaries with a ``columns`` order. Missing values are
+            None and print as a dash.
+        """
+        if view == "all":
+            return Table([_flat(row) for row in self._rows], COLUMNS)
+        if view not in _VIEWS:
+            raise ValueError(
+                f"view is one of {', '.join([*_VIEWS, 'all'])}; got {view!r}"
+            )
+        columns = _VIEWS[view]
+        rows = []
+        for row in self._rows:
+            flat = _flat(row)
+            flat["coverage"] = _coverage_text(row["coverage"])
+            for name in ("missing", "not_applicable", "assumptions"):
+                flat[name] = row[name]
+            rows.append({column: flat[column] for column in columns})
+        return Table(rows, columns)
+
+    def to_dataframe(self):
+        """Return every column as a pandas DataFrame, one row per result row.
+
+        Lists are joined with ``"; "`` and coverage has one column per part, as
+        in ``export``. Missing values are NaN or None. Needs pandas.
+        """
+        try:
+            import pandas
+        except ImportError as error:
+            raise ImportError(
+                "to_dataframe() needs pandas: pip install pandas. "
+                "table() and export() work without it."
+            ) from error
+        return pandas.DataFrame(
+            [_flat(row) for row in self._rows], columns=list(COLUMNS)
+        )
+
+    def export(self, path, *, overwrite=False):
+        """Write every row to a CSV, Excel or JSON file.
+
+        Parameters
+        ----------
+        path : str or pathlib.Path
+            Destination ending in ``.csv``, ``.xlsx`` or ``.json``, relative to
+            the working directory. Its folder must exist.
+        overwrite : bool, optional
+            Replace an existing file. False by default: an existing file is
+            refused and left unchanged.
+
+        Returns
+        -------
+        pathlib.Path
+            The absolute path written.
+
+        Notes
+        -----
+        The file is written completely before it appears at ``path``. CSV is
+        UTF-8 with one header row. Excel has a ``results`` sheet, a ``columns``
+        sheet explaining each column and a ``settings`` sheet; it needs
+        openpyxl. JSON keeps the nested rows and the settings. Missing values
+        are empty cells, never zero.
+        """
+        path = Path(path).resolve()
+        kind = path.suffix.lower()
+        if kind not in {".csv", ".xlsx", ".json"}:
+            raise ValueError("export path must end in .csv, .xlsx or .json")
+        if not path.parent.is_dir():
+            raise FileNotFoundError(f"Folder does not exist: {path.parent}")
+        if path.exists() and not overwrite:
+            raise FileExistsError(f"{path} exists; pass overwrite=True to replace it")
+        handle, name = tempfile.mkstemp(
+            dir=path.parent, prefix=path.name, suffix=".part"
+        )
+        os.close(handle)
+        temporary = Path(name)
+        try:
+            if kind == ".csv":
+                with temporary.open("w", newline="", encoding="utf-8") as stream:
+                    writer = csv.DictWriter(stream, fieldnames=list(COLUMNS))
+                    writer.writeheader()
+                    writer.writerows(_flat(row) for row in self._rows)
+            elif kind == ".json":
+                temporary.write_text(
+                    json.dumps(
+                        {
+                            "format": "epsm-portfolio-results-1",
+                            "settings": self._settings,
+                            "columns": COLUMNS,
+                            "rows": self._rows,
+                        },
+                        indent=2,
+                        allow_nan=False,
+                        default=list,
+                    ),
+                    encoding="utf-8",
+                )
+            else:
+                self._write_excel(temporary)
+            if overwrite:
+                os.replace(temporary, path)
+            else:
+                os.link(temporary, path)  # fails if another writer created the file
+                temporary.unlink()
+        except BaseException:
+            temporary.unlink(missing_ok=True)
+            raise
+        return path
+
+    def _write_excel(self, path):
+        try:
+            from openpyxl import Workbook
+        except ImportError as error:
+            raise ImportError(
+                "Excel export needs openpyxl: pip install openpyxl. CSV export works without it."
+            ) from error
+        book = Workbook()
+        sheet = book.active
+        sheet.title = "results"
+        sheet.append(list(COLUMNS))
+        for row in self._rows:
+            sheet.append(list(_flat(row).values()))
+        sheet.freeze_panes = "A2"
+        columns = book.create_sheet("columns")
+        columns.append(["column", "meaning"])
+        for name, meaning in COLUMNS.items():
+            columns.append([name, meaning])
+        settings = book.create_sheet("settings")
+        settings.append(["setting", "value"])
+        for name, value in self._settings.items():
+            settings.append(
+                [
+                    name,
+                    value
+                    if isinstance(value, (str, int, float, type(None)))
+                    else json.dumps(value, sort_keys=True, default=str),
+                ]
+            )
+        with path.open("wb") as stream:
+            book.save(stream)
+
+    def plot(self, kind="carbon", *, ax=None):
+        """Compare the baseline and every package, one panel per building.
+
+        Parameters
+        ----------
+        kind : {'carbon', 'cost', 'energy'}, optional
+            ``'carbon'`` stacks climate impact over the period by life-cycle
+            part. ``'cost'`` shows global cost over the period. ``'energy'``
+            shows delivered energy per year. All three are per m² of each
+            building's reference area, so buildings of different size compare.
+        ax : matplotlib.axes.Axes, optional
+            Draw into this axis. Only for results of a single building.
+
+        Returns
+        -------
+        matplotlib.figure.Figure
+            The figure; nothing is shown or saved. Buildings share the value
+            axis, so panels compare directly.
+
+        Notes
+        -----
+        A value that could not be calculated has no bar and is labelled with
+        its status; it is never drawn as zero. For carbon, a row with an
+        incomplete total shows the parts that are known, hatched and labelled.
+        Global matplotlib settings are not changed. Needs matplotlib.
+        """
+        if kind not in _PLOTS:
+            raise ValueError(f"kind is one of {', '.join(_PLOTS)}; got {kind!r}")
+        if not self._rows:
+            raise ValueError("There are no rows to plot")
+        try:
+            import matplotlib
+            from matplotlib import pyplot
+        except ImportError as error:
+            raise ImportError(
+                "plot() needs matplotlib: pip install 'epsm[examples]'"
+            ) from error
+        buildings = self.buildings
+        if ax is not None and len(buildings) != 1:
+            raise ValueError(
+                "ax can only be used with results of one building; use filter()"
+            )
+        with matplotlib.rc_context(
+            {"axes.spines.top": False, "axes.spines.right": False}
+        ):
+            if ax is None:
+                figure, axes = pyplot.subplots(
+                    1,
+                    len(buildings),
+                    sharey=True,
+                    squeeze=False,
+                    figsize=(max(4.5, 3.6 * len(buildings)), 4.2),
+                )
+                axes = list(axes[0])
+            else:
+                figure, axes = ax.figure, [ax]
+            for axis, building in zip(axes, buildings):
+                self._draw(
+                    axis, kind, [r for r in self._rows if r["building"] == building]
+                )
+                axis.set_title(building, fontsize=10)
+            axes[0].set_ylabel(
+                _PLOTS[kind].format(currency=self._settings.get("currency", "SEK"))
+            )
+            top = max(axis.dataLim.y1 for axis in axes)
+            axes[0].set_ylim(0, top * 1.2 if top > 0 else 1)
+            if kind == "carbon":
+                handles, labels = axes[0].get_legend_handles_labels()
+                unique = dict(zip(labels, handles))
+                figure.legend(
+                    unique.values(),
+                    unique.keys(),
+                    loc="lower center",
+                    ncol=2,
+                    fontsize=8,
+                    frameon=False,
+                )
+                figure.tight_layout(rect=(0, 0.12, 1, 1))
+            else:
+                figure.tight_layout()
+        if ax is None:
+            pyplot.close(figure)  # the caller holds the Figure; do not display it twice
+        return figure
+
+    @staticmethod
+    def _draw(axis, kind, rows):
+        labels = [
+            row["package"]
+            if row["stage"] == 0
+            else f"{row['package']}\n{row['year']}: {row['stage_name']}"
+            if row["stage_name"] != row["package"]
+            else row["package"]
+            for row in rows
+        ]
+        positions = range(len(rows))
+        for x, row in zip(positions, rows):
+            area = row["reference_area_m2"]
+            top = 0.0
+            if kind == "carbon":
+                complete = row["carbon_total_kgco2e"] is not None
+                for column, label, colour in _PARTS:
+                    value = row[column]
+                    if not value or not area:
+                        continue
+                    axis.bar(
+                        x,
+                        value / area,
+                        bottom=top,
+                        color=colour,
+                        label=label,
+                        hatch=None if complete else "///",
+                        alpha=1.0 if complete else 0.45,
+                        edgecolor="white",
+                    )
+                    top += value / area
+                note = None if complete and area else row["status"]
+            else:
+                value = (
+                    row["global_cost"] if kind == "cost" else row["delivered_kwh_m2"]
+                )
+                if kind == "cost" and value is not None:
+                    value = value / area if area else None
+                if value is not None:
+                    axis.bar(
+                        x, value, color="#0072B2" if row["stage"] else _MISSING_COLOUR
+                    )
+                top = value or 0.0
+                note = None if value is not None else row["status"]
+            if note:
+                axis.annotate(
+                    note,
+                    (x, top),
+                    xytext=(0, 3),
+                    textcoords="offset points",
+                    ha="center",
+                    va="bottom",
+                    fontsize=7,
+                    color=_MISSING_COLOUR,
+                )
+        axis.set_xticks(list(positions))
+        axis.set_xticklabels(labels, rotation=35, ha="right", fontsize=8)
+        axis.grid(axis="y", color="#E5E7EB", linewidth=0.8)
+        axis.set_axisbelow(True)
+
+    def __repr__(self):
+        if not self._rows:
+            return "PortfolioResults(0 rows; evaluate a Portfolio to fill it)"
+        incomplete = sum(row["status"] != "complete" for row in self._rows)
+        state = f", {incomplete} not complete" if incomplete else ""
+        hint = "try .table('trust')" if incomplete else "try .plot('carbon')"
+        return (
+            f"PortfolioResults({len(self.buildings)} buildings × {len(self.packages)} "
+            f"packages, {len(self._rows)} rows{state}; try .table(), {hint[4:]} "
+            "or .export('results.xlsx'))"
+        )

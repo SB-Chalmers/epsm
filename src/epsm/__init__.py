@@ -27,6 +27,8 @@ from .building import Building
 from .cache import EvaluationCache
 from .io import load_bundle_metadata
 from .logging import configure_logging, reset_logging
+from .packages import RenovationPackage, StagedPackage
+from .portfolio import Portfolio
 from .provenance import evaluation_identity
 from .requirements import (
     output_capabilities,
@@ -35,17 +37,24 @@ from .requirements import (
     validate_outputs,
 )
 from .results import EnergyResult, Evaluation, Results
+from .sample import sample
 
 try:
     # pyproject.toml is the single source of the version.
     __version__ = _package_version("epsm")
-except _PackageNotFoundError:  # pragma: no cover - source tree without installed metadata
+except (
+    _PackageNotFoundError
+):  # pragma: no cover - source tree without installed metadata
     __version__ = "0+unknown"
 __all__ = [
     "configure_logging",
     "reset_logging",
     "evaluation_identity",
     "Building",
+    "Portfolio",
+    "RenovationPackage",
+    "StagedPackage",
+    "sample",
     "ArchetypeApplicationReport",
     "Weather",
     "HVACSystem",

@@ -42,6 +42,16 @@ class Building(CoreBuilding):
         self._baseline_inventory = None
         self._source_record = None
         self._archetype_applications = ()
+        self._assumptions = ()
+
+    @property
+    def assumptions(self):
+        """Inputs that were assumed when this building was built, one sentence each.
+
+        ``epsm.sample()``, ``Portfolio.from_archetypes`` and ``Portfolio.from_stock``
+        fill this in. It is carried into every result row of ``evaluate``.
+        """
+        return tuple(self._assumptions)
 
     @property
     def archetype_applications(self):
@@ -77,6 +87,7 @@ class Building(CoreBuilding):
         child._evaluation_cache = self._evaluation_cache
         child._source_record = deepcopy(self._source_record)
         child._archetype_applications = self.archetype_applications
+        child._assumptions = self.assumptions
         child._baseline_inventory = deepcopy(
             self._baseline_inventory
             if self._baseline_inventory is not None
@@ -100,6 +111,55 @@ class Building(CoreBuilding):
         return building_from_record(
             cls, record, archetype=archetype, calendar=calendar, **options
         )
+
+    def check(self, engine="rc", *, weather=None):
+        """Say whether this building is ready to simulate, and what to fix.
+
+        Parameters
+        ----------
+        engine : {'rc', 'energyplus'}, optional
+            Engine to check for; the reduced-order model by default.
+        weather : epsm.Weather or path, optional
+            Weather to check with. Geometry and inputs are checked without it.
+
+        Returns
+        -------
+        epsm_core.Readiness
+            True when ready; ``.missing`` and ``.unsupported`` list what to fix.
+            No simulation runs.
+        """
+        from epsm_core import Weather
+
+        from .evaluate import engine_name
+
+        if weather is not None and not isinstance(weather, Weather):
+            weather = Weather.from_epw(weather)
+        return self.readiness(engine=engine_name(engine), weather=weather)
+
+    def evaluate(self, packages, *, weather, **options):
+        """Run energy, climate impact and cost for this building and each package.
+
+        This is ``Portfolio([building], weather=weather).evaluate(packages, ...)``;
+        see ``Portfolio.evaluate`` for the keywords and the returned rows.
+
+        Parameters
+        ----------
+        packages : sequence of RenovationPackage or StagedPackage
+            Packages to compare with the baseline.
+        weather : epsm.Weather or path
+            Annual weather for the simulations.
+        **options
+            ``engine``, ``period``, ``prices``, ``factors``, ``discount_rate`` and
+            the other keywords of ``Portfolio.evaluate``.
+
+        Returns
+        -------
+        PortfolioResults
+            The baseline row, then one row per package and stage.
+        """
+        from .portfolio import Portfolio
+
+        return Portfolio([self], weather=weather).evaluate(packages, **options)
 
     def compare(self, record=None):
         """Compare like-unit model properties with preserved source evidence."""
@@ -178,7 +238,9 @@ class Building(CoreBuilding):
         if timeout_seconds is not None and (
             isinstance(timeout_seconds, bool) or not timeout_seconds > 0
         ):
-            raise ValueError("timeout_seconds must be a positive number of seconds or None")
+            raise ValueError(
+                "timeout_seconds must be a positive number of seconds or None"
+            )
         if timeout_seconds is not None and engine != "energyplus":
             raise ValueError("timeout_seconds applies to the EnergyPlus engine only")
         if engine not in {"energyplus", "epsm_rc"}:
@@ -257,7 +319,11 @@ class Building(CoreBuilding):
             if engine == "energyplus":
                 from epsm_core import run_building
 
-                limit = {} if timeout_seconds is None else {"timeout_seconds": timeout_seconds}
+                limit = (
+                    {}
+                    if timeout_seconds is None
+                    else {"timeout_seconds": timeout_seconds}
+                )
                 try:
                     raw = call_with_context(
                         run_building,

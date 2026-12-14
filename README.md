@@ -46,19 +46,28 @@ python -m pip install \
 ```
 
 ```python
-from epsm import Building
+import epsm
 
-building = Building(preset="illustrative-reference")
-print(building)
+sample = epsm.sample()          # three open Gothenburg buildings and their weather
+portfolio = epsm.Portfolio(sample.buildings, weather=sample.weather)
+portfolio.check()
+
+envelope = epsm.RenovationPackage.standard("envelope")
+results = portfolio.evaluate([envelope], factors={"district_heat": 0.056, "electricity": 0.037})
+results.table()
 ```
 
-The preset supplies teaching assumptions. Start with the worked notebooks to
-provide your own building inputs and EPW weather, then run RC energy and climate
-comparisons. EnergyPlus simulations need a separate EnergyPlus installation.
+`evaluate()` compares renovation packages, including staged ones, on energy,
+climate impact and cost, and every row states its coverage and assumptions. The
+[quickstart notebook](examples/00_quickstart.ipynb) walks through it with both
+engines. `epsm.sample()` needs the [sample dataset](docs/sample-dataset.md) on
+your machine. EnergyPlus simulations need a separate EnergyPlus installation.
 
 ## Documentation
 
 - [Detailed guide and shared development environment](docs/guide.md)
+- [Buildings, packages and results](docs/portfolio.md)
+- [How far can I trust this?](docs/trust.md)
 - [Worked notebooks](examples/README.md)
 - [Sample dataset](docs/sample-dataset.md)
 - [Platform and package overview](docs/platform.md)

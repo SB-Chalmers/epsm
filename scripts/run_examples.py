@@ -24,6 +24,11 @@ def main():
         action="store_true",
         help="Run the coordinated logging handover notebook",
     )
+    parser.add_argument(
+        "--quickstart",
+        action="store_true",
+        help="Run only the quickstart; needs the sample dataset, RC and EnergyPlus",
+    )
     parser.add_argument("--output", type=Path, default=Path("build/executed-examples"))
     args = parser.parse_args()
     root = Path(__file__).resolve().parents[1]
@@ -47,7 +52,14 @@ def main():
         encoding="utf-8",
     )
     manager = KernelSpecManager(kernel_dirs=[str(kernel.parent)])
-    notebooks = sorted((root / "examples").glob("0[012]_*.ipynb"))
+    quickstart = root / "examples" / "00_quickstart.ipynb"
+    notebooks = sorted(
+        path
+        for path in (root / "examples").glob("0[012]_*.ipynb")
+        if path != quickstart
+    )
+    if args.quickstart:
+        notebooks = [quickstart]
     if args.integration:
         notebooks.extend(sorted((root / "examples").glob("03_*.ipynb")))
     if args.logging:
@@ -57,7 +69,7 @@ def main():
         NotebookClient(
             notebook,
             km=KernelManager(kernel_name="epsm-examples", kernel_spec_manager=manager),
-            timeout=600,
+            timeout=1800,
             resources={"metadata": {"path": str(path.parent)}},
         ).execute(cleanup_kc=True)
         write(notebook, args.output / path.name)

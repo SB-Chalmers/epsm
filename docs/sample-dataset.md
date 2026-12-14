@@ -5,6 +5,24 @@ without PostGIS or licensed data. It holds three Gothenburg buildings, one year
 of SMHI-derived weather and a snapshot of the EPSM Data catalogue. It is
 published as a versioned zip on the EPSM GitHub releases.
 
+## Loading it
+
+```python
+import epsm
+
+sample = epsm.sample()
+portfolio = epsm.Portfolio(sample.buildings, weather=sample.weather)
+```
+
+`epsm.sample()` looks for the dataset in this order: the `path` you pass (a
+folder or the zip), the `EPSM_SAMPLE` environment variable, and the copy it
+unpacked earlier into `~/.cache/epsm/sample` (or `$XDG_CACHE_HOME`). It checks
+every file against the manifest before use. Each building is the footprint
+extruded by its storey count and completed with its Data archetype;
+`building.assumptions` lists what was assumed, including district heating as the
+heating supply unless you pass `heating=`. Reading the footprints needs
+`epsm_core[gis]`, which the `examples` extra installs.
+
 ## Contents
 
 ```text

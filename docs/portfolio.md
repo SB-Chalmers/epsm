@@ -1,0 +1,113 @@
+# Buildings, packages and results
+
+This page describes the main journey: choose one or several buildings, check
+them, evaluate renovation packages, and compare energy, climate impact and
+cost. The [quickstart notebook](../examples/00_quickstart.ipynb) runs it end to
+end on the [sample dataset](sample-dataset.md).
+
+```python
+import epsm
+
+sample = epsm.sample()
+portfolio = epsm.Portfolio(sample.buildings, weather=sample.weather)
+portfolio.check()
+
+envelope = epsm.RenovationPackage.standard("envelope")
+heat_pump = epsm.RenovationPackage.standard("heat_pump")
+staged = epsm.StagedPackage("Envelope, then heat pump", [(2027, envelope), (2035, heat_pump)])
+
+results = portfolio.evaluate(
+    [envelope, staged],
+    period=(2027, 2076),
+    factors={"district_heat": 0.056, "electricity": 0.037},
+    prices={"district_heat": 1.10, "electricity": 1.80},
+)
+results.table()
+results.plot("carbon")
+results.export("results.xlsx")
+```
+
+A single building works the same way: `building.check()` and
+`building.evaluate([envelope, staged], weather=weather)`.
+
+## Where the buildings come from
+
+| Source | Call | What you supply |
+| --- | --- | --- |
+| Buildings you authored | `Portfolio(buildings, weather=...)` | `epsm.Building` objects |
+| Footprints and archetypes | `Portfolio.from_archetypes(items, weather=...)` | Per building: footprint, category, construction year and storeys |
+| Database records | `Portfolio.from_stock(records, weather=...)` | `Database.stock(...).records()` from epsm_db |
+| Sample dataset | `epsm.sample()` | Nothing |
+
+`from_archetypes` and `from_stock` extrude each footprint by its storey count
+and complete the building with the Data archetype for its category and year.
+Whatever the source does not state is assumed, and every assumption is listed in
+`portfolio.assumptions` and on each result row: Atemp as 88 % of the gross
+floor area when not given, the storey height, the archetype's window share, the
+heating supply and the fan power. A record without a construction year, storey
+count or usable footprint is left out and listed in `portfolio.skipped`.
+
+`from_stock` builds simple extruded models. For the detailed record models used
+in stock studies, with zoning, basements and attics, see
+[the record route](guide.md#buildings-from-database-records-record-route).
+
+## Packages
+
+`RenovationPackage.standard(id)` gives one of the ready-made packages from the
+Data renovation catalogue: `envelope`, `windows_ftx`, `deep` and `heat_pump`.
+Build your own from catalogue measure IDs:
+
+```python
+package = epsm.RenovationPackage("Walls and windows", [
+    "insulate_wall.stone_wool_100",
+    "replace_window.u_0_90",
+])
+```
+
+A list in place of one ID gives alternatives; the first that fits the building
+is used. An unknown ID is refused before anything runs, with the closest known
+IDs. A measure that does not fit a building, such as attic insulation on a flat
+roof, is skipped for that building and reported in the `not_applicable` column.
+When no measure of a package fits, the row has the status `not applicable`.
+
+`StagedPackage(name, [(year, package), ...])` carries out packages in the given
+calendar years. Each stage gets its own row. Its energy counts from that year,
+and its materials and investment are dated to that year.
+
+## Evaluate
+
+`evaluate()` runs the baseline once per building, then each package and stage,
+and assesses climate impact and cost over the period.
+
+| Option | Default | Meaning |
+| --- | --- | --- |
+| `engine` | `"rc"` | `"rc"` or `"energyplus"`. EnergyPlus must be installed separately |
+| `period` | `(2027, 2076)` | First and last calendar year counted |
+| `factors` | none | Climate factor per carrier, kg CO2e/kWh. A number is held constant |
+| `prices` | none | Energy price per carrier and kWh. A number is held constant |
+| `discount_rate` | `0.0` | Real discount rate for the global cost |
+| `replacements` | `True` | Count replacements of the new components within the period (B4) |
+| `workers` | `1` | Buildings evaluated in parallel processes |
+| `directory` | a temporary folder | Where the energy runs are saved |
+
+Without `factors` or `prices`, operational climate impact and energy cost stay
+incomplete; nothing is assumed in their place. The delivered energy covers space
+heating and ventilation fans.
+
+## Results
+
+`results.table()` shows the summary. Other views are `"energy"`, `"carbon"`,
+`"cost"`, `"trust"` and `"all"`. `results.filter(building=..., package=...)`
+narrows the rows. `results.to_dataframe()` returns every column as a pandas
+DataFrame, and `results.export(path)` writes `.csv`, `.xlsx` or `.json`. The
+Excel file has a sheet that explains each column and one with the settings.
+`results.plot("carbon" | "cost" | "energy")` returns a Matplotlib figure with one
+panel per building.
+
+The first row of each building is the baseline. Climate impact and global cost
+on a package row cover the whole period for the pathway up to that stage, so the
+last stage of a staged package is the one to compare with other packages.
+Savings and paybacks compare with the baseline.
+
+Every row also says how far it can be trusted. See
+[How far can I trust this?](trust.md).

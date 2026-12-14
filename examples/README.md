@@ -6,6 +6,7 @@ variables and imports installed packages. No database or live service is needed.
 
 | Example | What it shows | Energy engine |
 | --- | --- | --- |
+| [Quickstart](00_quickstart.ipynb) | Three sample buildings, three renovation packages (one staged): energy, climate impact, cost and how far to trust each row | RC, then EnergyPlus |
 | [0. Geometry and archetype](00_geometry_and_archetype.ipynb) | Apply catalogue and authored definitions to explicit geometry; inspect assignments and missing inputs | None |
 | [1. Building and Data](01_building_and_data.ipynb) | An empty draft, a chosen teaching building, Data constructions, quantities, sources and a partial source record | None |
 | [2. Renovation materials](02_renovation_materials.ipynb) | Single and staged work, added and removed quantities, missing factors, saved reports and plots | None |
@@ -16,6 +17,7 @@ Install the coordinated private packages first, then this checkout:
 ```sh
 python -m pip install '.[rc,examples,workflows]'
 python scripts/run_examples.py --integration
+python scripts/run_examples.py --quickstart   # needs the sample dataset and EnergyPlus
 ```
 
 The [shared input file](renovation_case.py) declares a 20 × 12 m teaching building

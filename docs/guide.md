@@ -13,6 +13,11 @@ with external arrays and checksummed relative artifacts.
 Explicit [preflight and output checks](../docs/preflight-and-outputs.md) help prepare
 study cases without running an engine.
 
+To compare renovation packages for one or several buildings, start with
+[Buildings, packages and results](portfolio.md) and
+[How far can I trust this?](trust.md). The rest of this guide covers single
+evaluations and the record route.
+
 ```python
 from epsm import Building, Weather
 from epsm_rc import RCSettings

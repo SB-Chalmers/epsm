@@ -1,0 +1,640 @@
+"""Several buildings with one weather file, checked and evaluated together.
+
+A ``Portfolio`` holds ``epsm.Building`` objects. They can be authored by hand, built
+from footprints and Data archetypes, or built from Database records. The two
+builders complete what a footprint or a record does not say (window share, heating
+system, ground, load reference area) with stated assumptions, which travel with the
+building into every result row.
+"""
+
+from __future__ import annotations
+
+from collections.abc import Sequence
+from dataclasses import dataclass
+
+from .portfolio_results import Table
+
+__all__ = ["Portfolio", "CheckReport", "building_from_archetype"]
+
+#: Share of the outer-outline floor area taken as Atemp when no Atemp is known.
+#: The record route reports the same factor (``ModelPolicy.atemp_net_to_gross_area``).
+ATEMP_SHARE_OF_OUTLINE = 0.88
+#: Storey height assumed for a Database record without one, as on the record route.
+TYPICAL_STOREY_HEIGHT_M = 3.0
+#: Constant efficiency assumed for a fuel boiler, as on the record route.
+FUEL_EFFICIENCY = 0.9
+CATEGORIES = ("single_family", "multi_family", "school", "office")
+#: Specific fan power in W per l/s assumed by ventilation system, where the source
+#: gives none. A naturally ventilated building gets the supply-and-exhaust value with
+#: heat recovery; it is used only once fans are installed.
+FAN_POWER_W_PER_L_S = {"S": 2.0, "F": 0.6, "FT": 1.5, "FTX": 2.0}
+
+
+def _sector(azimuth_deg):
+    """Compass sector of a facade's outward normal, clockwise from north."""
+    angle = azimuth_deg % 360
+    return (
+        "N"
+        if angle >= 315 or angle < 45
+        else "E"
+        if angle < 135
+        else "S"
+        if angle < 225
+        else "W"
+    )
+
+
+def _delivery(heating, ventilation, assumptions):
+    from epsm_core.specs import DeliverySpec, HeatingDeliverySpec
+
+    fans = FAN_POWER_W_PER_L_S[ventilation]
+    assumptions.append(
+        f"Fan power {fans:g} W per l/s assumed for {ventilation} ventilation"
+        + ("; it applies once fans are installed" if ventilation == "S" else "")
+    )
+    if heating == "heat_pump":
+        from epsm_data.templates import heating_delivery_template
+
+        template = heating_delivery_template("heat_pump")
+        assumptions.append(
+            f"Heat pump with Data's field-average seasonal COP ({template.template_id})"
+        )
+        values = dict(template.values["delivery"]["heating"])
+        values.setdefault("specific_fan_power_w_per_l_s", fans)
+        return DeliverySpec(heating=HeatingDeliverySpec(**values))
+    if heating not in {"district_heat", "electric_direct", "fuel"}:
+        raise ValueError(
+            "heating is 'district_heat', 'electric_direct', 'fuel' or 'heat_pump', "
+            f"not {heating!r}"
+        )
+    efficiency = FUEL_EFFICIENCY if heating == "fuel" else 1.0
+    text = (
+        f"Space heating by {heating.replace('_', ' ')} at efficiency {efficiency:g}: "
+        "an assumed delivery, not a calibrated one"
+    )
+    assumptions.append(text)
+    return DeliverySpec(
+        heating=HeatingDeliverySpec(
+            carrier=heating,
+            efficiency=efficiency,
+            specific_fan_power_w_per_l_s=fans,
+            source=text,
+        )
+    )
+
+
+def building_from_archetype(
+    footprint,
+    *,
+    category,
+    construction_year,
+    storeys,
+    storey_height_m,
+    identifier="building",
+    atemp_m2=None,
+    heating="district_heat",
+    ventilation=None,
+    climate_zone="SE.Zone3",
+    calendar_year=None,
+    source_crs="local_metres",
+):
+    """Build a simulation-ready building from a footprint and a Data archetype.
+
+    Parameters
+    ----------
+    footprint : shapely polygon or epsm_core.Footprint
+        Outline in metres. Reproject geographic coordinates first, for example
+        with ``epsm_core.gis.footprints_from_geojson``.
+    category : {'single_family', 'multi_family', 'school', 'office'}
+        Building type, which selects the archetype with ``construction_year``.
+    construction_year : int
+        Year built. The archetype's ``existing`` state is used.
+    storeys : int
+        Storeys above ground.
+    storey_height_m : float
+        Floor-to-floor height in metres.
+    identifier : str, optional
+        Name of the building in every result row.
+    atemp_m2 : float, optional
+        Heated floor area (Atemp). 0.88 times the outline floor area when omitted.
+    heating : {'district_heat', 'electric_direct', 'fuel', 'heat_pump'}, optional
+        Space-heating supply; district heat by default.
+    ventilation : {'S', 'F', 'FT', 'FTX'}, optional
+        Observed ventilation system. The archetype's era default otherwise.
+    climate_zone : str, optional
+        Catalogue climate classification; ``"SE.Zone3"`` by default.
+    calendar_year : int, optional
+        Calendar year of the operating schedules, normally the weather year.
+    source_crs : str, optional
+        Coordinate reference system of the footprint.
+
+    Returns
+    -------
+    building : epsm.Building
+        The building with the archetype's constructions, operation and airflow.
+    assumptions : tuple of str
+        Every input that was assumed rather than given, one sentence each.
+
+    Notes
+    -----
+    The window share comes from Data's facade assumptions by orientation, the
+    ground model is Core's default Kiva foundation and the roof is flat. These
+    are modelling choices for a quick study, not measured facts about the
+    building. Use ``epsm.record_assembly`` for the full record route.
+    """
+    from epsm_core import FacadeOverride, FacadeSpec
+    from epsm_data.templates import facade_assumptions
+
+    from .building import Building
+    from .catalogue_application import resolve_building_archetype
+
+    if category not in CATEGORIES:
+        raise ValueError(
+            f"category is one of {', '.join(CATEGORIES)}; got {category!r}"
+        )
+    assumptions = []
+    building = Building.from_footprint(
+        footprint,
+        storeys=storeys,
+        storey_height_m=storey_height_m,
+        identifier=identifier,
+        source_crs=source_crs,
+    )
+    geometry = building.geometry
+    if atemp_m2 is None:
+        atemp_m2 = ATEMP_SHARE_OF_OUTLINE * geometry.conditioned_floor_area_m2
+        assumptions.append(
+            f"Atemp {atemp_m2:.0f} m²: {ATEMP_SHARE_OF_OUTLINE:g} × the outline floor area, "
+            "because no heated area is given"
+        )
+    fabric = resolve_building_archetype(
+        category=category,
+        construction_year=int(construction_year),
+        climate_zone=climate_zone,
+        ventilation=ventilation,
+        tabula_reference_area_m2=atemp_m2,
+        conditioned_volume_m3=geometry.conditioned_volume_m3,
+    )
+    assignment = fabric["assignment"]
+    assumptions.append(
+        f"Constructions, operation and airflow from Data archetype "
+        f"{assignment['archetype_id']} ({assignment['era']}, existing state, "
+        f"{climate_zone}); renovations since construction are not inferred"
+    )
+    shares = facade_assumptions(category)
+    by_orientation = shares["wwr_by_orientation"]
+    building.facade = FacadeSpec(
+        default_wwr=shares["default_wwr"],
+        glazing=fabric["glazing"],
+        overrides=tuple(
+            FacadeOverride(
+                facade_id=facade.facade_id,
+                wwr=by_orientation[_sector(facade.azimuth_deg)],
+            )
+            for facade in geometry.facades()
+            if by_orientation[_sector(facade.azimuth_deg)] != shares["default_wwr"]
+        ),
+    )
+    assumptions.append(
+        f"Window share {shares['default_wwr']:g} of the facade, N/E/S/W "
+        + "/".join(f"{by_orientation[k]:g}" for k in "NESW")
+        + f" (Data facade assumptions, {shares['tier']}); not measured glazing"
+    )
+    envelope = fabric["envelope"]
+    building.foundation = envelope.foundation
+    building.thermal_bridge_uplift_fraction = envelope.thermal_bridge_uplift_fraction
+    assumptions.append(
+        "Ground heat transfer with Core's default Kiva foundation and soil"
+    )
+    assumptions.append(
+        "Flat roof on the extruded footprint; no neighbours or shading objects"
+    )
+    building.load_reference_area_m2 = atemp_m2
+    report = building.apply_archetype(
+        fabric["archetype"],
+        calendar=None
+        if calendar_year is None
+        else {"calendar_year": int(calendar_year)},
+    )
+    assumptions.extend(item for item in report.assumptions if isinstance(item, str))
+    if building.hvac is None:
+        raise ValueError(
+            f"{identifier}: archetype {assignment['archetype_id']} gives no ventilation "
+            "system; " + "; ".join(report.requirements)
+        )
+    building.hvac = building.hvac.with_changes(
+        delivery=_delivery(heating, building.hvac.airflow.topology, assumptions)
+    )
+    building._assumptions = tuple(dict.fromkeys(assumptions))
+    return building, building.assumptions
+
+
+@dataclass(frozen=True)
+class CheckReport:
+    """Readiness of each building for one engine.
+
+    Attributes
+    ----------
+    engine : str
+        Engine the buildings were checked for.
+    rows : tuple of dict
+        One entry per building: ``building``, ``ready``, ``missing`` inputs and
+        ``unsupported`` features, each a tuple of sentences.
+    """
+
+    engine: str
+    rows: tuple
+
+    @property
+    def ready(self):
+        """True when every building can be simulated with this engine."""
+        return all(row["ready"] for row in self.rows)
+
+    def table(self):
+        """Return one row per building, with what to fix where it is not ready."""
+        return Table(
+            [
+                dict(
+                    building=row["building"],
+                    ready="yes" if row["ready"] else "no",
+                    to_fix=(
+                        *(f"missing: {m}" for m in row["missing"]),
+                        *(f"not supported: {u}" for u in row["unsupported"]),
+                    ),
+                )
+                for row in self.rows
+            ],
+            ("building", "ready", "to_fix"),
+        )
+
+    def __bool__(self):
+        return self.ready
+
+    def __repr__(self):
+        ready = sum(row["ready"] for row in self.rows)
+        if self.ready:
+            return (
+                f"CheckReport({ready} of {len(self.rows)} buildings ready for {self.engine}; "
+                "next: portfolio.evaluate([package, ...]))"
+            )
+        return (
+            f"CheckReport({ready} of {len(self.rows)} buildings ready for {self.engine}; "
+            "see .table() for what to fix)"
+        )
+
+
+class Portfolio(Sequence):
+    """Buildings that share one weather file and are evaluated together.
+
+    Parameters
+    ----------
+    buildings : iterable of epsm.Building
+        Buildings with unique identifiers. A portfolio of one is fine.
+    weather : epsm.Weather or path
+        Annual weather for every building. A path is inspected once.
+    assumptions : mapping of str to sequence of str, optional
+        Assumptions behind authored buildings, by identifier, so they appear in
+        every result row. Buildings from ``epsm.sample()``, ``from_archetypes``
+        and ``from_stock`` already carry theirs in ``building.assumptions``.
+
+    Examples
+    --------
+    >>> import epsm
+    >>> sample = epsm.sample()                                   # doctest: +SKIP
+    >>> portfolio = epsm.Portfolio(sample.buildings, weather=sample.weather)  # doctest: +SKIP
+    >>> portfolio.check(engine="rc")                             # doctest: +SKIP
+    CheckReport(3 of 3 buildings ready for epsm_rc; next: portfolio.evaluate([package, ...]))
+    """
+
+    def __init__(self, buildings, *, weather, assumptions=None):
+        from epsm_core import Weather
+
+        from .building import Building
+
+        if isinstance(buildings, Building):
+            buildings = [buildings]
+        collected = list(buildings)
+        if not collected:
+            raise ValueError("A portfolio needs at least one building")
+        for building in collected:
+            if not isinstance(building, Building):
+                raise TypeError(
+                    "A portfolio holds epsm.Building objects, not "
+                    f"{type(building).__name__}; see Portfolio.from_archetypes and "
+                    "Portfolio.from_stock"
+                )
+        identifiers = [building.identifier for building in collected]
+        repeated = sorted({i for i in identifiers if identifiers.count(i) > 1})
+        if repeated:
+            raise ValueError(
+                f"Building identifiers must be unique; repeated: {', '.join(repeated)}"
+            )
+        self._buildings = tuple(collected)
+        self.weather = (
+            weather if isinstance(weather, Weather) else Weather.from_epw(weather)
+        )
+        for identifier, items in dict(assumptions or {}).items():
+            if identifier not in identifiers:
+                raise ValueError(f"assumptions name an unknown building: {identifier}")
+            self[identifier]._assumptions = tuple(items)
+        self.skipped = ()
+
+    @classmethod
+    def from_archetypes(cls, buildings, *, weather, **defaults):
+        """Build a portfolio from footprints and Data archetypes.
+
+        Parameters
+        ----------
+        buildings : iterable of mapping
+            One mapping per building with the keywords of
+            ``building_from_archetype``: ``footprint``, ``category``,
+            ``construction_year``, ``storeys``, ``storey_height_m`` and optionally
+            ``identifier``, ``atemp_m2``, ``heating`` and ``ventilation``.
+        weather : epsm.Weather or path
+            Annual weather for every building.
+        **defaults
+            Values used for every building that does not give its own, such as
+            ``heating="district_heat"`` or ``climate_zone="SE.Zone3"``.
+
+        Returns
+        -------
+        Portfolio
+            With each building's assumptions recorded under its identifier.
+        """
+        from epsm_core import Weather
+
+        if not isinstance(weather, Weather):
+            weather = Weather.from_epw(weather)
+        defaults.setdefault("calendar_year", weather.climate.calendar_year)
+        built = []
+        for number, item in enumerate(buildings, 1):
+            options = {**defaults, **dict(item)}
+            options.setdefault("identifier", f"building-{number}")
+            footprint = options.pop("footprint")
+            built.append(building_from_archetype(footprint, **options)[0])
+        return cls(built, weather=weather)
+
+    @classmethod
+    def from_stock(cls, stock, *, weather, **defaults):
+        """Build a portfolio from a Database selection or its records.
+
+        Parameters
+        ----------
+        stock : epsm_db.Stock or iterable of epsm_db.BuildingRecord
+            A selection such as ``Database.stock(municipality=...)``, or records
+            from ``stock.records()``.
+        weather : epsm.Weather or path
+            Annual weather for every building.
+        **defaults
+            Choices for inputs a record does not hold, as for
+            ``from_archetypes``: ``heating``, ``climate_zone`` and
+            ``storey_height_m`` (3.0 m when the record has none).
+
+        Returns
+        -------
+        Portfolio
+            One building per usable record. ``portfolio.skipped`` lists the
+            records that could not become a building, each with the reason.
+
+        Notes
+        -----
+        Each building is the record's footprint extruded by its storey count,
+        with the Data archetype for its type and construction year and the
+        record's EPC Atemp where it has one. Measured roofs, basements and
+        programme shares are not used yet; ``epsm.record_assembly`` holds that
+        fuller model for EnergyPlus.
+        """
+        from epsm_core import Weather
+
+        if not isinstance(weather, Weather):
+            weather = Weather.from_epw(weather)
+        defaults.setdefault("calendar_year", weather.climate.calendar_year)
+        height = defaults.pop("storey_height_m", None)
+        records = stock.iter_records() if hasattr(stock, "iter_records") else stock
+        built, skipped = [], []
+        for record in records:
+            identifier = str(getattr(record, "building_id", "record"))
+            try:
+                category = getattr(record.type, "value", record.type)
+                facts = record.facts or {}
+                year = facts.get("construction_year")
+                storeys = record.storeys or facts.get("storeys")
+                if category not in CATEGORIES:
+                    raise ValueError(f"no archetype for building type {category}")
+                if record.geometry is None:
+                    raise ValueError("the record has no footprint")
+                if not year:
+                    raise ValueError("the record has no construction year")
+                if not storeys:
+                    raise ValueError("the record has no storey count")
+                notes = []
+                storey_height = facts.get("storey_height_m") or height
+                if storey_height is None:
+                    storey_height = TYPICAL_STOREY_HEIGHT_M
+                    notes.append(
+                        f"Storey height {storey_height:g} m assumed; the record has none"
+                    )
+                building, more = building_from_archetype(
+                    record.geometry,
+                    category=category,
+                    construction_year=int(year),
+                    storeys=int(storeys),
+                    storey_height_m=float(storey_height),
+                    identifier=identifier,
+                    atemp_m2=record.atemp_m2 or None,
+                    source_crs=getattr(record, "crs", "EPSG:3006"),
+                    **defaults,
+                )
+            except (ValueError, TypeError, KeyError) as error:
+                skipped.append({"building": identifier, "reason": str(error)})
+                continue
+            building._source_record = dict(
+                building_id=identifier,
+                dataset_id=getattr(record, "dataset_id", None),
+                atemp_m2=record.atemp_m2,
+                storeys=record.storeys,
+            )
+            building._assumptions = (
+                f"Geometry: footprint of record {identifier} extruded by {storeys} storeys",
+                *notes,
+                *more,
+            )
+            built.append(building)
+        if not built:
+            reasons = "; ".join(f"{s['building']}: {s['reason']}" for s in skipped[:5])
+            raise ValueError(f"No record could become a building ({reasons})")
+        portfolio = cls(built, weather=weather)
+        portfolio.skipped = tuple(skipped)
+        return portfolio
+
+    def __len__(self):
+        return len(self._buildings)
+
+    def __getitem__(self, index):
+        if isinstance(index, str):
+            for building in self._buildings:
+                if building.identifier == index:
+                    return building
+            raise KeyError(index)
+        return self._buildings[index]
+
+    @property
+    def buildings(self):
+        """The buildings, in order."""
+        return self._buildings
+
+    @property
+    def assumptions(self):
+        """Assumptions behind each building, by identifier."""
+        return {
+            building.identifier: building.assumptions for building in self._buildings
+        }
+
+    def check(self, engine="rc"):
+        """Say whether each building is ready to simulate, and what to fix.
+
+        Parameters
+        ----------
+        engine : {'rc', 'energyplus'}, optional
+            Engine to check for. ``'rc'`` (the default) is the reduced-order
+            model and needs no EnergyPlus install.
+
+        Returns
+        -------
+        CheckReport
+            One row per building. It is true when all of them are ready. No
+            simulation runs and nothing is written.
+        """
+        from .evaluate import engine_name
+
+        key = engine_name(engine)
+        rows = []
+        for building in self._buildings:
+            readiness = building.readiness(engine=key, weather=self.weather)
+            rows.append(
+                dict(
+                    building=building.identifier,
+                    ready=readiness.ready,
+                    missing=tuple(readiness.missing),
+                    unsupported=tuple(readiness.unsupported),
+                )
+            )
+        return CheckReport(key, tuple(rows))
+
+    def evaluate(
+        self,
+        packages,
+        *,
+        engine="rc",
+        period=(2027, 2076),
+        prices=None,
+        factors=None,
+        discount_rate=0.0,
+        workers=1,
+        replacements=True,
+        design_outdoor_temperature_c=None,
+        directory=None,
+        engine_options=None,
+        renovations=None,
+        assessment=None,
+    ):
+        """Run energy, climate impact and cost for every building and package.
+
+        The baseline of each building is always included. Each package is
+        applied through Core's ``Building.renovate``, every reached state is
+        simulated once, and LCA assesses climate impact and cost from that
+        energy.
+
+        Parameters
+        ----------
+        packages : sequence of RenovationPackage or StagedPackage
+            Packages to compare. Names must be unique.
+        engine : {'rc', 'energyplus'}, optional
+            ``'rc'`` (default) needs no further install. ``'energyplus'`` needs
+            EnergyPlus on this machine.
+        period : (int, int) or int, optional
+            First and last calendar year of the assessment, both included;
+            ``(2027, 2076)`` is 50 years. A plain number of years is accepted
+            for packages without stage years.
+        prices : mapping or str, optional
+            Energy price per carrier in SEK/kWh, such as
+            ``{"district_heat": 1.1, "electricity": 1.8}``, or the name of a Data
+            price scenario. Data's ``constant`` scenario by default.
+        factors : mapping or str, optional
+            Climate factor per carrier in kg CO2e/kWh, or the name of a Data
+            scenario. Data's ``constant`` scenario by default.
+        discount_rate : float, optional
+            Real annual rate for present values, such as 0.03. 0 by default.
+        workers : int, optional
+            Buildings evaluated in parallel processes on this machine. Large
+            campaigns belong in Workflows.
+        replacements : bool, optional
+            Count replacement of the renovation work whose service life ends
+            within the period (B4, and its cost). True by default.
+        design_outdoor_temperature_c : float, optional
+            The site's design outdoor temperature for sizing heat pumps. The
+            lowest daily mean of the weather file when omitted, listed as an
+            assumption.
+        directory : str or pathlib.Path, optional
+            Folder for the saved evaluations; ``outputs/epsm`` under the working
+            directory by default. Each simulation gets its own subfolder.
+        engine_options : mapping, optional
+            Keywords passed to the engine, such as ``{"settings": RCSettings(...)}``
+            or ``{"timeout_seconds": 3600}``.
+        renovations : epsm_data.RenovationCatalogue, optional
+            Your own loaded renovation catalogue, for example with a private
+            cost overlay (``RenovationCatalogue.load(library, costs=path)``) or
+            your own packages. Data's bundled catalogue otherwise.
+        assessment : mapping, optional
+            Further ``epsm_lca.AssessmentSettings`` choices for advanced use,
+            such as ``{"material_modules": ("A1A3", "A4", "A5.1")}`` or extra
+            ``material_factors``. They override the defaults set here.
+
+        Returns
+        -------
+        PortfolioResults
+            One row per building, package and stage, each with coverage,
+            assumptions and a provenance identity. Try ``.table()``,
+            ``.plot("carbon")`` and ``.export("results.xlsx")``.
+
+        Raises
+        ------
+        ValueError
+            A package names an unknown measure, a stage year is outside the
+            period, or two packages share a name. Raised before any simulation.
+
+        Notes
+        -----
+        A measure that does not fit a building is listed in that row's
+        ``not_applicable`` and the rest of the package applies. A building that
+        is not ready, or whose simulation fails, gives rows with that status
+        and does not stop the others. A missing price, factor or cost shows as
+        missing with its reason; it is never counted as zero.
+        """
+        from .evaluate import evaluate
+
+        return evaluate(
+            self._buildings,
+            packages,
+            weather=self.weather,
+            engine=engine,
+            period=period,
+            prices=prices,
+            factors=factors,
+            discount_rate=discount_rate,
+            workers=workers,
+            replacements=replacements,
+            design_outdoor_temperature_c=design_outdoor_temperature_c,
+            directory=directory,
+            engine_options=engine_options,
+            renovations=renovations,
+            assessment=assessment,
+            assumptions=self.assumptions,
+        )
+
+    def __repr__(self):
+        skipped = f", {len(self.skipped)} records skipped" if self.skipped else ""
+        return (
+            f"Portfolio({len(self)} building{'s' if len(self) != 1 else ''}{skipped}; "
+            "try .check(), then .evaluate([package, ...]))"
+        )
