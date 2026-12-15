@@ -12,6 +12,18 @@ and wheel, checks them with twine and that the tag names the package version, an
 publishes them to PyPI by trusted publishing (GitHub environment `pypi`, no stored token).
 (#111)
 
+## Baselines replace what they keep, and removal work has a price
+
+`evaluate()` now counts the like-for-like replacement of the existing windows, heat
+generator and ventilation unit when their service lives end, on the baseline and on
+every stage until a measure takes them out. Baseline rows therefore carry replacement
+carbon (B4) and a replacement cost, and a package is credited for the replacements it
+avoids. Ages are counted from `Building.construction_year`, which Portfolio buildings
+now carry. A heat-pump or ventilation stage also pays for taking the old unit out.
+Prices and hours come from Data's cost model (epsm_data#156) and are listed in each
+row's assumptions; `replacements=False` turns the replacements off. Baseline totals
+are higher than before for this reason (#168, epsm_lca#96).
+
 ## Package evaluation counts the equipment a renovation takes out
 
 `evaluate()` now gives each building the heat generator and ventilation unit it
@@ -24,8 +36,7 @@ the totals. On the sample dataset this adds 0.1 to 5 kg CO2e to those stages, an
 rows stay complete. The design outdoor temperature is now always
 taken from the weather file when it is not passed, and listed as an assumption. If
 none is available the generator is left out and the row's assumptions say why.
-Energy results and investment are unchanged; removal work has no price in the cost
-model (#164, epsm_core#182).
+Energy results are unchanged (#164, epsm_core#182).
 
 ## Stacked use zoning for mixed-use records (opt-in)
 

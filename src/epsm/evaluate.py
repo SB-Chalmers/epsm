@@ -307,11 +307,13 @@ def _empty_row(building, package, stage, stage_name, year, plan, **values):
     return row
 
 
-def _assess(final, evaluations, plan, stage_years):
+def _assess(final, evaluations, plan, stage_years, found=None):
     """LCA and LCC rows for the baseline and each Core step of one pathway.
 
     Returns one partial row per Core step (0 is the baseline), each with carbon
     by module group, cost, coverage and the reasons anything is missing.
+    ``found`` is the building before any step; its windows and equipment are
+    replaced when their service lives end, until a step takes them out.
     """
     from epsm_lca import AssessmentSettings, CostSettings, assess_pathway
 
@@ -336,6 +338,10 @@ def _assess(final, evaluations, plan, stage_years):
         choices["start_year"] = plan.start_year
         if stage_years:
             choices["stage_years"] = tuple(stage_years)
+    found = final if found is None else found
+    existing, notes = _existing_components(found, plan)
+    if existing is not None:
+        choices["existing"] = existing
     settings = AssessmentSettings.from_building(
         final,
         period_years=plan.years,
@@ -358,6 +364,10 @@ def _assess(final, evaluations, plan, stage_years):
         flat_profile_for_annual_energy=True,
         **settings.cost_basis(),
     )
+    cost_settings, more = _equipment_prices(
+        found, renovations, cost_settings, plan, priced=settings.existing is not None
+    )
+    notes += more
     pathway = assess_pathway(final, settings, cost_settings, energy=energy)
     running = {o.step: o for o in pathway.cost.operating}
     settings_id = identity(
@@ -430,11 +440,119 @@ def _assess(final, evaluations, plan, stage_years):
                 cost_payback_years=row.cost["discounted_payback_years"],
                 coverage=covered,
                 missing=tuple(dict.fromkeys(missing)),
-                assumptions=(),
+                assumptions=tuple(notes),
                 settings_id=settings_id,
             )
         )
     return rows
+
+
+#: Data's service-life kind of each existing-equipment product.
+EQUIPMENT_KINDS = {
+    "heat_generator.district_heating_substation": "district_heating_substation",
+    "heat_generator.electric_boiler": "boiler",
+    "heat_generator.boiler_oil": "boiler",
+    "heat_generator.boiler_gas": "boiler",
+    "heat_generator.boiler_biomass": "boiler",
+    "heat_pump.air_water_unit": "heat_pump",
+    "fan.exhaust_300": "ventilation_unit",
+    "ahu.ftx_300": "ventilation_unit",
+}
+#: Catalogue measure whose price stands for replacing an existing window like for like.
+WINDOW_REPLACEMENT = "replace_window.u_1_22"
+
+
+def _existing_components(found, plan):
+    """Service lives and ages of what the building already has, and the notes on them.
+
+    Windows and recorded equipment are replaced like for like each time their
+    life ends, counted from the construction year. Without a construction year,
+    or when replacements are not counted, nothing is passed and the note says so.
+    """
+    if not plan.replacements or "existing" in plan.assessment:
+        return None, []
+    try:
+        from epsm_data.lifecycle import load_service_lives
+        from epsm_lca import ExistingComponents
+    except ImportError:
+        return None, []
+    year = getattr(found, "construction_year", None)
+    if year is None:
+        return None, [
+            "Replacement of the existing windows and equipment is not counted: the "
+            "building has no construction year"
+        ]
+    existing = ExistingComponents.from_data(
+        load_service_lives(), construction_year=year, components=EQUIPMENT_KINDS
+    )
+    return existing, [
+        "Existing windows, heat generator and ventilation unit are replaced like for "
+        f"like when their service lives end, counted from {year} and assumed "
+        "replaced on schedule since then (Data service lives)"
+    ]
+
+
+def _equipment_prices(found, renovations, cost_settings, plan, *, priced):
+    """Add replacement and removal prices of existing parts to the cost settings.
+
+    Prices come from Data's cost model, moved to the plan's price year. A heat
+    generator's price has a part per unit and a part per kW, so its rate is
+    worked out for the size recorded on this building.
+    """
+    try:
+        from epsm_data.renovation import load_cost_model
+        from epsm_lca.cost import ComponentPrice
+    except ImportError:
+        return cost_settings, []
+    model = load_cost_model()
+    table = getattr(model, "existing_equipment", {})
+    if "removal_prices" not in getattr(cost_settings, "__dataclass_fields__", {}):
+        return cost_settings, []
+    move = {"labour": 1.0, "total": 1.0}
+    if plan.price_year is not None and plan.price_year != model.price_year:
+        from epsm_data.lifecycle import load_cost_indices
+
+        indices = load_cost_indices()
+        for centre in move:
+            move[centre] = indices.get(centre, "multi_family").factor(
+                model.price_year, plan.price_year
+            )
+    source = "epsm_data cost model, existing equipment"
+    existing_prices, removal_prices, notes = {}, {}, []
+    for item in found.installations:
+        product, size = item.product_id, item.quantity
+        if product not in table or product not in EQUIPMENT_KINDS or not size:
+            continue
+        unit = table[product].unit
+        removal_prices[product] = ComponentPrice(
+            model.removal_cost(product, size) / size * move["labour"], unit, source
+        )
+        existing_prices[EQUIPMENT_KINDS[product]] = ComponentPrice(
+            model.replacement_cost(product, size) / size * move["total"], unit, source
+        )
+    if removal_prices:
+        notes.append(
+            "Taking out a replaced heat generator or ventilation unit is priced as "
+            "labour from Data's cost model (assumed hours)"
+        )
+    if not priced:
+        return replace(cost_settings, removal_prices=removal_prices), notes
+    window = cost_settings.estimates.get(WINDOW_REPLACEMENT)
+    if window is not None and window.coverage == "complete":
+        rate = sum(i.rate for i in window.items if i.driver == "window_area_m2")
+        if rate and all(i.driver == "window_area_m2" for i in window.items):
+            existing_prices["window"] = ComponentPrice(
+                rate, "m2", f"catalogue price of {WINDOW_REPLACEMENT}"
+            )
+    notes.append(
+        "Existing parts are bought again at Data's cost-model prices for equipment "
+        "(Danish Energy Agency figures for heat generators) and at the catalogue "
+        f"price of {WINDOW_REPLACEMENT} for windows"
+    )
+    prices = {**existing_prices, **cost_settings.existing_prices}
+    return replace(
+        cost_settings, existing_prices=prices, removal_prices=removal_prices
+    ), notes
 
 
 def _energy_values(evaluation, baseline):
@@ -636,6 +754,7 @@ def evaluate_building(building, plan):
                 evaluations,
                 plan,
                 years if len(years) == len(stage_years) else (),
+                found=building,
             )
         for row in step_rows:
             step = row.pop("core_step", None)
