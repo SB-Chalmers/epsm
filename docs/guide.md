@@ -441,3 +441,18 @@ See [package readiness for Studio](../docs/studio-package-readiness.md) for rele
 Pull requests run one lightweight `ci` job. Full installed-package and engine
 verification is explicitly requested before publication or for affected
 integrations. See [CI scope and commands](../docs/ci.md).
+
+## API reference
+
+The API reference is built from the docstrings with Sphinx. Install EPSM with
+its `docs` extra next to the sibling packages, then build with warnings treated
+as errors:
+
+```sh
+python -m pip install -e '.[docs]'
+python -m sphinx -b html -W --keep-going docs build/docs
+```
+
+Open `build/docs/index.html`. The docstring examples run with
+`python -m pytest --doctest-modules src/epsm/sample.py src/epsm/packages.py src/epsm/portfolio.py src/epsm/portfolio_results.py`.
+Release verification runs both, so pull requests stay on the light `ci` job.

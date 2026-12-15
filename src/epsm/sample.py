@@ -22,14 +22,13 @@ __all__ = ["Sample", "sample", "SAMPLE_NAME"]
 
 FORMAT = "epsm-sample-dataset"
 SAMPLE_NAME = "epsm-sample-gothenburg-2026.12"
-#: Where the published zip is fetched from when no local copy is found, and its
-#: SHA-256. The checksum is filled in when the zip is attached to a release; without
-#: one nothing is downloaded.
+#: Where the published zip is fetched from when no local copy is found, and the
+#: SHA-256 of the 2026.12 build. A download that does not match is refused.
 SAMPLE_URL = (
     "https://github.com/SB-Chalmers/epsm/releases/download/"
     f"sample-2026.12/{SAMPLE_NAME}.zip"
 )
-SAMPLE_SHA256 = None
+SAMPLE_SHA256 = "e1b72174578e10ec07237cced4f4a0de255b89f6f5059451fd01bf627e5703f3"
 ENVIRONMENT_VARIABLE = "EPSM_SAMPLE"
 
 
@@ -109,8 +108,15 @@ def _download(destination):
     handle, name = tempfile.mkstemp(dir=destination.parent, suffix=".zip")
     os.close(handle)
     try:
-        with urlopen(SAMPLE_URL, timeout=60) as response, open(name, "wb") as stream:  # noqa: S310
-            shutil.copyfileobj(response, stream)
+        try:
+            with (
+                urlopen(SAMPLE_URL, timeout=60) as response,
+                open(name, "wb") as stream,
+            ):  # noqa: S310
+                shutil.copyfileobj(response, stream)
+        except OSError:
+            # Offline, or the release is not reachable: the caller explains what to do.
+            return None
         if _sha256(name) != SAMPLE_SHA256:
             raise ValueError(
                 f"{SAMPLE_URL}: checksum does not match the pinned SHA-256"

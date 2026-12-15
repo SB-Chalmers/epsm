@@ -24,10 +24,6 @@ TYPICAL_STOREY_HEIGHT_M = 3.0
 #: Constant efficiency assumed for a fuel boiler, as on the record route.
 FUEL_EFFICIENCY = 0.9
 CATEGORIES = ("single_family", "multi_family", "school", "office")
-#: Specific fan power in W per l/s assumed by ventilation system, where the source
-#: gives none. A naturally ventilated building gets the supply-and-exhaust value with
-#: heat recovery; it is used only once fans are installed.
-FAN_POWER_W_PER_L_S = {"S": 2.0, "F": 0.6, "FT": 1.5, "FTX": 2.0}
 
 
 def _sector(azimuth_deg):
@@ -44,14 +40,17 @@ def _sector(azimuth_deg):
     )
 
 
-def _delivery(heating, ventilation, assumptions):
+def _delivery(heating, ventilation, year, assumptions):
     from epsm_core.specs import DeliverySpec, HeatingDeliverySpec
+    from epsm_data import ventilation_fan_power
 
-    fans = FAN_POWER_W_PER_L_S[ventilation]
-    assumptions.append(
-        f"Fan power {fans:g} W per l/s assumed for {ventilation} ventilation"
-        + ("; it applies once fans are installed" if ventilation == "S" else "")
-    )
+    sourced = ventilation_fan_power(ventilation, year=year)
+    fans = None if sourced is None else sourced.w_per_l_s
+    if sourced is not None:
+        assumptions.append(
+            f"Fan power {fans:g} W per l/s for {ventilation} ventilation: {sourced.source}; "
+            "the advised ceiling for new systems, not a measured value"
+        )
     if heating == "heat_pump":
         from epsm_data.templates import heating_delivery_template
 
@@ -60,7 +59,8 @@ def _delivery(heating, ventilation, assumptions):
             f"Heat pump with Data's field-average seasonal COP ({template.template_id})"
         )
         values = dict(template.values["delivery"]["heating"])
-        values.setdefault("specific_fan_power_w_per_l_s", fans)
+        if fans is not None:
+            values.setdefault("specific_fan_power_w_per_l_s", fans)
         return DeliverySpec(heating=HeatingDeliverySpec(**values))
     if heating not in {"district_heat", "electric_direct", "fuel"}:
         raise ValueError(
@@ -223,7 +223,9 @@ def building_from_archetype(
             "system; " + "; ".join(report.requirements)
         )
     building.hvac = building.hvac.with_changes(
-        delivery=_delivery(heating, building.hvac.airflow.topology, assumptions)
+        delivery=_delivery(
+            heating, building.hvac.airflow.topology, int(construction_year), assumptions
+        )
     )
     building._assumptions = tuple(dict.fromkeys(assumptions))
     return building, building.assumptions
@@ -375,7 +377,7 @@ class Portfolio(Sequence):
         return cls(built, weather=weather)
 
     @classmethod
-    def from_stock(cls, stock, *, weather, **defaults):
+    def from_stock(cls, stock, *, weather, detail="simple", **defaults):
         """Build a portfolio from a Database selection or its records.
 
         Parameters
@@ -385,10 +387,17 @@ class Portfolio(Sequence):
             from ``stock.records()``.
         weather : epsm_core.Weather or path
             Annual weather for every building.
+        detail : {'simple', 'record'}, optional
+            ``'simple'`` extrudes each footprint by its storey count and applies
+            the Data archetype. ``'record'`` builds the detailed record model
+            of ``epsm.record_assembly``: measured roofs, basements and attics,
+            EPC Atemp, ventilation, heating carrier and programme shares.
         **defaults
-            Choices for inputs a record does not hold, as for
+            Choices for inputs a record does not hold. For ``'simple'``, as for
             ``from_archetypes``: ``heating``, ``climate_zone`` and
-            ``storey_height_m`` (3.0 m when the record has none).
+            ``storey_height_m`` (3.0 m when the record has none). For
+            ``'record'``, the overrides of ``EPSMBuilding.from_record``, such
+            as ``heating`` and ``ventilation``.
 
         Returns
         -------
@@ -396,14 +405,22 @@ class Portfolio(Sequence):
             One building per usable record. ``portfolio.skipped`` lists the
             records that could not become a building, each with the reason.
 
+        Raises
+        ------
+        ValueError
+            No record could become a building, or ``detail`` is unknown.
+
         Notes
         -----
-        Each building is the record's footprint extruded by its storey count,
-        with the Data archetype for its type and construction year and the
-        record's EPC Atemp where it has one. Measured roofs, basements and
-        programme shares are not used yet; ``epsm.record_assembly`` holds that
-        fuller model for EnergyPlus.
+        A record model without a heating carrier, from its EPC or from
+        ``heating=``, reports heat demand only, so its delivered energy, energy
+        carbon and energy cost stay incomplete. The assumptions of a record
+        model are its receipt's; ``building.assumptions`` lists them.
         """
+        if detail not in ("simple", "record"):
+            raise ValueError(f"detail is 'simple' or 'record', not {detail!r}")
+        if detail == "record":
+            return cls._from_record_models(stock, weather, defaults)
         from epsm_core import Weather
 
         if not isinstance(weather, Weather):
@@ -458,6 +475,53 @@ class Portfolio(Sequence):
                 f"Geometry: footprint of record {identifier} extruded by {storeys} storeys",
                 *notes,
                 *more,
+            )
+            built.append(building)
+        if not built:
+            reasons = "; ".join(f"{s['building']}: {s['reason']}" for s in skipped[:5])
+            raise ValueError(f"No record could become a building ({reasons})")
+        portfolio = cls(built, weather=weather)
+        portfolio.skipped = tuple(skipped)
+        return portfolio
+
+    @classmethod
+    def _from_record_models(cls, stock, weather, overrides):
+        """Detailed record models as authoring buildings, one per usable record."""
+        from epsm_core import Weather
+
+        from .record_assembly import EPSMBuilding, ModelAssemblyError
+
+        if not isinstance(weather, Weather):
+            weather = Weather.from_epw(weather)
+        records = stock.iter_records() if hasattr(stock, "iter_records") else stock
+        built, skipped = [], []
+        for record in records:
+            identifier = str(getattr(record, "building_id", "record"))
+            if getattr(record, "geometry", None) is None:
+                skipped.append(
+                    {"building": identifier, "reason": "the record has no footprint"}
+                )
+                continue
+            try:
+                model, receipt = EPSMBuilding.from_record(
+                    record,
+                    weather=weather.climate.epw_path,
+                    overrides=dict(overrides) or None,
+                    preflight=False,
+                )
+                building = model.to_building()
+            except ModelAssemblyError as error:
+                reasons = "; ".join(error.receipt.errors) or str(error)
+                skipped.append({"building": identifier, "reason": reasons})
+                continue
+            except ValueError as error:
+                skipped.append({"building": identifier, "reason": str(error)})
+                continue
+            building._assumptions = (
+                f"Geometry and systems: record model of {identifier} "
+                "(epsm.record_assembly, policy ubem_v1)",
+                *receipt.assumptions,
+                *receipt.quality,
             )
             built.append(building)
         if not built:
@@ -529,7 +593,7 @@ class Portfolio(Sequence):
         period=(2027, 2076),
         prices=None,
         factors=None,
-        discount_rate=0.0,
+        discount_rate=0.03,
         workers=1,
         replacements=True,
         design_outdoor_temperature_c=None,
@@ -564,7 +628,9 @@ class Portfolio(Sequence):
             Climate factor per carrier in kg CO2e/kWh, or the name of a Data
             scenario. Data's ``constant`` scenario by default.
         discount_rate : float, optional
-            Real annual rate for present values, such as 0.03. 0 by default.
+            Real annual rate for present values. 0.03 by default, the rate of the
+            EU cost-optimal method's macroeconomic calculation (Delegated
+            Regulation (EU) No 244/2012). Pass 0 for undiscounted costs.
         workers : int, optional
             Buildings evaluated in parallel processes on this machine. Large
             campaigns belong in Workflows.

@@ -212,7 +212,11 @@ def test_baseline_carbon_and_cost_follow_from_energy_by_hand(results):
     assert baseline["carbon_b6_kgco2e"] == pytest.approx(heat * 0.056 * 50)
     assert baseline["carbon_total_kgco2e"] == pytest.approx(heat * 0.056 * 50)
     assert baseline["energy_cost_per_year"] == pytest.approx(heat * 1.1)
-    assert baseline["global_cost"] == pytest.approx(heat * 1.1 * 50)
+    # Year-end payments discounted at the default 3 % real rate.
+    annuity = sum(1.03**-year for year in range(1, 51))
+    assert baseline["energy_present_value"] == pytest.approx(heat * 1.1 * annuity)
+    assert baseline["global_cost"] == pytest.approx(heat * 1.1 * annuity)
+    assert baseline["investment_present_value"] == 0
     assert baseline["delivered_kwh_m2"] == pytest.approx(
         heat / baseline["reference_area_m2"]
     )
@@ -263,7 +267,7 @@ def test_every_row_carries_coverage_assumptions_and_provenance(results):
             "energy_cost",
             "replacement_cost",
         }
-        assert any("RC" in note for note in row["assumptions"])
+        assert any("rc" in note.lower() for note in row["assumptions"])
         assert any("Atemp" in note for note in row["assumptions"])
         assert len(row["provenance_id"]) == 16
         ids.add(row["provenance_id"])
@@ -272,15 +276,28 @@ def test_every_row_carries_coverage_assumptions_and_provenance(results):
 
 
 def test_missing_values_are_none_with_a_reason_never_zero(results):
-    heat_pump = results.filter(building="house", package="Heat pump")[0]
-    assert heat_pump["status"] == "incomplete"
-    assert heat_pump["coverage"]["carbon_a1_a5"] == "incomplete"
-    assert heat_pump["carbon_a1_a5_kgco2e"] is None
-    assert heat_pump["carbon_total_kgco2e"] is None
-    assert heat_pump["investment"] is None and heat_pump["global_cost"] is None
-    assert any("heat_pump.air_water_unit" in reason for reason in heat_pump["missing"])
-    assert any(reason.startswith("Cost:") for reason in heat_pump["missing"])
-    assert heat_pump["carbon_b6_kgco2e"] > 0  # what is known stays visible
+    # Which parts the catalogue can price or assess changes as Data fills gaps, so
+    # the rule is checked on whatever is incomplete today.
+    parts = {
+        "carbon_a1_a5": "carbon_a1_a5_kgco2e",
+        "carbon_b6": "carbon_b6_kgco2e",
+        "investment": "investment",
+    }
+    for row in results:
+        gaps = [
+            part for part, state in row["coverage"].items() if state == "incomplete"
+        ]
+        assert (row["status"] == "incomplete") == bool(gaps)
+        if gaps:
+            assert row["missing"]
+        for part, column in parts.items():
+            if part in gaps:
+                assert row[column] is None
+        if set(gaps) & {"carbon_a1_a5", "carbon_b4", "carbon_b6", "carbon_c"}:
+            assert row["carbon_total_kgco2e"] is None
+        if set(gaps) & {"investment", "energy_cost", "replacement_cost"}:
+            assert row["global_cost"] is None
+        assert row["delivered_kwh"] > 0  # what is known stays visible
 
 
 def test_without_factors_or_prices_energy_carbon_and_cost_stay_incomplete(
@@ -366,20 +383,38 @@ def test_workers_give_the_same_rows(portfolio, packages, results, tmp_path):
         assert mine["delivered_kwh"] == pytest.approx(theirs["delivered_kwh"])
 
 
-def test_tables_show_missing_as_a_dash(results):
+@pytest.fixture(scope="module")
+def gapped(results):
+    """The results with one known gap, so the checks do not depend on Data's gaps."""
+    rows = [dict(row) for row in results.rows]
+    for row in rows:
+        if row["package"] == "Heat pump":
+            row.update(
+                status="incomplete",
+                carbon_a1_a5_kgco2e=None,
+                carbon_total_kgco2e=None,
+                coverage=dict(row["coverage"], carbon_a1_a5="incomplete"),
+                missing=("heat_pump.air_water_unit: factor A1A3 is missing",),
+            )
+    return PortfolioResults(rows, settings=results.settings)
+
+
+def test_tables_show_missing_as_a_dash(gapped):
+    results = gapped
     table = results.table()
     assert table.columns[:3] == ("building", "package", "stage_name")
     text = repr(table)
     assert "Envelope, then heat pump" in text and "–" in text
     assert "<table>" in table._repr_html_()
-    trust = results.table("trust")
+    trust = results.filter(package="Heat pump").table("trust")
     assert trust[1]["missing"] and isinstance(trust[1]["assumptions"], tuple)
     assert tuple(results.table("all").columns) == tuple(COLUMNS)
     with pytest.raises(ValueError, match="view is one of"):
         results.table("everything")
 
 
-def test_export_writes_csv_excel_and_json_without_overwriting(results, tmp_path):
+def test_export_writes_csv_excel_and_json_without_overwriting(gapped, tmp_path):
+    results = gapped
     path = results.export(tmp_path / "results.csv")
     with path.open(encoding="utf-8", newline="") as stream:
         rows = list(csv.DictReader(stream))
@@ -409,7 +444,8 @@ def test_export_writes_csv_excel_and_json_without_overwriting(results, tmp_path)
     assert not [p for p in tmp_path.iterdir() if p.suffix == ".part"]
 
 
-def test_to_dataframe_has_every_column(results):
+def test_to_dataframe_has_every_column(gapped):
+    results = gapped
     pandas = pytest.importorskip("pandas")
     frame = results.to_dataframe()
     assert list(frame.columns) == list(COLUMNS) and len(frame) == len(results)
@@ -474,3 +510,72 @@ def test_evaluate_runs_with_energyplus(portfolio, packages, tmp_path):
         and rows[2]["delivered_kwh"] < rows[0]["delivered_kwh"]
     )
     assert any("EnergyPlus" in note for note in rows[0]["assumptions"])
+
+
+def test_cost_parts_add_up_to_the_global_cost_and_zero_rate_is_undiscounted(
+    portfolio, packages, tmp_path
+):
+    one = Portfolio([portfolio["block"]], weather=portfolio.weather)
+    rows = one.evaluate(
+        [packages[0]], factors=FACTORS, prices=PRICES, directory=tmp_path / "a"
+    ).rows
+    for row in rows:
+        if row["global_cost"] is not None:
+            parts = (
+                row["investment_present_value"]
+                + row["energy_present_value"]
+                + row["replacement_present_value"]
+                - row["residual_value"]
+            )
+            assert row["global_cost"] == pytest.approx(parts)
+    flat = one.evaluate(
+        [packages[0]],
+        factors=FACTORS,
+        prices=PRICES,
+        discount_rate=0,
+        directory=tmp_path / "b",
+    ).rows[0]
+    assert flat["global_cost"] == pytest.approx(flat["energy_cost_per_year"] * 50)
+    assert rows[0]["global_cost"] < flat["global_cost"]
+
+
+def test_cost_plot_stacks_its_parts(results):
+    matplotlib = pytest.importorskip("matplotlib")
+    matplotlib.use("Agg")
+    figure = results.plot("cost")
+    labels = {
+        text.get_text() for legend in figure.legends for text in legend.get_texts()
+    }
+    assert "Energy" in labels
+
+
+def test_stock_records_can_become_detailed_record_models(weather, tmp_path):
+    pytest.importorskip("epsm_db")
+    from dataclasses import replace
+
+    from test_record_building import _record
+
+    records = [
+        replace(_record("multi_family", 1977, storeys=3), building_id="flat"),
+        replace(
+            _record("multi_family", 1977, pitched=True, storeys=2), building_id="attic"
+        ),
+        replace(_record("multi_family", 1977), building_id="broken", geometry=None),
+    ]
+    built = Portfolio.from_stock(
+        records, weather=weather, detail="record", heating="district_heat"
+    )
+    assert [b.identifier for b in built] == ["flat", "attic"]
+    assert built.skipped[0]["building"] == "broken" and built.skipped[0]["reason"]
+    notes = built.assumptions["flat"]
+    assert notes[0].startswith("Geometry and systems: record model of flat")
+    assert any(note.startswith("Fan power") for note in notes)
+    assert built.check().ready
+    rows = built.evaluate(
+        [RenovationPackage.standard("envelope")], factors=FACTORS, directory=tmp_path
+    ).rows
+    assert rows[0]["status"] == "complete"
+    assert rows[1]["delivered_kwh"] < rows[0]["delivered_kwh"]
+    assert set(rows[0]["delivered_by_carrier"]) == {"district_heat", "electricity"}
+    with pytest.raises(ValueError, match="detail is 'simple' or 'record'"):
+        Portfolio.from_stock(records, weather=weather, detail="full")

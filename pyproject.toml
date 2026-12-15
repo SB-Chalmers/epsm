@@ -33,6 +33,7 @@ all = [
   "smhi2epw>=1.1.1",
 ]
 dev = ["pytest>=8", "ruff>=0.11"]
+docs = ["sphinx>=7"]
 
 [tool.setuptools.packages.find]
 where = ["src"]

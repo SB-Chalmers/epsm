@@ -42,7 +42,9 @@ def combination(tmp_path):
     return path
 
 
-def test_requires_captured_source_revisions_matching_the_manifest(handover, combination):
+def test_requires_captured_source_revisions_matching_the_manifest(
+    handover, combination
+):
     selected = handover.read_combination(combination, "a" * 40, "b" * 40)
     assert selected["epsm_core"]["version"] == "0.8.0"
     assert selected["epsm_viewer"]["revision"] == "b" * 40

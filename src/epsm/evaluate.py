@@ -247,7 +247,7 @@ class Plan:
     factors: object = None
     prices: object = None
     currency: str = "SEK"
-    discount_rate: float = 0.0
+    discount_rate: float = 0.03
     replacements: bool = True
     design_outdoor_temperature_c: float | None = None
     directory: str | None = None
@@ -288,6 +288,10 @@ def _empty_row(building, package, stage, stage_name, year, plan, **values):
         carbon_payback_years=None,
         investment=None,
         energy_cost_per_year=None,
+        investment_present_value=None,
+        energy_present_value=None,
+        replacement_present_value=None,
+        residual_value=None,
         global_cost=None,
         cost_payback_years=None,
         currency=plan.currency,
@@ -412,6 +416,14 @@ def _assess(final, evaluations, plan, stage_years):
                 carbon_payback_years=row.carbon["payback_years"] if step else None,
                 investment=row.cost["investment"],
                 energy_cost_per_year=None if operating is None else operating.annual,
+                investment_present_value=row.cost["investment_present_value"],
+                energy_present_value=row.cost["operating_present_value"],
+                replacement_present_value=row.cost["replacement_present_value"]
+                if plan.replacements
+                else None,
+                residual_value=row.cost["residual_value"]
+                if plan.replacements
+                else None,
                 global_cost=row.cost["global_cost"],
                 cost_payback_years=row.cost["discounted_payback_years"],
                 coverage=covered,
@@ -657,7 +669,7 @@ def evaluate(
     period=(2027, 2076),
     prices=None,
     factors=None,
-    discount_rate=0.0,
+    discount_rate=0.03,
     workers=1,
     replacements=True,
     currency="SEK",

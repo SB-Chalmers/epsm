@@ -2,6 +2,48 @@
 
 Changes on `dev` since 0.8.0rc1. Physical model inputs are unchanged unless a section says otherwise.
 
+## Discounted cost parts in evaluate() results
+
+`evaluate()` now discounts at 3 % real by default (it was 0), the rate of the EU
+cost-optimal method's macroeconomic calculation (Delegated Regulation (EU) No 244/2012).
+Global cost and cost payback from earlier runs change; pass `discount_rate=0` for the
+old numbers. Each row gains `investment_present_value`, `energy_present_value`,
+`replacement_present_value` and `residual_value`, and `results.plot("cost")` stacks
+them, with residual value below zero and a line at the global cost.
+
+## epsm.sample() downloads the published dataset
+
+`epsm.sample()` with no arguments now fetches `epsm-sample-gothenburg-2026.12.zip`
+from the `sample-2026.12` release when no local copy exists, checks it against the
+pinned SHA-256 and caches it. With RC's ISO 13370 ground default, RC and EnergyPlus
+agree within about 6 % on the sample buildings (#136).
+
+## Detailed record models in a Portfolio
+
+`Portfolio.from_stock(records, weather=..., detail="record")` builds each record as
+the detailed record model (`EPSMBuilding.from_record(...).to_building()`), so stock
+records with measured roofs, basements, EPC ventilation and heating run through
+`check()` and `evaluate()` with either engine. The default stays the simple extruded
+model (#137, #37).
+
+## Fan power from Boverket's advice on record models and portfolios
+
+Record models (`EPSMBuilding.from_record`) with F, FT or FTX ventilation and a heating
+carrier now carry a specific fan power, so their delivered energy includes fan
+electricity and is complete. The value comes from `epsm_data.ventilation_fan_power`:
+Boverket's general advice to BBR section 9:6, 0.6 / 1.5 / 2.0 W per l/s for buildings
+from before 2021 and 0.5 / 1.1 / 1.5 from 2021. The receipt records it in
+`identities["fan_power"]` and in its assumptions. The physical hash of these models
+changes; self-draught buildings are unchanged. `Portfolio.from_archetypes`,
+`from_stock` and `epsm.sample()` use the same values in place of their earlier
+unsourced ones (FTX was 2.0 for every year), and a self-draught building gets its fan
+power from the ventilation measure that installs fans (#142, #138).
+## API reference
+
+The API reference is built from the docstrings with Sphinx (`docs/conf.py`, `docs/index.rst`,
+the new `docs` extra). Release verification builds it with `-W` and runs the docstring
+examples. See [docs/guide.md](docs/guide.md#api-reference) (#108).
+
 ## Portfolio, renovation packages and evaluate()
 
 The main journey is now a few lines: `epsm.sample()` or `epsm.Portfolio` for the
@@ -24,9 +66,9 @@ has `.table()`, `.plot()`, `.export()` and `.to_dataframe()`.
 - `examples/00_quickstart.ipynb` runs three buildings and three packages, one
   staged, with both engines.
 
-With the public catalogue, package rows are usually incomplete on climate impact
-and cost because some factors and all public cost estimates are missing. Energy
-is complete. The `examples` extra now also installs pandas, openpyxl and
+With the public catalogue, the envelope and heat pump packages are complete on the
+sample buildings; FTX has no cost total because its ducts and terminals are
+unpriced. The `examples` extra now also installs pandas, openpyxl and
 `epsm_core[gis]`. See [docs/portfolio.md](docs/portfolio.md) (#94, #95, #96, #97,
 #98, #99).
 ## Renamed or removed

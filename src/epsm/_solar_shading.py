@@ -48,9 +48,15 @@ def sveby_shading_factors(values):
     shading = values.get("solar_shading")
     if isinstance(shading, Mapping) and "occupant_behavior_factor" in shading:
         behaviour = shading["occupant_behavior_factor"]
-        return {"behaviour": behaviour, "total": shading.get("total_default_factor", behaviour)}
+        return {
+            "behaviour": behaviour,
+            "total": shading.get("total_default_factor", behaviour),
+        }
     completion = values.get("completion_inputs")
-    if isinstance(completion, Mapping) and "solar_shading_behavior_factor" in completion:
+    if (
+        isinstance(completion, Mapping)
+        and "solar_shading_behavior_factor" in completion
+    ):
         behaviour = completion["solar_shading_behavior_factor"]
         return {
             "behaviour": behaviour,
