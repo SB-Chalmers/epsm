@@ -2,6 +2,15 @@
 
 Changes on `dev` since 0.8.0rc1. Physical model inputs are unchanged unless a section says otherwise.
 
+## Discounted cost parts in evaluate() results
+
+`evaluate()` now discounts at 3 % real by default (it was 0), the rate of the EU
+cost-optimal method's macroeconomic calculation (Delegated Regulation (EU) No 244/2012).
+Global cost and cost payback from earlier runs change; pass `discount_rate=0` for the
+old numbers. Each row gains `investment_present_value`, `energy_present_value`,
+`replacement_present_value` and `residual_value`, and `results.plot("cost")` stacks
+them, with residual value below zero and a line at the global cost.
+
 ## Fan power from Boverket's advice on record models and portfolios
 
 Record models (`EPSMBuilding.from_record`) with F, FT or FTX ventilation and a heating

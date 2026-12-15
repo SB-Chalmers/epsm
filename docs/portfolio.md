@@ -85,7 +85,7 @@ and assesses climate impact and cost over the period.
 | `period` | `(2027, 2076)` | First and last calendar year counted |
 | `factors` | none | Climate factor per carrier, kg CO2e/kWh. A number is held constant |
 | `prices` | none | Energy price per carrier and kWh. A number is held constant |
-| `discount_rate` | `0.0` | Real discount rate for the global cost |
+| `discount_rate` | `0.03` | Real discount rate for present values, as in the EU cost-optimal method. Pass `0` for undiscounted costs |
 | `replacements` | `True` | Count replacements of the new components within the period (B4) |
 | `workers` | `1` | Buildings evaluated in parallel processes |
 | `directory` | a temporary folder | Where the energy runs are saved |
@@ -102,7 +102,8 @@ narrows the rows. `results.to_dataframe()` returns every column as a pandas
 DataFrame, and `results.export(path)` writes `.csv`, `.xlsx` or `.json`. The
 Excel file has a sheet that explains each column and one with the settings.
 `results.plot("carbon" | "cost" | "energy")` returns a Matplotlib figure with one
-panel per building.
+panel per building. The cost plot stacks the present value of investment, energy
+and replacements, shows residual value below zero and marks the global cost.
 
 The first row of each building is the baseline. Climate impact and global cost
 on a package row cover the whole period for the pathway up to that stage, so the

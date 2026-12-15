@@ -1,4 +1,5 @@
 """Optional native construction integration checks."""
+
 import math
 
 from epsm_data import validate_nominal_handover
@@ -31,7 +32,8 @@ def validate_native_handover(bundle):
                 )
             )
             if any(
-                not math.isclose(getattr(material, f), source[f], rel_tol=1e-10) for f in fields
+                not math.isclose(getattr(material, f), source[f], rel_tol=1e-10)
+                for f in fields
             ):
                 raise ValueError(f"Honeybee changed nominal properties: {role}")
         if role == "WINDOW":
@@ -39,11 +41,12 @@ def validate_native_handover(bundle):
         else:
             value = ConstructionSpec(**bundle["core"][role])
             if not math.isclose(
-                value.u_value_w_m2k, bundle["roles"][role]["nominal_u_w_m2k"], rel_tol=1e-10
+                value.u_value_w_m2k,
+                bundle["roles"][role]["nominal_u_w_m2k"],
+                rel_tol=1e-10,
             ):
                 raise ValueError(f"Core nominal U mismatch: {role}")
             reverse = bundle["reciprocal"][role]
             dict_to_construction(reverse["honeybee"])
             ConstructionSpec(**reverse["core"])
     return {"honeybee": True, "core": True}
-

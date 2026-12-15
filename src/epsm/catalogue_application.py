@@ -30,8 +30,12 @@ COMPONENT_FIELDS = {
 
 
 def _positive(name, value):
-    if (isinstance(value, bool) or not isinstance(value, (int, float))
-            or not math.isfinite(value) or value <= 0):
+    if (
+        isinstance(value, bool)
+        or not isinstance(value, (int, float))
+        or not math.isfinite(value)
+        or value <= 0
+    ):
         raise ValueError(f"{name} must be finite and positive")
 
 
@@ -46,8 +50,14 @@ def _airflow(envelope, metadata, reference_area, conditioned_volume):
         return None, None, None
     area_rate = envelope.infiltration_l_s_m2
     if area_rate is not None:
-        return ({"envelope_infiltration_ach": 0.0,
-                 "envelope_infiltration_l_s_m2": area_rate}, None, area_rate)
+        return (
+            {
+                "envelope_infiltration_ach": 0.0,
+                "envelope_infiltration_l_s_m2": area_rate,
+            },
+            None,
+            area_rate,
+        )
     ach = envelope.infiltration_ach
     if ach is None:
         return None, None, None
@@ -69,8 +79,11 @@ def _airflow(envelope, metadata, reference_area, conditioned_volume):
         "additional_flow_l_s_per_reference_m2": ach * height / 3.6,
         "core_envelope_infiltration_ach": flow_m3_h / conditioned_volume,
     }
-    return ({"envelope_infiltration_ach": handoff["core_envelope_infiltration_ach"]},
-            handoff, None)
+    return (
+        {"envelope_infiltration_ach": handoff["core_envelope_infiltration_ach"]},
+        handoff,
+        None,
+    )
 
 
 @logged_operation("catalogue.resolve")
@@ -128,8 +141,11 @@ def resolve_building_archetype(
     key = ArchetypeKey(category, era, climate_zone, default_state)
     parent_slot = cat.get_slot(key)
     aid = parent_slot.archetype_id
-    selection_id = (cat.for_year(category, construction_year, state=default_state).archetype_id
-                    if category == "generic" else aid)
+    selection_id = (
+        cat.for_year(category, construction_year, state=default_state).archetype_id
+        if category == "generic"
+        else aid
+    )
     states, sources = dict(component_states or {}), dict(component_sources or {})
     selectable = set(COMPONENT_FIELDS) | {"window", "airtightness"}
     if set(states) - selectable:
@@ -137,9 +153,16 @@ def resolve_building_archetype(
     if set(sources) != set(states) or any(
         not isinstance(source, str) or not source.strip() for source in sources.values()
     ):
-        raise ValueError("Each component selection needs one nonempty independent source")
-    native = core_inputs(selection_id, default_state, catalogue=cat, weather_shell=weather_shell,
-                         ventilation=ventilation)
+        raise ValueError(
+            "Each component selection needs one nonempty independent source"
+        )
+    native = core_inputs(
+        selection_id,
+        default_state,
+        catalogue=cat,
+        weather_shell=weather_shell,
+        ventilation=ventilation,
+    )
     cache = {default_state: native}
     assignments, envelope_updates = {}, {}
     glazing = native["glazing"]
@@ -150,8 +173,13 @@ def resolve_building_archetype(
         # Validate states against the era without introducing extra catalogue axes.
         cat.get_slot(ArchetypeKey(category, era, climate_zone, state))
         if state not in cache:
-            cache[state] = core_inputs(selection_id, state, catalogue=cat,
-                                       weather_shell=weather_shell, ventilation=ventilation)
+            cache[state] = core_inputs(
+                selection_id,
+                state,
+                catalogue=cat,
+                weather_shell=weather_shell,
+                ventilation=ventilation,
+            )
         selected = cache[state]
         if role == "window":
             glazing = selected["glazing"]
@@ -165,37 +193,50 @@ def resolve_building_archetype(
             if role == "roof":
                 roof_topology = selected["roof_topology"]
             elif role == "ground":
-                envelope_updates["basement_ceiling"] = selected["envelope"].basement_ceiling
+                envelope_updates["basement_ceiling"] = selected[
+                    "envelope"
+                ].basement_ceiling
         assignments[role] = {
-            "state": state, "source": sources[role],
+            "state": state,
+            "source": sources[role],
             "status": "evidence_selected_catalogue_representative",
         }
     for role in sorted(selectable):
-        assignments.setdefault(role, {
-            "state": default_state, "source": "catalogue fallback", "status": "assumed",
-        })
+        assignments.setdefault(
+            role,
+            {
+                "state": default_state,
+                "source": "catalogue fallback",
+                "status": "assumed",
+            },
+        )
     core_airflow_inputs, airflow_handoff, area_rate = _airflow(
-        envelope_definition, infiltration_metadata,
-        tabula_reference_area_m2, conditioned_volume_m3,
+        envelope_definition,
+        infiltration_metadata,
+        tabula_reference_area_m2,
+        conditioned_volume_m3,
     )
     source_ach = envelope_definition.infiltration_ach if envelope_definition else None
     role_names = {
-        "wall": Role.EXT_WALL, "roof": Role.TOP_FLOOR,
-        "ground": Role.GROUND_FLOOR, "basement_wall": Role.BASEMENT_WALL,
-        "intermediate_floor": Role.INTERMEDIATE_FLOOR, "window": Role.WINDOW,
+        "wall": Role.EXT_WALL,
+        "roof": Role.TOP_FLOOR,
+        "ground": Role.GROUND_FLOOR,
+        "basement_wall": Role.BASEMENT_WALL,
+        "intermediate_floor": Role.INTERMEDIATE_FLOOR,
+        "window": Role.WINDOW,
     }
     reference = native["archetype"]
     elements = dict(reference.construction_set.elements)
     role_names["roof"] = Role.TOP_FLOOR if Role.TOP_FLOOR in elements else Role.ROOF
     for role, state in states.items():
         if role in role_names:
-            elements[role_names[role]] = cache[state]["archetype"].construction_set.elements[
-                role_names[role]
-            ]
+            elements[role_names[role]] = cache[state][
+                "archetype"
+            ].construction_set.elements[role_names[role]]
             if role == "ground" and Role.BASEMENT_FLOOR in elements:
-                elements[Role.BASEMENT_FLOOR] = cache[state]["archetype"].construction_set.elements[
-                    Role.BASEMENT_FLOOR
-                ]
+                elements[Role.BASEMENT_FLOOR] = cache[state][
+                    "archetype"
+                ].construction_set.elements[Role.BASEMENT_FLOOR]
     if airflow_handoff is not None:
         envelope_definition = EnvelopePerformance(
             infiltration_ach=airflow_handoff["core_envelope_infiltration_ach"],
@@ -203,35 +244,57 @@ def resolve_building_archetype(
             thermal_bridge_uplift_fraction=envelope_definition.thermal_bridge_uplift_fraction,
             thermal_bridge_delta_u_w_m2k=envelope_definition.thermal_bridge_delta_u_w_m2k,
             source_references=envelope_definition.source_references,
-            notes=envelope_definition.notes + (
+            notes=envelope_definition.notes
+            + (
                 "Explicit catalogue reference-volume to conditioned-volume conversion: "
                 + str(airflow_handoff),
             ),
         )
     construction_set = reference.construction_set
     if elements != construction_set.elements:
-        physical_roles = {role.value: element.to_dict() for role, element in elements.items()}
+        physical_roles = {
+            role.value: element.to_dict() for role, element in elements.items()
+        }
         construction_set = ConstructionSet(
-            version_id=uuid5(NAMESPACE_URL, "epsm:composed:" + json.dumps(
-                physical_roles, sort_keys=True, allow_nan=False,
-            )), elements=elements,
+            version_id=uuid5(
+                NAMESPACE_URL,
+                "epsm:composed:"
+                + json.dumps(
+                    physical_roles,
+                    sort_keys=True,
+                    allow_nan=False,
+                ),
+            ),
+            elements=elements,
         )
     archetype = reference.with_changes(
         construction_set=construction_set,
         envelope_performance=envelope_definition,
         operating_profile=(
-            reference.operating_profile if operating_standard == "sveby"
+            reference.operating_profile
+            if operating_standard == "sveby"
             else select_operating_profile(
                 "multi_family" if category == "generic" else category,
-                standard="measured", era=era,
+                standard="measured",
+                era=era,
             )
         ),
-        source_references=tuple(dict.fromkeys(
-            ref for selected in cache.values() for ref in selected["archetype"].source_references
-        )) + tuple(role + ": " + source for role, source in sorted(sources.items())),
-        notes=tuple(dict.fromkeys(
-            note for selected in cache.values() for note in selected["archetype"].notes
-        )) + tuple(
+        source_references=tuple(
+            dict.fromkeys(
+                ref
+                for selected in cache.values()
+                for ref in selected["archetype"].source_references
+            )
+        )
+        + tuple(role + ": " + source for role, source in sorted(sources.items())),
+        notes=tuple(
+            dict.fromkeys(
+                note
+                for selected in cache.values()
+                for note in selected["archetype"].notes
+            )
+        )
+        + tuple(
             f"Component {role}: state={assignment['state']}; source={assignment['source']}; "
             f"status={assignment['status']}"
             for role, assignment in sorted(assignments.items())
@@ -248,50 +311,71 @@ def resolve_building_archetype(
     # ambiguous even though the actual window choice is explicit.
     refs = composed_metadata["material_references"]
     for identifier, ref in list(refs.items()):
-        if (ref.get("kind") in {"simple_window", "window"}
-                or identifier.startswith(("window_", "window:"))):
+        if ref.get("kind") in {"simple_window", "window"} or identifier.startswith(
+            ("window_", "window:")
+        ):
             del refs[identifier]
     for identifier, ref in cat.nominal_metadata(
         selection_id, state=states.get("window", default_state)
     )["material_references"].items():
-        if (ref.get("kind") in {"simple_window", "window"}
-                or identifier.startswith(("window_", "window:"))):
+        if ref.get("kind") in {"simple_window", "window"} or identifier.startswith(
+            ("window_", "window:")
+        ):
             refs[identifier] = ref
     for role, state in states.items():
         if role in role_names:
             role_name = role_names[role].value
-            details = cat.nominal_metadata(selection_id, state=state).get("boundary_details", {})
+            details = cat.nominal_metadata(selection_id, state=state).get(
+                "boundary_details", {}
+            )
             composed_metadata.setdefault("boundary_details", {})[role_name] = deepcopy(
                 details.get(role_name, {})
             )
             if role == "ground" and Role.BASEMENT_FLOOR in elements:
-                composed_metadata["boundary_details"][Role.BASEMENT_FLOOR.value] = deepcopy(
-                    details.get(Role.BASEMENT_FLOOR.value, {})
+                composed_metadata["boundary_details"][Role.BASEMENT_FLOOR.value] = (
+                    deepcopy(details.get(Role.BASEMENT_FLOOR.value, {}))
                 )
     return {
         "archetype": archetype,
         "envelope": native["envelope"].updated(**envelope_updates),
         "glazing": glazing,
         "roof_topology": roof_topology,
-        "nominal_bundle": export_nominal_constructions(archetype, metadata=composed_metadata),
-        "infiltration_ach": (core_airflow_inputs["envelope_infiltration_ach"]
-                             if core_airflow_inputs is not None else source_ach),
+        "nominal_bundle": export_nominal_constructions(
+            archetype, metadata=composed_metadata
+        ),
+        "infiltration_ach": (
+            core_airflow_inputs["envelope_infiltration_ach"]
+            if core_airflow_inputs is not None
+            else source_ach
+        ),
         "infiltration_l_s_m2": area_rate,
         "core_airflow_inputs": core_airflow_inputs,
         "infiltration_source_ach": source_ach,
         "airflow_handoff": airflow_handoff,
-        "infiltration_reference_basis": "atemp_area_rate" if area_rate is not None
-        else "core_conditioned_volume" if core_airflow_inputs is not None
+        "infiltration_reference_basis": "atemp_area_rate"
+        if area_rate is not None
+        else "core_conditioned_volume"
+        if core_airflow_inputs is not None
         else "tabula_reference_volume_conversion_required",
         "assignment": {
-            "archetype_id": aid, "category": category, "era": era,
-            "climate_zone": climate_zone, "ventilation": ventilation,
-            **({"requested_archetype_id": selection_id,
-                "selection": parent_slot.selection} if parent_slot.selection is not None else {}),
+            "archetype_id": aid,
+            "category": category,
+            "era": era,
+            "climate_zone": climate_zone,
+            "ventilation": ventilation,
+            **(
+                {
+                    "requested_archetype_id": selection_id,
+                    "selection": parent_slot.selection,
+                }
+                if parent_slot.selection is not None
+                else {}
+            ),
             "components": assignments,
         },
         "component_nominal_bundles": {
-            state: deepcopy(selected["nominal_bundle"]) for state, selected in cache.items()
+            state: deepcopy(selected["nominal_bundle"])
+            for state, selected in cache.items()
         },
         "requirements": dict(
             native["requirements"],

@@ -180,7 +180,10 @@ class ModelPolicy:
             or self.context_radius_m <= 0
         ):
             raise ValueError("Context radius must be positive or None")
-        if not math.isfinite(self.context_min_height_m) or self.context_min_height_m < 0:
+        if (
+            not math.isfinite(self.context_min_height_m)
+            or self.context_min_height_m < 0
+        ):
             raise ValueError("Context minimum height must be finite and non-negative")
         if (
             not math.isfinite(self.minimum_programme_blend_share)
@@ -199,23 +202,41 @@ class ModelPolicy:
             raise ValueError("Floor-height bounds must increase")
         if not 0 <= self.ftx_recovery <= 1 or not 0 < self.fuel_efficiency <= 1:
             raise ValueError("Invalid recovery or efficiency")
-        if not math.isfinite(self.attic_outdoor_air_ach) or self.attic_outdoor_air_ach < 0:
+        if (
+            not math.isfinite(self.attic_outdoor_air_ach)
+            or self.attic_outdoor_air_ach < 0
+        ):
             raise ValueError("Attic exchange must be finite and nonnegative")
         if not 0 < self.default_roof_pitch_deg < 80:
             raise ValueError("Roof pitch must be between 0 and 80 degrees")
-        if not math.isfinite(self.minimum_pitched_rise_m) or self.minimum_pitched_rise_m <= 0:
+        if (
+            not math.isfinite(self.minimum_pitched_rise_m)
+            or self.minimum_pitched_rise_m <= 0
+        ):
             raise ValueError("Minimum pitched rise must be positive")
-        if not math.isfinite(self.maximum_component_overlap_m2) or self.maximum_component_overlap_m2 <= 0:
+        if (
+            not math.isfinite(self.maximum_component_overlap_m2)
+            or self.maximum_component_overlap_m2 <= 0
+        ):
             raise ValueError("Maximum component overlap area must be positive")
         if not 0 < self.maximum_component_overlap_fraction < 1:
-            raise ValueError("Maximum component overlap fraction must be between 0 and 1")
-        if not math.isfinite(self.minimum_component_area_m2) or self.minimum_component_area_m2 <= 0:
+            raise ValueError(
+                "Maximum component overlap fraction must be between 0 and 1"
+            )
+        if (
+            not math.isfinite(self.minimum_component_area_m2)
+            or self.minimum_component_area_m2 <= 0
+        ):
             raise ValueError("Minimum component area must be finite and positive")
         if not 0 < self.maximum_component_omission_fraction < 1:
-            raise ValueError("Maximum component omission fraction must be between 0 and 1")
+            raise ValueError(
+                "Maximum component omission fraction must be between 0 and 1"
+            )
         if any(not 0 <= x < 1 for x in self.wwr_by_type.values()):
             raise ValueError("WWR must be between 0 and 1")
-        if any(x not in {"S", "F", "FT", "FTX"} for x in self.ventilation_by_type.values()):
+        if any(
+            x not in {"S", "F", "FT", "FTX"} for x in self.ventilation_by_type.values()
+        ):
             raise ValueError("Unsupported ventilation default")
         if self.operating_standard not in {"sveby", "measured"}:
             raise ValueError("operating_standard must be sveby or measured")
@@ -234,9 +255,15 @@ class ModelPolicy:
             raise ValueError("Atemp net-to-gross area must be in (0,1]")
         if not 0 < self.atemp_residual_tolerance < 1:
             raise ValueError("Atemp residual tolerance must be in (0,1)")
-        if not math.isfinite(self.single_family_slab_edge_insulation_m) or self.single_family_slab_edge_insulation_m < 0:
+        if (
+            not math.isfinite(self.single_family_slab_edge_insulation_m)
+            or self.single_family_slab_edge_insulation_m < 0
+        ):
             raise ValueError("Slab edge insulation must be finite and nonnegative")
-        if not math.isfinite(self.single_family_slab_edge_depth_m) or self.single_family_slab_edge_depth_m < 0:
+        if (
+            not math.isfinite(self.single_family_slab_edge_depth_m)
+            or self.single_family_slab_edge_depth_m < 0
+        ):
             raise ValueError("Slab edge depth must be finite and nonnegative")
         if self.single_family_household_electricity_kwh_m2 is not None and not (
             math.isfinite(self.single_family_household_electricity_kwh_m2)
@@ -285,7 +312,10 @@ def _positive(value):
 def _register_living_area(record):
     """Lantmäteriet register total living area (totalBoarea) in m2, or None."""
     sources = [((record.facts.get("attributes") or {}).get("original_values") or {})]
-    sources += [(p or {}).get("original_values") or {} for p in record.facts.get("purposes") or ()]
+    sources += [
+        (p or {}).get("original_values") or {}
+        for p in record.facts.get("purposes") or ()
+    ]
     for values in sources:
         for key in ("Byggnad/Bostad/totalBoarea", "Bostad/totalBoarea"):
             raw = values.get(key)
@@ -361,7 +391,9 @@ def _active_dates(year, count, *, school=False):
         current += timedelta(days=1)
     if len(weekdays) < count:
         raise ValueError("Not enough weekdays for the normal-use calendar")
-    return tuple(weekdays[round(i * (len(weekdays) - 1) / (count - 1))] for i in range(count))
+    return tuple(
+        weekdays[round(i * (len(weekdays) - 1) / (count - 1))] for i in range(count)
+    )
 
 
 def _effective_programme_shares(shares, *, primary, minimum_share, receipt):
@@ -397,7 +429,13 @@ def _ventilation(record, policy, receipt, override):
     if override:
         if override not in {"S", "F", "FT", "FTX"}:
             raise ValueError("Ventilation must be S, F, FT or FTX")
-        _field(receipt, "ventilation", override, "assumed", "Caller-supplied ventilation topology")
+        _field(
+            receipt,
+            "ventilation",
+            override,
+            "assumed",
+            "Caller-supplied ventilation topology",
+        )
         receipt.fields["ventilation"]["ventilation_source"] = "caller"
         return override
     observed = _observed_systems(record)
@@ -411,7 +449,8 @@ def _ventilation(record, policy, receipt, override):
     ):
         result = "FTX"
         receipt.assumptions.append(
-            "EPC ventilation " + "+".join(observed.reported_ventilation)
+            "EPC ventilation "
+            + "+".join(observed.reported_ventilation)
             + " modelled as FTX: an FTX unit is present and the EPC gives no per-system shares (version 10)"
         )
     if result:
@@ -424,7 +463,11 @@ def _ventilation(record, policy, receipt, override):
             result = "F" if observed.heating_carrier == "heat_pump" else "FTX"
             receipt.assumptions.append(
                 f"EPC ventilation F with heat recovery modelled as {result}: "
-                + ("recovery carried by the heat pump's COP" if result == "F" else "no heat-pump heating carrier")
+                + (
+                    "recovery carried by the heat pump's COP"
+                    if result == "F"
+                    else "no heat-pump heating carrier"
+                )
             )
         _field(receipt, "ventilation", result, "reported_raw_mapping")
         receipt.fields["ventilation"]["ventilation_source"] = "epc"
@@ -437,8 +480,11 @@ def _ventilation(record, policy, receipt, override):
             result,
             "assumed",
             f"Ventilation {status}; type default {result}"
-            + ("; with catalogue templates the era's default template sets the airflow"
-               if policy.catalogue_templates else ""),
+            + (
+                "; with catalogue templates the era's default template sets the airflow"
+                if policy.catalogue_templates
+                else ""
+            ),
         )
         # With catalogue templates, _ventilation_template replaces this with the
         # system the era's template actually runs.
@@ -474,21 +520,35 @@ def _resolve_component_overlaps(parts, policy, receipt):
                     "bounded ownership repair; source geometry review required"
                 )
             trimmed = polygon.difference(claimed)
-            edges = list(trimmed.exterior.coords) if trimmed.geom_type == "Polygon" else []
-            if edges and min(
-                LineString((edges[j], edges[j + 1])).length
-                for j in range(len(edges) - 1)
-            ) < 0.01001:
+            edges = (
+                list(trimmed.exterior.coords) if trimmed.geom_type == "Polygon" else []
+            )
+            if (
+                edges
+                and min(
+                    LineString((edges[j], edges[j + 1])).length
+                    for j in range(len(edges) - 1)
+                )
+                < 0.01001
+            ):
                 # A microscopic overlap can split an otherwise long edge into a
                 # sub-engine-length segment. Move that boundary 15 mm away and
                 # simplify only this smaller claimant, preserving the source.
                 overlapping_owners = unary_union(
-                    [owner for owner in owned if polygon.intersection(owner).area > 1e-8]
+                    [
+                        owner
+                        for owner in owned
+                        if polygon.intersection(owner).area > 1e-8
+                    ]
                 )
                 trimmed = polygon.difference(overlapping_owners.buffer(0.015)).simplify(
                     0.005, preserve_topology=True
                 )
-            if trimmed.geom_type != "Polygon" or trimmed.is_empty or not trimmed.is_valid:
+            if (
+                trimmed.geom_type != "Polygon"
+                or trimmed.is_empty
+                or not trimmed.is_valid
+            ):
                 raise ValueError(
                     f"Component {part.identifier} overlap repair split or invalidated its footprint"
                 )
@@ -522,11 +582,15 @@ def _resolve_component_overlaps(parts, policy, receipt):
     for index, part in enumerate(resolved):
         if part.roof.shape != "flat" and any(
             index != other_index
-            and part.footprint.polygon.boundary.intersection(other.footprint.polygon.boundary).length
+            and part.footprint.polygon.boundary.intersection(
+                other.footprint.polygon.boundary
+            ).length
             > 1e-7
             for other_index, other in enumerate(resolved)
         ):
-            resolved[index] = part.updated(roof=RoofSpec(shape="flat", topology="compact"))
+            resolved[index] = part.updated(
+                roof=RoofSpec(shape="flat", topology="compact")
+            )
             receipt.assumptions.append(
                 f"Component {part.identifier}: touching pitched roofs represented by a compact flat roof; roof intersection requires review"
             )
@@ -574,10 +638,14 @@ def _geometry(record, policy, receipt, overrides):
     if policy.single_family_storey_check and record.type.value == "single_family":
         anchor_area, anchor_source = _storey_area_anchor(record, overrides)
         if anchor_area is not None:
-            reported_basement = overrides.get("basement_storeys", record.basement_storeys)
+            reported_basement = overrides.get(
+                "basement_storeys", record.basement_storeys
+            )
             if reported_basement == 1 and anchor_source == "EPC Atemp":
                 # A conditioned basement is part of Atemp but not of the above-ground storeys.
-                anchor_area -= policy.single_family_net_to_gross_area * record.geometry.area
+                anchor_area -= (
+                    policy.single_family_net_to_gross_area * record.geometry.area
+                )
             if anchor_area <= 0:
                 anchor_area = None
     for i, component in enumerate(record.components):
@@ -603,7 +671,9 @@ def _geometry(record, policy, receipt, overrides):
         h = indexed.get(component["component_id"])
         matched, resolution = _height_evidence(record, component, h)
         if not matched:
-            raise ValueError(f"Missing or geometry-mismatched height: {component['component_id']}")
+            raise ValueError(
+                f"Missing or geometry-mismatched height: {component['component_id']}"
+            )
         if resolution not in (None, "resolved"):
             raise ValueError("Unresolved height evidence")
         if resolution is None:
@@ -629,7 +699,13 @@ def _geometry(record, policy, receipt, overrides):
             <= representative / n
             <= policy.maximum_full_floor_height_m
         )
-        if pitched and (height < policy.minimum_full_floor_height_m or reported_count_recovered) and _positive(representative):
+        if (
+            pitched
+            and (
+                height < policy.minimum_full_floor_height_m or reported_count_recovered
+            )
+            and _positive(representative)
+        ):
             pitched = False
             height = representative
             receipt.assumptions.append(
@@ -667,11 +743,18 @@ def _geometry(record, policy, receipt, overrides):
                 footprint = record.geometry.area
                 if (
                     count > policy.single_family_maximum_storeys
-                    or anchor_area / (footprint * count) < policy.single_family_minimum_area_ratio
+                    or anchor_area / (footprint * count)
+                    < policy.single_family_minimum_area_ratio
                 ):
                     implied = min(
                         policy.single_family_maximum_storeys,
-                        max(1, round(anchor_area / (policy.single_family_net_to_gross_area * footprint))),
+                        max(
+                            1,
+                            round(
+                                anchor_area
+                                / (policy.single_family_net_to_gross_area * footprint)
+                            ),
+                        ),
                     )
                     receipt.assumptions.append(
                         f"Component {i}: {count} storeys from {height:.2f} m height are implausible for a single-family house "
@@ -694,7 +777,9 @@ def _geometry(record, policy, receipt, overrides):
             raise ValueError("No reasonable full-floor geometry under this policy")
         prepared = prepare_geometry(component["geometry"])
         if prepared.status != "accepted":
-            raise ValueError(f"Footprint preparation {prepared.status}: {prepared.reasons}")
+            raise ValueError(
+                f"Footprint preparation {prepared.status}: {prepared.reasons}"
+            )
         polygon = prepared.cleaned_geometry
         if polygon.geom_type != "Polygon":
             raise ValueError("Each component must resolve to a single Polygon")
@@ -706,14 +791,18 @@ def _geometry(record, policy, receipt, overrides):
         if pitched:
             pitch = policy.default_roof_pitch_deg
             if _positive(ridge) and ridge > height:
-                probe = roof_faces(polygon, RoofSpec(shape="gable", pitch_deg=45), height)
+                probe = roof_faces(
+                    polygon, RoofSpec(shape="gable", pitch_deg=45), height
+                )
                 rise = max(v[2] for face in probe for v in face) - height
                 pitch = math.degrees(math.atan((ridge - height) / rise))
                 receipt.assumptions.append(
                     f"Component {i}: gable shape and dominant-plan ridge direction inferred; pitch fits stored eave/ridge"
                 )
             else:
-                receipt.assumptions.append(f"Component {i}: assumed gable pitch {pitch} degrees")
+                receipt.assumptions.append(
+                    f"Component {i}: assumed gable pitch {pitch} degrees"
+                )
             roof = RoofSpec(shape="gable", topology="cold_attic", pitch_deg=pitch)
         labels = (
             component.get("outline_labels")
@@ -774,7 +863,12 @@ def _geometry(record, policy, receipt, overrides):
         basement_conditioned=basement == 1,
         source_crs="local_metres",
     )
-    _field(receipt, "storeys", counts[0] if len(set(counts)) == 1 else counts, "inferred_geometry")
+    _field(
+        receipt,
+        "storeys",
+        counts[0] if len(set(counts)) == 1 else counts,
+        "inferred_geometry",
+    )
     receipt.identities["storey_sources"] = storey_sources
     _field(
         receipt,
@@ -802,7 +896,8 @@ def _foundation(record, envelope, geometry, policy, receipt):
         return FoundationSpec()
     layers = envelope.ground.layers
     insulation = [
-        layer for layer in layers
+        layer
+        for layer in layers
         if layer.material.conductivity_w_mk <= 0.06 and layer.thickness_m >= 0.05
     ]
     if not insulation:
@@ -813,7 +908,9 @@ def _foundation(record, envelope, geometry, policy, receipt):
     insulation = min(insulation, key=lambda layer: layer.material.conductivity_w_mk)
     structure = max(layers, key=lambda layer: layer.material.conductivity_w_mk)
     thickness = min(policy.single_family_slab_edge_insulation_m, insulation.thickness_m)
-    edge = ConstructionSpec(layers=(insulation.model_copy(update={"thickness_m": thickness}), structure))
+    edge = ConstructionSpec(
+        layers=(insulation.model_copy(update={"thickness_m": thickness}), structure)
+    )
     receipt.assumptions.append(
         f"Insulated slab edge beam: {thickness * 1000:.0f} mm of the slab insulation outside the slab's "
         f"structural layer, {policy.single_family_slab_edge_depth_m} m below the slab "
@@ -832,8 +929,13 @@ def _ventilation_template(record, policy, receipt, ventilation, era, state, over
         return None
     from epsm_data.templates import ventilation_template_id, ventilation_templates
 
-    reported = override or receipt.fields["ventilation"]["model_state"] == "reported_raw_mapping"
-    identifier = ventilation_template_id(record.type.value, era, state, ventilation if reported else None)
+    reported = (
+        override
+        or receipt.fields["ventilation"]["model_state"] == "reported_raw_mapping"
+    )
+    identifier = ventilation_template_id(
+        record.type.value, era, state, ventilation if reported else None
+    )
     airflow = dict(ventilation_templates()[identifier].values["airflow"])
     receipt.identities["ventilation_template"] = identifier
     # The receipt names the system that actually runs, not the type default that
@@ -846,7 +948,9 @@ def _ventilation_template(record, policy, receipt, ventilation, era, state, over
         source = "era_default"
     else:
         source = record_field.get("ventilation_source")
-    if topology != record_field.get("model_value") or source != record_field.get("ventilation_source"):
+    if topology != record_field.get("model_value") or source != record_field.get(
+        "ventilation_source"
+    ):
         if not reported:
             record_field["type_default"] = record_field.get("model_value")
         elif state == "advanced":
@@ -877,7 +981,10 @@ def _shading(record, policy, receipt):
     values = select_operating_profile(record.type.value).values
     factor, text = solar_shading_factor(values, policy.solar_shading, record.type.value)
     if factor is None:
-        factor, text = 1.0, f"No Sveby solar shading data for {record.type.value}; factor 1.0"
+        factor, text = (
+            1.0,
+            f"No Sveby solar shading data for {record.type.value}; factor 1.0",
+        )
     _field(receipt, "solar_shading_factor", factor, "assumed", text)
     return factor
 
@@ -887,15 +994,28 @@ def _facade(record, geometry, glazing, policy, receipt, override):
 
     shading = _shading(record, policy, receipt)
     if override is not None or not policy.catalogue_templates:
-        wwr = override if override is not None else policy.wwr_by_type[record.type.value]
-        _field(receipt, "wwr", wwr, "assumed", f"Type-policy WWR {wwr}; not measured glazing")
-        return FacadeSpec(default_wwr=wwr, glazing=glazing, solar_shading_factor=shading)
+        wwr = (
+            override if override is not None else policy.wwr_by_type[record.type.value]
+        )
+        _field(
+            receipt,
+            "wwr",
+            wwr,
+            "assumed",
+            f"Type-policy WWR {wwr}; not measured glazing",
+        )
+        return FacadeSpec(
+            default_wwr=wwr, glazing=glazing, solar_shading_factor=shading
+        )
     from epsm_data.templates import facade_assumptions
 
     table = facade_assumptions(record.type.value)
     by_orientation = table["wwr_by_orientation"]
     overrides = tuple(
-        FacadeOverride(facade_id=facade.facade_id, wwr=by_orientation[_compass_sector(facade.azimuth_deg)])
+        FacadeOverride(
+            facade_id=facade.facade_id,
+            wwr=by_orientation[_compass_sector(facade.azimuth_deg)],
+        )
         for facade in geometry.facades()
         if by_orientation[_compass_sector(facade.azimuth_deg)] != table["default_wwr"]
     )
@@ -905,7 +1025,8 @@ def _facade(record, geometry, glazing, policy, receipt, override):
         table["default_wwr"],
         "assumed",
         f"Catalogue facade WWR ({table['tier']}): default {table['default_wwr']}, "
-        + "N/E/S/W " + "/".join(str(by_orientation[k]) for k in "NESW")
+        + "N/E/S/W "
+        + "/".join(str(by_orientation[k]) for k in "NESW")
         + "; not measured glazing",
     )
     return FacadeSpec(
@@ -975,7 +1096,9 @@ def _operation(
                 policy.single_family_household_electricity_kwh_m2
                 * policy.household_electricity_heat_fraction
             )
-            use = use.updated(equipment_gain_w_m2=use.equipment_gain_w_m2 * target / current)
+            use = use.updated(
+                equipment_gain_w_m2=use.equipment_gain_w_m2 * target / current
+            )
             receipt.assumptions.append(
                 f"Single-family household electricity {policy.single_family_household_electricity_kwh_m2:g} kWh/m2 "
                 f"with {policy.household_electricity_heat_fraction:.0%} usable as heat (BEN BFS 2016:12 table 2:1, småhus): "
@@ -985,15 +1108,24 @@ def _operation(
         fraction = ScheduleSpec.constant(1)
     elif name in {"office", "school"}:
         profile = selected(name)
-        dates = _active_dates(year, profile.values["reference_active_days"], school=name == "school")
-        resolved = resolve_operating_profile(profile, calendar={
-            "calendar_year": year, "active_dates": dates,
-            "calendar_source": "ubem_v1: assumed evenly distributed weekdays; school summer closure",
-        }, **({"zone_role": "classrooms"} if name == "school" else {}))
+        dates = _active_dates(
+            year, profile.values["reference_active_days"], school=name == "school"
+        )
+        resolved = resolve_operating_profile(
+            profile,
+            calendar={
+                "calendar_year": year,
+                "active_dates": dates,
+                "calendar_source": "ubem_v1: assumed evenly distributed weekdays; school summer closure",
+            },
+            **({"zone_role": "classrooms"} if name == "school" else {}),
+        )
         use = resolved.operation
         inputs = resolved.assumptions
         flow = inputs["airflow"]["mechanical_vent_l_s_m2"]
-        fraction = ScheduleSpec.model_validate(inputs["airflow"]["mechanical_vent_fraction"])
+        fraction = ScheduleSpec.model_validate(
+            inputs["airflow"]["mechanical_vent_fraction"]
+        )
         receipt.assumptions.append(
             f"{name}: versioned Sveby equivalent programme with assumed calendar"
         )
@@ -1002,7 +1134,9 @@ def _operation(
         resolved = resolve_operating_profile(profile)
         use = resolved.operation
         flow = resolved.assumptions["airflow"]["mechanical_vent_l_s_m2"]
-        fraction = ScheduleSpec.model_validate(resolved.assumptions["airflow"]["mechanical_vent_fraction"])
+        fraction = ScheduleSpec.model_validate(
+            resolved.assumptions["airflow"]["mechanical_vent_fraction"]
+        )
         receipt.assumptions.append(
             f"{name}: {profile.profile_id} screening fallback; actual use and schedule unresolved"
         )
@@ -1015,21 +1149,33 @@ def _operation(
     if airflow_template is None:
         airflow_template = {
             "topology": ventilation,
-            "sensible_recovery_effectiveness": policy.ftx_recovery if ventilation == "FTX" else 0,
+            "sensible_recovery_effectiveness": policy.ftx_recovery
+            if ventilation == "FTX"
+            else 0,
         }
     topology = airflow_template["topology"]
     air = normal_use_airflow(
-        ventilation=topology, infiltration=infiltration, flow_l_s_m2=flow,
-        fraction=fraction, reference_area_m2=area,
+        ventilation=topology,
+        infiltration=infiltration,
+        flow_l_s_m2=flow,
+        fraction=fraction,
+        reference_area_m2=area,
         conditioned_volume_m3=geometry.conditioned_volume_m3,
-        recovery_effectiveness=airflow_template.get("sensible_recovery_effectiveness", 0),
+        recovery_effectiveness=airflow_template.get(
+            "sensible_recovery_effectiveness", 0
+        ),
     )
     total = measured_air_change(profile, topology)
     if total is not None:
         # Per programme, so a mixed-use building keeps the other uses' exchange.
-        air = air.updated(natural_exchange_ach=natural_exchange_for_total(
-            total, air, volume_m3=geometry.conditioned_volume_m3, reference_area_m2=area,
-        ))
+        air = air.updated(
+            natural_exchange_ach=natural_exchange_for_total(
+                total,
+                air,
+                volume_m3=geometry.conditioned_volume_m3,
+                reference_area_m2=area,
+            )
+        )
         receipt.assumptions.append(
             f"Natural exchange from a measured total air change of {total} ACH, net of infiltration"
         )
@@ -1041,13 +1187,19 @@ def _operation(
     receipt.identities.setdefault("airflow_rules", {})[name] = _airflow_rule(
         air, profile, topology, measured=total is not None
     )
-    source = profile.profile_id + (" + " + dhw.profile_id if name == "residential" else "")
+    source = profile.profile_id + (
+        " + " + dhw.profile_id if name == "residential" else ""
+    )
     return use, air, source
 
 
 def _schedule_mean(schedule):
     """Annual mean of a Core schedule's fractions."""
-    values = schedule.annual_values if schedule.annual_values is not None else schedule.values
+    values = (
+        schedule.annual_values
+        if schedule.annual_values is not None
+        else schedule.values
+    )
     return math.fsum(values) / len(values)
 
 
@@ -1061,7 +1213,11 @@ def _airflow_rule(air, profile, topology, *, measured):
     programme's flow and timetable.
     """
     if topology == "S":
-        rule = "measured_total_air_change" if measured else "normal_use_flow_in_active_hours"
+        rule = (
+            "measured_total_air_change"
+            if measured
+            else "normal_use_flow_in_active_hours"
+        )
         active = air.natural_exchange_ach
         schedule = air.natural_exchange_fraction
     else:
@@ -1091,16 +1247,28 @@ def _context(record, policy, receipt, geometry, rows):
     if rows is None:
         rows = lake_context_rows(record, policy.context_radius_m)
     if rows is None:
-        receipt.quality.append("Portable record without neighbour rows: no shading context")
+        receipt.quality.append(
+            "Portable record without neighbour rows: no shading context"
+        )
         return ContextSpec()
-    origin = receipt.identities["geometry_coordinate_transform"]["translation_origin_xy"]
+    origin = receipt.identities["geometry_coordinate_transform"][
+        "translation_origin_xy"
+    ]
     footprints = [part.footprint for part in geometry.parts]
     context, dropped = context_spec(
-        rows, origin_xy=origin, target_footprints=footprints,
-        min_height_m=policy.context_min_height_m, radius_m=policy.context_radius_m,
+        rows,
+        origin_xy=origin,
+        target_footprints=footprints,
+        min_height_m=policy.context_min_height_m,
+        radius_m=policy.context_radius_m,
     )
-    _field(receipt, "context_buildings", len(context.buildings), "reported_with_geometry_assumptions",
-           f"Lake components within {policy.context_radius_m:g} m as shading-only neighbours; dropped {dropped}")
+    _field(
+        receipt,
+        "context_buildings",
+        len(context.buildings),
+        "reported_with_geometry_assumptions",
+        f"Lake components within {policy.context_radius_m:g} m as shading-only neighbours; dropped {dropped}",
+    )
     return context
 
 
@@ -1134,10 +1302,20 @@ def _heat_pump_template(observed, era, receipt):
     return template
 
 
-LATER_BUILD_ROLES = ("wall", "roof", "ground", "basement_wall", "intermediate_floor", "window", "airtightness")
+LATER_BUILD_ROLES = (
+    "wall",
+    "roof",
+    "ground",
+    "basement_wall",
+    "intermediate_floor",
+    "window",
+    "airtightness",
+)
 
 
-def _single_family_later_build(record, policy, year, renovation_state, overrides, receipt):
+def _single_family_later_build(
+    record, policy, year, renovation_state, overrides, receipt
+):
     """Component states for an SE.06 house built under the 2009/2012 energy rules.
 
     Returns (component_states, component_sources), or None when the rule does not apply.
@@ -1171,8 +1349,15 @@ def _single_family_later_build(record, policy, year, renovation_state, overrides
         "advanced constructions, windows and airtightness with the observed ventilation. "
         "This is the as-built representative for houses under the tighter rules, not a renovation."
     )
-    receipt.identities["single_family_later_build"] = {"year": year, "carrier": carrier, "rule": rule}
-    return ({role: "advanced" for role in LATER_BUILD_ROLES}, {role: source for role in LATER_BUILD_ROLES})
+    receipt.identities["single_family_later_build"] = {
+        "year": year,
+        "carrier": carrier,
+        "rule": rule,
+    }
+    return (
+        {role: "advanced" for role in LATER_BUILD_ROLES},
+        {role: source for role in LATER_BUILD_ROLES},
+    )
 
 
 def _school_earlier_build(record, policy, year, renovation_state, overrides, receipt):
@@ -1227,7 +1412,9 @@ def _fan_power(ventilation, year, receipt):
     return fans.w_per_l_s
 
 
-def _delivery(record, policy, receipt, era=None, heating=None, *, ventilation=None, year=None):
+def _delivery(
+    record, policy, receipt, era=None, heating=None, *, ventilation=None, year=None
+):
     from epsm_core import DeliverySpec, HeatingDeliverySpec
 
     observed = _observed_systems(record)
@@ -1236,7 +1423,11 @@ def _delivery(record, policy, receipt, era=None, heating=None, *, ventilation=No
     if heating:
         receipt.assumptions.append(
             f"Heating carrier {heating} supplied by the caller"
-            + (f"; the EPC reports {reported}" if reported and reported != heating else "")
+            + (
+                f"; the EPC reports {reported}"
+                if reported and reported != heating
+                else ""
+            )
         )
         receipt.identities["heating_carrier_source"] = "caller"
     if carrier is None:
@@ -1287,13 +1478,19 @@ def _floor_area_reconciliation(record, geometry, area, policy, receipt):
         if "height" in sources:
             reasons.append("storeys inferred from height may be too many")
         if geometry.basement_conditioned:
-            reasons.append("a conditioned basement in the model may be unheated or outside Atemp")
-        reasons.append("unheated spaces (stairwells, attics, garages) inside the footprint are not in Atemp")
+            reasons.append(
+                "a conditioned basement in the model may be unheated or outside Atemp"
+            )
+        reasons.append(
+            "unheated spaces (stairwells, attics, garages) inside the footprint are not in Atemp"
+        )
     elif residual > 1 + policy.atemp_residual_tolerance:
         if "height" in sources:
             reasons.append("storeys inferred from height may be too few")
         if not geometry.basement_conditioned:
-            reasons.append("Atemp may include a heated basement or roof rooms the model does not have")
+            reasons.append(
+                "Atemp may include a heated basement or roof rooms the model does not have"
+            )
     receipt.identities["floor_area_reconciliation"] = {
         "atemp_m2": area,
         "atemp_source": receipt.fields["atemp_m2"]["model_state"],
@@ -1310,7 +1507,8 @@ def _floor_area_reconciliation(record, geometry, area, policy, receipt):
     if reasons:
         receipt.quality.append(
             f"Atemp is {ratio:.2f} × the model floor area, {residual:.2f} × after the expected "
-            f"{policy.atemp_net_to_gross_area} net-to-gross factor; likely: " + "; ".join(reasons)
+            f"{policy.atemp_net_to_gross_area} net-to-gross factor; likely: "
+            + "; ".join(reasons)
         )
 
 
@@ -1362,7 +1560,9 @@ def _record_weather(weather, calendar_year):
         weather = weather.epw_path
     path = Path(weather).resolve()
     try:
-        frame = read_epw(path, calendar_year=calendar_year, require=ENERGYPLUS_REQUIRED_FIELDS)
+        frame = read_epw(
+            path, calendar_year=calendar_year, require=ENERGYPLUS_REQUIRED_FIELDS
+        )
     except ValidationError as error:
         # A ValueError, so from_record reports it as an assembly failure with the receipt.
         raise ValueError(f"Weather file rejected: {error}") from error
@@ -1372,7 +1572,11 @@ def _record_weather(weather, calendar_year):
     climate = climate_from_epw(path, calendar_year=calendar_year)
     if climate.weather_sha256 != sha256:
         raise ValueError(f"Weather file changed while it was read: {path}")
-    return climate, {"epw_path": str(path), "calendar_year": calendar_year, "sha256": sha256}
+    return climate, {
+        "epw_path": str(path),
+        "calendar_year": calendar_year,
+        "sha256": sha256,
+    }
 
 
 def _donor_construction_set(construction_set, donor_set):
@@ -1381,11 +1585,14 @@ def _donor_construction_set(construction_set, donor_set):
 
     # The envelope's "top" is the top floor under an attic, otherwise the flat roof.
     top = Role.TOP_FLOOR if Role.TOP_FLOOR in construction_set.elements else Role.ROOF
-    return _with_elements(construction_set, {
-        role: donor_set.elements[role]
-        for role in (Role.EXT_WALL, top, Role.WINDOW)
-        if role in donor_set.elements
-    })
+    return _with_elements(
+        construction_set,
+        {
+            role: donor_set.elements[role]
+            for role in (Role.EXT_WALL, top, Role.WINDOW)
+            if role in donor_set.elements
+        },
+    )
 
 
 def _as_role(element, role):
@@ -1452,8 +1659,11 @@ def record_building_differences(model, weather):
     record, built = model.spec.physical_dict(), building_spec.physical_dict()
     # Compare the effective window values of every facade and storey either model
     # names, since the Building restates them per storey from its window elements.
-    keys = {(o.facade_id, o.storey) for spec in (model.spec, building_spec)
-            for o in spec.facade.overrides}
+    keys = {
+        (o.facade_id, o.storey)
+        for spec in (model.spec, building_spec)
+        for o in spec.facade.overrides
+    }
     for spec, data in ((model.spec, record), (building_spec, built)):
         data["facade"]["overrides"] = {
             f"{facade_id}/{storey}": [
@@ -1466,12 +1676,19 @@ def record_building_differences(model, weather):
     from epsm_core.pipeline import resolve_geometry
 
     graph = resolve_geometry(model.spec, panelize=True).graph
-    used = {face.construction.removesuffix("_reverse").removeprefix("unconditioned_")
-            for face in graph.surfaces}
+    used = {
+        face.construction.removesuffix("_reverse").removeprefix("unconditioned_")
+        for face in graph.surfaces
+    }
     if graph.internal_mass:
         used.add("intermediate_floor")
     for data in (record, built):
-        for slot in ("weather_shell", "basement_wall", "basement_ceiling", "intermediate_floor"):
+        for slot in (
+            "weather_shell",
+            "basement_wall",
+            "basement_ceiling",
+            "intermediate_floor",
+        ):
             if slot not in used:
                 data["envelope"].pop(slot, None)
     lines = []
@@ -1480,8 +1697,14 @@ def record_building_differences(model, weather):
         if isinstance(a, dict) and isinstance(b, dict):
             for key in sorted(set(a) | set(b), key=str):
                 if key != "name":
-                    compare(a.get(key), b.get(key), f"{path}.{key}" if path else str(key))
-        elif isinstance(a, (list, tuple)) and isinstance(b, (list, tuple)) and len(a) == len(b):
+                    compare(
+                        a.get(key), b.get(key), f"{path}.{key}" if path else str(key)
+                    )
+        elif (
+            isinstance(a, (list, tuple))
+            and isinstance(b, (list, tuple))
+            and len(a) == len(b)
+        ):
             for index, (x, y) in enumerate(zip(a, b)):
                 compare(x, y, f"{path}[{index}]")
         elif isinstance(a, float) and isinstance(b, float):
@@ -1531,12 +1754,20 @@ class EPSMBuilding:
                 raise TypeError("policy must be a ModelPolicy or 'ubem_v1'")
             if not isinstance(record, BuildingRecord):
                 raise TypeError("Supply a BuildingRecord")
-            if record.type.value not in {"single_family", "multi_family", "school", "office"}:
+            if record.type.value not in {
+                "single_family",
+                "multi_family",
+                "school",
+                "office",
+            }:
                 raise ValueError("No v1 physical archetype for this building type")
             if not _verified_existing(record):
-                raise ValueError("v1 model assembly requires verified existing-building status")
+                raise ValueError(
+                    "v1 model assembly requires verified existing-building status"
+                )
             if any(
-                r.get("temporal_status") in {"construction_after_certificate", "temporal_conflict"}
+                r.get("temporal_status")
+                in {"construction_after_certificate", "temporal_conflict"}
                 for r in record.epc_results
             ):
                 raise ValueError("EPC temporal conflict requires review")
@@ -1568,15 +1799,21 @@ class EPSMBuilding:
             }:
                 raise ValueError("Unknown model override")
             if overrides.get("heating") not in (None, *HEATING_CARRIERS):
-                raise ValueError("heating must be one of " + ", ".join(HEATING_CARRIERS))
+                raise ValueError(
+                    "heating must be one of " + ", ".join(HEATING_CARRIERS)
+                )
             context_rows = overrides.pop("context_rows", None)
             renovation_state = overrides.get("renovation_state")
             if renovation_state not in (None, "existing", "standard", "advanced"):
-                raise ValueError("renovation_state must be existing, standard or advanced")
+                raise ValueError(
+                    "renovation_state must be existing, standard or advanced"
+                )
             receipt.identities["policy"] = asdict(policy)
             receipt.identities["overrides"] = overrides
             geometry = _geometry(record, policy, receipt, overrides)
-            year = overrides.get("construction_year", record.facts.get("construction_year"))
+            year = overrides.get(
+                "construction_year", record.facts.get("construction_year")
+            )
             if not year:
                 year = (
                     record.observation("EgenNybyggAr", integer=True)[0]
@@ -1584,7 +1821,9 @@ class EPSMBuilding:
                     else None
                 )
             if not year:
-                raise ValueError("Construction year missing; supply an explicit override")
+                raise ValueError(
+                    "Construction year missing; supply an explicit override"
+                )
             if (
                 isinstance(year, bool)
                 or not math.isfinite(float(year))
@@ -1594,7 +1833,9 @@ class EPSMBuilding:
             if record.facts.get("construction_year") and record.single_building_epc:
                 epc_year = record.observation("EgenNybyggAr", integer=True)[0]
                 if epc_year and epc_year != record.facts["construction_year"]:
-                    receipt.quality.append("Construction years disagree; register year selected")
+                    receipt.quality.append(
+                        "Construction years disagree; register year selected"
+                    )
             _field(
                 receipt,
                 "construction_year",
@@ -1606,7 +1847,9 @@ class EPSMBuilding:
 
             if era_for_year(int(year)) == "SE.07":
                 if renovation_state is not None:
-                    raise ValueError("SE.07 has one catalogue configuration; omit renovation_state")
+                    raise ValueError(
+                        "SE.07 has one catalogue configuration; omit renovation_state"
+                    )
             elif renovation_state is None:
                 renovation_state = "existing"
             area = record.atemp_m2
@@ -1621,12 +1864,15 @@ class EPSMBuilding:
                 )
             else:
                 _field(receipt, "atemp_m2", area, "reported_raw_mapping")
-            ventilation = _ventilation(record, policy, receipt, overrides.get("ventilation"))
+            ventilation = _ventilation(
+                record, policy, receipt, overrides.get("ventilation")
+            )
             # Only an observed or caller-supplied system goes to the catalogue; otherwise
             # Data applies the era default, the same system the airflow template runs.
             observed_ventilation = (
                 ventilation
-                if receipt.fields["ventilation"]["ventilation_source"] in {"caller", "epc"}
+                if receipt.fields["ventilation"]["ventilation_source"]
+                in {"caller", "epc"}
                 or not policy.catalogue_templates
                 else None
             )
@@ -1636,7 +1882,9 @@ class EPSMBuilding:
             )
             component_states = overrides.get("component_states")
             component_sources = overrides.get("component_sources")
-            later = _single_family_later_build(record, policy, int(year), renovation_state, overrides, receipt)
+            later = _single_family_later_build(
+                record, policy, int(year), renovation_state, overrides, receipt
+            )
             if later is not None:
                 component_states, component_sources = later
             fabric = resolve_building_archetype(
@@ -1651,7 +1899,9 @@ class EPSMBuilding:
                 conditioned_volume_m3=geometry.conditioned_volume_m3,
                 operating_standard=policy.operating_standard,
             )
-            if _school_earlier_build(record, policy, int(year), renovation_state, overrides, receipt):
+            if _school_earlier_build(
+                record, policy, int(year), renovation_state, overrides, receipt
+            ):
                 donor = resolve_building_archetype(
                     category=record.type.value,
                     construction_year=policy.school_earlier_build_donor_year,
@@ -1771,13 +2021,15 @@ class EPSMBuilding:
             receipt.identities["archetype_assignment"] = fabric["assignment"]
             from epsm_data import archetype_to_dict
 
-            receipt.identities["archetype_definition"] = archetype_to_dict(fabric["archetype"])
+            receipt.identities["archetype_definition"] = archetype_to_dict(
+                fabric["archetype"]
+            )
             receipt.assumptions.append(
                 "Matrix existing state is a construction-era representative; renovations are not inferred"
-                if renovation_state == "existing" else
-                "SE.07 single configuration is the current-code representative; renovations are not inferred"
-                if renovation_state is None else
-                f"Matrix {renovation_state} renovation package is an explicit scenario, not an observed building state"
+                if renovation_state == "existing"
+                else "SE.07 single configuration is the current-code representative; renovations are not inferred"
+                if renovation_state is None
+                else f"Matrix {renovation_state} renovation package is an explicit scenario, not an observed building state"
             )
             receipt.assumptions.append(
                 "Operational reference area distributed by conditioned geometric area; it does not change heated extent"
@@ -1789,11 +2041,15 @@ class EPSMBuilding:
                         zone_kind="basement",
                         source="ubem_v1 assumed basement controls",
                         use=use.updated(
-                            heating_setpoint=ScheduleSpec.constant(policy.basement_setpoint_c)
+                            heating_setpoint=ScheduleSpec.constant(
+                                policy.basement_setpoint_c
+                            )
                         ),
                     ),
                 )
-            attic = any(geometry.roof_for(p).topology == "cold_attic" for p in geometry.parts)
+            attic = any(
+                geometry.roof_for(p).topology == "cold_attic" for p in geometry.parts
+            )
             exchanges = (
                 (
                     UnconditionedExchangeSpec(
@@ -1809,7 +2065,14 @@ class EPSMBuilding:
                 receipt.assumptions.append(
                     f"Assumed attic outdoor exchange {policy.attic_outdoor_air_ach} ACH"
                 )
-            facade = _facade(record, geometry, fabric["glazing"], policy, receipt, overrides.get("wwr"))
+            facade = _facade(
+                record,
+                geometry,
+                fabric["glazing"],
+                policy,
+                receipt,
+                overrides.get("wwr"),
+            )
             receipt.identities["physical_conditioned_floor_area_m2"] = (
                 geometry.conditioned_floor_area_m2
             )
@@ -1842,7 +2105,9 @@ class EPSMBuilding:
                     source="Scope-qualified EPC Atemp or declared geometric fallback",
                 ),
                 SourceRecord(
-                    field_path="envelope", status="assumed", source=str(fabric["assignment"])
+                    field_path="envelope",
+                    status="assumed",
+                    source=str(fabric["assignment"]),
                 ),
                 SourceRecord(
                     field_path="use",
@@ -1875,11 +2140,14 @@ class EPSMBuilding:
                 load_reference_area_m2=area,
                 facade=facade,
                 envelope=fabric["envelope"].updated(
-                    foundation=_foundation(record, fabric["envelope"], geometry, policy, receipt),
+                    foundation=_foundation(
+                        record, fabric["envelope"], geometry, policy, receipt
+                    ),
                     ground_temperature=None,
                     basement_ceiling=(
                         fabric["envelope"].basement_ceiling or fabric["envelope"].ground
-                        if geometry.basement_depth_m and not geometry.basement_conditioned
+                        if geometry.basement_depth_m
+                        and not geometry.basement_conditioned
                         else fabric["envelope"].basement_ceiling
                     ),
                 ),
@@ -1905,7 +2173,9 @@ class EPSMBuilding:
                     version = importlib.metadata.version(package)
                 except importlib.metadata.PackageNotFoundError:
                     version = getattr(
-                        importlib.import_module(package), "__version__", "source-checkout"
+                        importlib.import_module(package),
+                        "__version__",
+                        "source-checkout",
                     )
                 receipt.identities[package] = version
             receipt.identities["implementation_sha256"] = {
@@ -1932,7 +2202,9 @@ class EPSMBuilding:
                     "construction_set", fabric["archetype"].construction_set
                 ),
                 "weather_shell": _catalogue_weather_shell(
-                    assignment.get("requested_archetype_id", assignment["archetype_id"]),
+                    assignment.get(
+                        "requested_archetype_id", assignment["archetype_id"]
+                    ),
                     renovation_state,
                 ),
             }
@@ -2027,7 +2299,9 @@ class EPSMBuilding:
             for part in spec.geometry.parts
         )
         shell = self.authoring.get("weather_shell")
-        if cold_attic and (shell is None or construction_set.elements.get(Role.ROOF) != shell):
+        if cold_attic and (
+            shell is None or construction_set.elements.get(Role.ROOF) != shell
+        ):
             if shell is None:
                 raise ValueError(
                     "A cold attic needs the catalogue's weather shell as a ROOF element; "
@@ -2038,7 +2312,9 @@ class EPSMBuilding:
             if Role.TOP_FLOOR not in elements and Role.ROOF in elements:
                 # A flat-roof set: the record model puts its roof assembly under the
                 # attic as the top floor, and the weather shell above it.
-                replacements[Role.TOP_FLOOR] = _as_role(elements[Role.ROOF], Role.TOP_FLOOR)
+                replacements[Role.TOP_FLOOR] = _as_role(
+                    elements[Role.ROOF], Role.TOP_FLOOR
+                )
             construction_set = _with_elements(construction_set, replacements)
         operation = spec.use
         return Building(
@@ -2048,12 +2324,14 @@ class EPSMBuilding:
             facade=spec.facade,
             construction_set=construction_set,
             # Readiness asks for every ground input to be stated, so restate them all.
-            foundation=None if foundation is None
+            foundation=None
+            if foundation is None
             else type(foundation).model_validate(foundation.model_dump()),
             ground_temperature=envelope.ground_temperature,
             thermal_bridge_uplift_fraction=envelope.thermal_bridge_uplift_fraction,
             thermal_bridge_delta_u_w_m2k=envelope.thermal_bridge_delta_u_w_m2k,
-            operation=operation if isinstance(operation, OperationProfile)
+            operation=operation
+            if isinstance(operation, OperationProfile)
             else OperationProfile.model_validate(operation.model_dump()),
             hvac=HVACSystem(
                 airflow=spec.airflow,
@@ -2107,6 +2385,11 @@ class EPSMBuilding:
         path.parent.mkdir(parents=True, exist_ok=True)
         path.write_text(self.spec.model_dump_json(indent=2))
         receipt_path.write_text(
-            json.dumps(self.receipt.to_dict(), indent=2, ensure_ascii=False, default=json_default)
+            json.dumps(
+                self.receipt.to_dict(),
+                indent=2,
+                ensure_ascii=False,
+                default=json_default,
+            )
         )
         return path, receipt_path
