@@ -48,6 +48,12 @@ and wheel, checks them with twine and that the tag names the package version, an
 publishes them to PyPI by trusted publishing (GitHub environment `pypi`, no stored token).
 (#111)
 
+Once every package is on PyPI, start the "Fresh install from PyPI" workflow by hand. It
+installs `epsm[all]` on Linux, macOS and Windows with Python 3.11 and 3.13 and runs
+`scripts/check_fresh_install.py` outside the repository: two archetype buildings, the
+ready-made envelope package with RC and the weather file bundled with epsm_rc, and
+optionally the README example on `epsm.sample()`. No EnergyPlus is needed. (#101)
+
 ## Results name their known limits
 
 Each `evaluate()` row has a `limits` column: `uncalibrated costs`, `one-year Kiva
