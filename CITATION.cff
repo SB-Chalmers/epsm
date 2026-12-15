@@ -5,9 +5,11 @@ type: software
 authors:
   - family-names: Somanath
     given-names: Sanjay
+    orcid: "https://orcid.org/0000-0001-8561-1588"
     affiliation: Chalmers University of Technology
   - family-names: Hollberg
     given-names: Alexander
+    orcid: "https://orcid.org/0000-0002-9756-2362"
     affiliation: Chalmers University of Technology
 repository-code: "https://github.com/SB-Chalmers/epsm"
 license: MIT
