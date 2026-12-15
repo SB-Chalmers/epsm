@@ -2,6 +2,19 @@
 
 Changes on `dev` since 0.8.0rc1. Physical model inputs are unchanged unless a section says otherwise.
 
+## Stacked use zoning for mixed-use records (opt-in)
+
+`ModelPolicy(zoning="stacked")` gives a mixed-use record one zone per storey band with
+its own programme, in place of one area-weighted blend. Non-residential uses take the
+lowest storeys, starting with street-level trade, and housing goes on top. The use
+shares come from the EPC heated-area shares. Without an EPC they come from the
+Lantmäteriet register's main and secondary purposes, with the housing share taken from
+the register living area (totalBoarea), and with no living area each non-residential
+use takes one storey from the ground up. The receipt's `stacked_zoning` entry names the
+rule used and each part's storeys. The default stays `"blended"`, so models and
+results are unchanged unless a study asks for stacking. Single-use buildings are the
+same in both modes (#160, epsm_core#123).
+
 ## Install from the public repositories
 
 The README install now includes smhi2epw, which Core needs at 1.4 or newer, and says

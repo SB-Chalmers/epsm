@@ -53,6 +53,11 @@ class ModelPolicy:
     name: str = "ubem_v1"
     version: str = "13"
     minimum_programme_blend_share: float = 0.05
+    # Mixed-use zoning. "blended" (default) gives every zone one area-weighted
+    # programme. "stacked" places non-residential uses on the lowest storeys and gives
+    # each storey band its own programme (zone_uses by zone name). Use shares come from
+    # the EPC, else from the Lantmaeteriet register's purposes and living area.
+    zoning: str = "blended"
     typical_floor_height_m: float = 3.0
     minimum_full_floor_height_m: float = 2.0
     maximum_full_floor_height_m: float = 5.0
@@ -394,6 +399,152 @@ def _active_dates(year, count, *, school=False):
     return tuple(
         weekdays[round(i * (len(weekdays) - 1) / (count - 1))] for i in range(count)
     )
+
+
+# Register purpose details (andamal) and their EPC programme names.
+_REGISTER_PROGRAMMES = (
+    ("livsmedel", "grocery"),
+    ("handel", "retail"),
+    ("butik", "retail"),
+    ("köpcentrum", "shopping"),
+    ("kopcentrum", "shopping"),
+    ("restaurang", "restaurant"),
+    ("hotell", "hotel"),
+    ("kontor", "office"),
+    ("skola", "school"),
+    ("vårdcentral", "daytime_service"),
+    ("vard", "healthcare"),
+    ("vård", "healthcare"),
+    ("bad", "bath"),
+    ("teater", "theatre"),
+)
+# Bottom-up order of uses in a stacked building: street-level trade first, housing on top.
+STACKING_ORDER = (
+    "grocery",
+    "retail",
+    "shopping",
+    "restaurant",
+    "bath",
+    "theatre",
+    "healthcare",
+    "daytime_service",
+    "school",
+    "office",
+    "hotel",
+    "other",
+    "residential",
+)
+
+
+def _register_programme(purpose):
+    """EPC programme name for one Lantmaeteriet purpose, or None for no heated use."""
+    category = (purpose or {}).get("category")
+    detail = ((purpose or {}).get("detail") or "").lower()
+    if category == "Bostad":
+        return "residential"
+    if category not in {"Verksamhet", "Samhällsfunktion"}:
+        return None
+    for key, name in _REGISTER_PROGRAMMES:
+        if key in detail:
+            return name
+    return "other"
+
+
+def _register_programme_shares(record, model_area_m2, policy):
+    """Use shares from the register's purposes and living area, with the rule used.
+
+    Returns ``(shares, rule)`` or ``(None, None)`` when the register names fewer than
+    two heated uses. Housing takes the register living area (totalBoarea, after the
+    Atemp net-to-gross factor) and the other uses share the rest equally; without a
+    living area each non-residential use takes one storey from the ground up (shares
+    are then None).
+    """
+    purposes = sorted(
+        record.facts.get("purposes") or (), key=lambda p: not (p or {}).get("is_main")
+    )
+    names = list(dict.fromkeys(n for n in map(_register_programme, purposes) if n))
+    if len(names) < 2:
+        return None, None
+    others = [n for n in names if n != "residential"]
+    living = _register_living_area(record)
+    if "residential" in names and living is not None and _positive(model_area_m2):
+        housing = min(1.0, living / (model_area_m2 * policy.atemp_net_to_gross_area))
+        if housing < 1.0:
+            rest = (1.0 - housing) / len(others)
+            return (
+                {"residential": housing, **{n: rest for n in others}},
+                "register purposes; housing share from living area (totalBoarea)",
+            )
+    return {
+        name: None for name in names
+    }, "register purposes; non-residential uses on the ground storey"
+
+
+def _stack_storeys(shares, floors):
+    """Storey index -> programme for one part, non-residential uses from the ground up.
+
+    ``shares`` maps programme names to area fractions, or to None when only the
+    ground storey is known to be non-residential. Each use with a share gets at least
+    one storey while storeys last; counts follow the largest remainder.
+    """
+    order = sorted(
+        shares,
+        key=lambda n: (
+            STACKING_ORDER.index(n) if n in STACKING_ORDER else len(STACKING_ORDER) - 1
+        ),
+    )
+    if any(value is None for value in shares.values()):
+        # Only the uses are known: each non-residential use takes one storey from the
+        # ground up and housing keeps at least the top storey.
+        lower = [n for n in order if n != "residential"]
+        top = "residential" if "residential" in shares else lower.pop()
+        counts = {n: 0 for n in order}
+        for name in lower[: max(0, floors - 1)]:
+            counts[name] = 1
+        counts[top] += floors - sum(counts.values())
+    else:
+        raw = {n: shares[n] * floors for n in order}
+        counts = {n: int(raw[n]) for n in order}
+        for name in sorted(order, key=lambda n: raw[n] - counts[n], reverse=True):
+            if sum(counts.values()) >= floors:
+                break
+            counts[name] += 1
+        for name in order:
+            if counts[name] == 0 and shares[name] > 0:
+                donor = max(order, key=lambda n: counts[n])
+                if counts[donor] > 1:
+                    counts[donor] -= 1
+                    counts[name] = 1
+    plan, storey = {}, 0
+    for name in order:
+        for _ in range(counts[name]):
+            plan[storey] = name
+            storey += 1
+    return plan
+
+
+def _stacked_zone_uses(geometry, shares, programmes, rule, receipt, ZoneUseSpec):
+    """One zone use per conditioned above-ground storey of each part."""
+    assignments, layout = [], {}
+    for part in geometry.parts:
+        if not part.conditioned:
+            continue
+        plan = _stack_storeys(shares, part.floors)
+        layout[part.identifier] = {str(i): name for i, name in plan.items()}
+        assignments.extend(
+            ZoneUseSpec(
+                zone_name=f"{part.identifier}_main_{i}",
+                use=programmes[name][0],
+                source=f"stacked use zoning ({rule}): {name}",
+            )
+            for i, name in plan.items()
+        )
+    receipt.identities["stacked_zoning"] = {"rule": rule, "storeys": layout}
+    receipt.assumptions.append(
+        f"Stacked use zoning from {rule}: non-residential uses on the lowest storeys, each "
+        "storey with its own programme and the common building ventilation"
+    )
+    return tuple(assignments)
 
 
 def _effective_programme_shares(shares, *, primary, minimum_share, receipt):
@@ -1752,6 +1903,8 @@ class EPSMBuilding:
                 policy = ModelPolicy()
             if not isinstance(policy, ModelPolicy):
                 raise TypeError("policy must be a ModelPolicy or 'ubem_v1'")
+            if policy.zoning not in {"blended", "stacked"}:
+                raise ValueError("policy.zoning must be 'blended' or 'stacked'")
             if not isinstance(record, BuildingRecord):
                 raise TypeError("Supply a BuildingRecord")
             if record.type.value not in {
@@ -1957,6 +2110,16 @@ class EPSMBuilding:
                 else record.type.value
             )
             shares = record.programmes
+            stack_rule = "EPC heated-area shares" if len(shares) > 1 else None
+            ground_only = None
+            if not shares and policy.zoning == "stacked":
+                register, stack_rule = _register_programme_shares(
+                    record, geometry.conditioned_floor_area_m2, policy
+                )
+                if register is not None and None in register.values():
+                    ground_only = register
+                    register = {name: 1 / len(register) for name in register}
+                shares = register or {}
             if not shares:
                 shares = {primary: 1.0}
                 receipt.assumptions.append(
@@ -2035,6 +2198,21 @@ class EPSMBuilding:
                 "Operational reference area distributed by conditioned geometric area; it does not change heated extent"
             )
             assignments = ()
+            if policy.zoning == "stacked":
+                stacked = {
+                    name: value
+                    for name, value in (ground_only or shares).items()
+                    if name in programmes
+                }
+                if len(stacked) > 1:
+                    assignments += _stacked_zone_uses(
+                        geometry, stacked, programmes, stack_rule, receipt, ZoneUseSpec
+                    )
+                else:
+                    receipt.identities["stacked_zoning"] = {
+                        "rule": "single use: one programme for every zone",
+                        "storeys": {},
+                    }
             if geometry.basement_conditioned:
                 assignments = (
                     ZoneUseSpec(
