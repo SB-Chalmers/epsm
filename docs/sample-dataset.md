@@ -16,7 +16,9 @@ portfolio = epsm.Portfolio(sample.buildings, weather=sample.weather)
 
 `epsm.sample()` looks for the dataset in this order: the `path` you pass (a
 folder or the zip), the `EPSM_SAMPLE` environment variable, and the copy it
-unpacked earlier into `~/.cache/epsm/sample` (or `$XDG_CACHE_HOME`). It checks
+unpacked earlier into `~/.cache/epsm/sample` (or `$XDG_CACHE_HOME`), and last the
+zip on the EPSM GitHub releases (tag `sample-2026.12`), which it downloads once and
+accepts only if its SHA-256 matches the one pinned in `epsm.sample`. It checks
 every file against the manifest before use. Each building is the footprint
 extruded by its storey count and completed with its Data archetype;
 `building.assumptions` lists what was assumed, including district heating as the

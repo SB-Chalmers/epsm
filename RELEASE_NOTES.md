@@ -11,6 +11,13 @@ old numbers. Each row gains `investment_present_value`, `energy_present_value`,
 `replacement_present_value` and `residual_value`, and `results.plot("cost")` stacks
 them, with residual value below zero and a line at the global cost.
 
+## epsm.sample() downloads the published dataset
+
+`epsm.sample()` with no arguments now fetches `epsm-sample-gothenburg-2026.12.zip`
+from the `sample-2026.12` release when no local copy exists, checks it against the
+pinned SHA-256 and caches it. With RC's ISO 13370 ground default, RC and EnergyPlus
+agree within about 6 % on the sample buildings (#136).
+
 ## Detailed record models in a Portfolio
 
 `Portfolio.from_stock(records, weather=..., detail="record")` builds each record as
@@ -59,9 +66,9 @@ has `.table()`, `.plot()`, `.export()` and `.to_dataframe()`.
 - `examples/00_quickstart.ipynb` runs three buildings and three packages, one
   staged, with both engines.
 
-With the public catalogue, package rows are usually incomplete on climate impact
-and cost because some factors and all public cost estimates are missing. Energy
-is complete. The `examples` extra now also installs pandas, openpyxl and
+With the public catalogue, the envelope and heat pump packages are complete on the
+sample buildings; FTX has no cost total because its ducts and terminals are
+unpriced. The `examples` extra now also installs pandas, openpyxl and
 `epsm_core[gis]`. See [docs/portfolio.md](docs/portfolio.md) (#94, #95, #96, #97,
 #98, #99).
 ## Renamed or removed
