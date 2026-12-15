@@ -12,6 +12,7 @@ from __future__ import annotations
 from collections.abc import Sequence
 from dataclasses import dataclass
 
+from ._defaults import DEFAULT_PERIOD
 from .portfolio_results import Table
 
 __all__ = ["Portfolio", "CheckReport", "building_from_archetype"]
@@ -598,7 +599,7 @@ class Portfolio(Sequence):
         packages,
         *,
         engine="rc",
-        period=(2027, 2076),
+        period=DEFAULT_PERIOD,
         prices=None,
         factors=None,
         discount_rate=0.03,

@@ -13,6 +13,7 @@ from dataclasses import dataclass, field, replace
 from functools import lru_cache
 from pathlib import Path
 
+from ._defaults import DEFAULT_PERIOD
 from ._engines import ENGINES, engine_name
 from ._logging import context_logger
 from .packages import RenovationPackage, StagedPackage
@@ -216,11 +217,6 @@ def _carrier_prices(prices, currency, start_year, years):
     }, ()
 
 
-#: First and last calendar year counted when ``period`` is not given. A period given as
-#: a number of years starts in the same first year.
-DEFAULT_PERIOD = (2027, 2076)
-
-
 def _period(period):
     """Return (start_year, years) from ``(first_year, last_year)`` or a year count.
 
@@ -252,7 +248,7 @@ class Plan:
     engine_options: dict
     weather_path: str
     weather_year: int | None
-    start_year: int | None
+    start_year: int
     years: int
     factors: object = None
     prices: object = None
@@ -330,7 +326,7 @@ def _assess(final, evaluations, plan, stage_years, found=None):
 
     catalogue, renovations = _catalogues()
     renovations = plan.renovations or renovations
-    span_start = plan.start_year or (stage_years[0] if stage_years else 2025)
+    span_start = plan.start_year
     factors, factor_gaps = _carrier_factors(plan.factors, span_start, plan.years)
     prices, price_gaps = _carrier_prices(
         plan.prices, plan.currency, span_start, plan.years
@@ -345,10 +341,9 @@ def _assess(final, evaluations, plan, stage_years, found=None):
         choices.update(
             reference_area_m2=area, reference_area_basis="load reference area (Atemp)"
         )
-    if plan.start_year is not None:
-        choices["start_year"] = plan.start_year
-        if stage_years:
-            choices["stage_years"] = tuple(stage_years)
+    choices["start_year"] = plan.start_year
+    if stage_years:
+        choices["stage_years"] = tuple(stage_years)
     found = final if found is None else found
     existing, notes = _existing_components(found, plan)
     if existing is not None:
