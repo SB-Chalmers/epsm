@@ -112,9 +112,9 @@ Do not read them as predictions for the real address.
 Both engines calculate space heating and fan electricity for the same building
 description. RC is fast and suits comparisons across many buildings and
 packages. EnergyPlus is the detailed reference. On the sample buildings, RC's
-delivered energy is within 4 % of EnergyPlus for the two multifamily blocks
-(7 % for one block after windows and FTX) and 7–11 % below it for the
-single-family house. Both engines rank the packages in the same order. To see
+delivered energy is within 1 % of EnergyPlus before renovation. After
+renovation RC comes out up to 7 % lower, most after envelope insulation on the
+multifamily blocks. Both engines rank the packages in the same order. To see
 the difference for your buildings, run both and compare.
 [How the results were checked](validation.md) collects the evidence behind
 both engines, the weather, the archetypes and the costs.
