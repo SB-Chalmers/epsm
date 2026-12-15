@@ -527,3 +527,13 @@ def test_cost_plot_stacks_its_parts(results):
         text.get_text() for legend in figure.legends for text in legend.get_texts()
     }
     assert "Energy" in labels
+
+
+def test_table_marks_cells_cut_to_the_column_width():
+    from epsm.portfolio_results import Table
+
+    text = repr(
+        Table([{"coverage": "incomplete: " + "carbon_a1_a5, " * 5}], ["coverage"])
+    )
+    cell = text.splitlines()[2]
+    assert len(cell) == 40 and cell.endswith("…")

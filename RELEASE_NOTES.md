@@ -2,6 +2,12 @@
 
 Changes on `dev` since 0.8.0rc1. Physical model inputs are unchanged unless a section says otherwise.
 
+## Install from the public repositories
+
+The README install now includes smhi2epw, which Core needs at 1.4 or newer, and says
+how to try `dev`. The guide no longer calls the repositories private. Table cells cut
+to the column width end with `…` (#154).
+
 ## Discounted cost parts in evaluate() results
 
 `evaluate()` now discounts at 3 % real by default (it was 0), the rate of the EU
