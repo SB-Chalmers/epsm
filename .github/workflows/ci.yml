@@ -4,7 +4,11 @@ name: Development checks
     branches:
     - dev
     - main
-  workflow_dispatch: null
+  workflow_dispatch:
+    inputs:
+      siblings:
+        description: Branch of the sibling packages to install for the whole test suite
+        default: dev
 permissions:
   contents: read
 concurrency:
@@ -28,6 +32,58 @@ jobs:
         python -m pytest -q tests/test_package_metadata.py tests/test_platform_metadata.py tests/test_ci_references.py tests/test_compatibility_matrix.py tests/test_compatibility_references.py tests/test_compatibility_receipt.py tests/test_candidate_ci.py tests/test_candidate_cohort.py tests/test_viewer_scene_check.py tests/test_logging_installation.py tests/test_study_platform_check.py tests/test_archetype_installed_checks.py
         python scripts/render_compatibility.py --check
         python -m build --wheel
+  # The list above needs no EPSM package. This job installs the siblings and runs the
+  # researcher's journey (Building, Portfolio, evaluate) on every pull request that changes
+  # code. The whole suite runs only on pull requests into main and when started by hand;
+  # day to day it is run locally (see CONTRIBUTING.md).
+  journey:
+    name: journey
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+    - uses: actions/checkout@v4
+      with:
+        fetch-depth: 0
+    - name: Decide what to run
+      id: scope
+      env:
+        BASE: ${{ github.base_ref }}
+        EVENT: ${{ github.event_name }}
+        SIBLINGS: ${{ inputs.siblings }}
+      run: |
+        if [ "$EVENT" = workflow_dispatch ]; then
+          code=true; suite=whole; siblings="${SIBLINGS:-dev}"
+        else
+          if git diff --quiet "origin/$BASE...HEAD" -- src tests pyproject.toml .github/workflows/ci.yml; then code=false; else code=true; fi
+          if [ "$BASE" = main ]; then suite=whole; else suite=journey; fi
+          siblings="$BASE"
+        fi
+        echo "code=$code" >> "$GITHUB_OUTPUT"
+        echo "suite=$suite" >> "$GITHUB_OUTPUT"
+        echo "siblings=$siblings" >> "$GITHUB_OUTPUT"
+        echo "code changed: $code; suite: $suite; siblings from: $siblings"
+    - uses: actions/setup-python@v5
+      if: steps.scope.outputs.code == 'true'
+      with:
+        python-version: '3.13'
+    - name: Install EPSM with its sibling packages
+      if: steps.scope.outputs.code == 'true'
+      env:
+        SIBLINGS: ${{ steps.scope.outputs.siblings }}
+      run: |
+        python -m pip install ".[dev,rc,database]" \
+          "smhi2epw @ git+https://github.com/SB-Chalmers/smhi2epw.git@$SIBLINGS" \
+          "epsm_data @ git+https://github.com/SB-Chalmers/epsm_data.git@$SIBLINGS" \
+          "epsm_core @ git+https://github.com/SB-Chalmers/epsm_core.git@$SIBLINGS" \
+          "epsm_lca @ git+https://github.com/SB-Chalmers/epsm_lca.git@$SIBLINGS" \
+          "epsm_rc @ git+https://github.com/SB-Chalmers/epsm_rc.git@$SIBLINGS" \
+          "epsm_db @ git+https://github.com/SB-Chalmers/epsm_db.git@$SIBLINGS"
+    - name: Run the journey tests
+      if: steps.scope.outputs.code == 'true' && steps.scope.outputs.suite == 'journey'
+      run: python -m pytest -q tests/test_portfolio_journey.py tests/test_evaluate_requests.py tests/test_result_access.py tests/test_tutorial.py
+    - name: Run the whole test suite
+      if: steps.scope.outputs.code == 'true' && steps.scope.outputs.suite == 'whole'
+      run: python -m pytest -q
   artefacts:
     uses: SB-Chalmers/epsm_development/.github/workflows/artefact-check.yml@dev
     with:

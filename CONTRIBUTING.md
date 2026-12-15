@@ -47,6 +47,9 @@ The steps and the labels are in
      "epsm_db @ git+https://github.com/SB-Chalmers/epsm_db.git@dev"
    ```
 
-4. Check your change with `ruff check src` and `python -m pytest`.
+4. Check your change with `ruff check src` and `python -m pytest`. Pull requests into `dev`
+   run the metadata checks and the journey tests only (Building, Portfolio, evaluate); the
+   whole suite runs on pull requests into `main` and when the check is started by hand, so
+   run it locally before you open the pull request.
 5. Add a user-facing entry under `# Unreleased` in `RELEASE_NOTES.md`.
 6. Open a pull request into `dev`.
