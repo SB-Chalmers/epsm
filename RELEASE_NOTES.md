@@ -2,6 +2,14 @@
 
 Changes on `dev` since 0.8.0rc1. Physical model inputs are unchanged unless a section says otherwise.
 
+## How the results were checked
+
+[How the results were checked](docs/validation.md) collects the evidence behind EPSM's
+results in one place: RC against EnergyPlus, the typical-year weather check, the
+archetype catalogue's measured-data test, which inputs are sourced and which assumed,
+and the cost model, which is not yet calibrated against a price book. It says what has
+not been checked. The tutorial, `trust.md` and the README link to it. (#174)
+
 ## Researcher tutorial
 
 [Tutorial: from buildings to a renovation decision](docs/tutorial.md) follows one study

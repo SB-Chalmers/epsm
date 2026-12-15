@@ -73,7 +73,9 @@ def test_tutorial_runs_on_the_sample(sample_path, tmp_path, monkeypatch):
     assert (tmp_path / "outputs" / "tutorial" / "cost.png").is_file()
 
 
-def test_tutorial_links_resolve():
-    text = PAGE.read_text(encoding="utf-8")
+@pytest.mark.parametrize("name", ["tutorial.md", "validation.md"])
+def test_page_links_resolve(name):
+    page = PAGE.parent / name
+    text = page.read_text(encoding="utf-8")
     for target in re.findall(r"\]\(((?!https?:)[^)#]+)", text):
-        assert (PAGE.parent / target).exists(), target
+        assert (page.parent / target).exists(), target

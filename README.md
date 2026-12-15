@@ -72,6 +72,7 @@ your machine. EnergyPlus simulations need a separate EnergyPlus installation.
 - [Tutorial: from buildings to a renovation decision](docs/tutorial.md)
 - [Buildings, packages and results](docs/portfolio.md)
 - [How far can I trust this?](docs/trust.md)
+- [How the results were checked](docs/validation.md)
 - [Worked notebooks](examples/README.md)
 - [Sample dataset](docs/sample-dataset.md)
 - [Platform and package overview](docs/platform.md)
