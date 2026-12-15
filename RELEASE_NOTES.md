@@ -2,6 +2,17 @@
 
 Changes on `dev` since 0.8.0rc1. Physical model inputs are unchanged unless a section says otherwise.
 
+## Faster package evaluation
+
+`Portfolio.evaluate` with RC is about 2.4 times faster: six buildings with four
+ready-made packages and a staged one went from 116 s to 48 s, with identical
+rows. Saved results no longer decode their whole stored JSON, hourly arrays
+included, on every attribute access; each still returns detached copies. Each
+building's states now share one RC preparation cache, so the weather file and
+solar preparation are read once per building instead of once per state.
+`Building.simulate` accepts `preparation_cache=` for RC; it is not part of the
+energy identity (#188).
+
 ## How the results were checked
 
 [How the results were checked](docs/validation.md) collects the evidence behind EPSM's

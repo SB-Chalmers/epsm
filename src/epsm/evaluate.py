@@ -651,12 +651,21 @@ def evaluate_building(building, plan):
         )
         plan = replace(plan, building_assumptions=noted)
 
+    reuse = {}
+    if plan.engine == "epsm_rc" and "preparation_cache" not in plan.engine_options:
+        # One cache for this building's states: they share weather and solar
+        # preparation, which RC would otherwise parse again for every state.
+        from epsm_rc import PreparationCache
+
+        reuse = {"preparation_cache": PreparationCache()}
+
     def simulate(state):
         return state.simulate(
             engine=plan.engine,
             weather=weather,
             directory=directory,
             **plan.engine_options,
+            **reuse,
         )
 
     try:
