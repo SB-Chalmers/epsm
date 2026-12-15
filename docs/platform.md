@@ -25,10 +25,11 @@ are separate, and engine capabilities differ.
 
 | What you want to do | Start here |
 | --- | --- |
-| Try a complete building and renovation example | [EPSM worked notebooks](../examples/README.md) and [installation](../README.md#install-and-examples) |
+| Try a complete building and renovation example | [Tutorial](tutorial.md), [installation](../README.md#getting-started) and [worked notebooks](../examples/README.md) |
+| Get weather for a site | [Weather for a study](https://github.com/SB-Chalmers/smhi2epw/blob/dev/docs/weather-for-a-study.md) |
 | Author or inspect a physical building | [Core building guide](https://github.com/SB-Chalmers/epsm_core/blob/main/docs/physical-building.md) and [geometry lessons](https://github.com/SB-Chalmers/epsm_core/blob/main/demo/README.md) |
-| Find materials, constructions and operating assumptions | [Data catalogue](https://github.com/SB-Chalmers/epsm_data/blob/main/README.md) |
-| Explore Swedish building evidence | [Database introduction](https://github.com/SB-Chalmers/epsm_db/blob/main/README.md) and [stock notebook](https://github.com/SB-Chalmers/epsm_db/blob/main/notebooks/explore_stock.ipynb) |
+| Find materials, constructions and operating assumptions | [Data catalogue](https://github.com/SB-Chalmers/epsm_data/blob/main/README.md) and [using Data in a study](https://github.com/SB-Chalmers/epsm_data/blob/dev/docs/using-data-in-a-study.md) |
+| Explore Swedish building evidence | [Database introduction](https://github.com/SB-Chalmers/epsm_db/blob/main/README.md) and [select buildings for a study](https://github.com/SB-Chalmers/epsm_db/blob/dev/docs/multi_building_selection.md) |
 | Prepare a local or cluster experiment | [Reusable Workflows guide](https://github.com/SB-Chalmers/epsm_workflows/blob/main/docs/reusable-workflows.md) |
 | Work in the web application | [Studio setup and rebuild status](https://github.com/SB-Chalmers/epsm_studio/blob/main/README.md) |
 | Contribute or design an interface | [Developer handbook](https://github.com/SB-Chalmers/epsm_development/blob/main/README.md) and [Studio visual design manual](https://github.com/SB-Chalmers/epsm_studio/blob/main/docs/design/README.md) |
