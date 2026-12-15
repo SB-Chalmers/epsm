@@ -11,6 +11,7 @@ from importlib.resources import files
 import pytest
 
 pytest.importorskip("epsm_rc")
+from epsm_core import Weather
 from shapely.geometry import box
 
 import epsm
@@ -23,7 +24,7 @@ PRICES = {"district_heat": 1.1, "electricity": 1.8}
 
 @pytest.fixture(scope="module")
 def weather():
-    return epsm.Weather.from_epw(files("epsm_rc") / "data/epw/goteborg.epw")
+    return Weather.from_epw(files("epsm_rc") / "data/epw/goteborg.epw")
 
 
 def _items():

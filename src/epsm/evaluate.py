@@ -110,7 +110,7 @@ def design_temperature_from_weather(weather):
 
     Parameters
     ----------
-    weather : epsm.Weather
+    weather : epsm_core.Weather
         Inspected annual weather. Its EPW file is read; nothing is written.
     """
     temperatures = []

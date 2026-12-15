@@ -7,14 +7,11 @@ import math
 from copy import deepcopy
 from uuid import NAMESPACE_URL, uuid5
 
-from epsm_data import (
-    ArchetypeKey,
-    ConstructionSet,
-    EnvelopePerformance,
-    export_nominal_constructions,
-    select_operating_profile,
-)
+from epsm_data import ConstructionSet
+from epsm_data.catalogue import ArchetypeKey, export_nominal_constructions
 from epsm_data.domain import BuildingElement as Role
+from epsm_data.domain import EnvelopePerformance
+from epsm_data.profiles import select_operating_profile
 
 from epsm._logging import operation as logged_operation
 

@@ -6,7 +6,7 @@ import shutil
 import numpy as np
 import pytest
 
-from epsm import Evaluation
+from epsm.results import Evaluation
 
 
 def sample_evaluation(tmp_path):
@@ -94,7 +94,7 @@ def test_bundle_rejects_paths_outside_bundle_even_with_matching_checksum(tmp_pat
 
 
 def test_bundle_metadata_checks_artifact_and_metadata_checksums(tmp_path):
-    from epsm import load_bundle_metadata
+    from epsm.io import load_bundle_metadata
 
     destination = sample_evaluation(tmp_path).save_bundle(tmp_path / "saved")
     manifest = json.loads((destination / "manifest.json").read_text())
@@ -109,7 +109,8 @@ def test_bundle_metadata_checks_artifact_and_metadata_checksums(tmp_path):
 
 
 def test_bundle_reports_missing_optional_artifacts_and_preserves_old_energy(tmp_path):
-    from epsm import EnergyResult, load_bundle_metadata
+    from epsm.io import load_bundle_metadata
+    from epsm.results import EnergyResult
 
     original = sample_evaluation(tmp_path)
     (tmp_path / "engine.err").unlink()

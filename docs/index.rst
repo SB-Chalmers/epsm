@@ -32,38 +32,38 @@ Renovation packages
 Results
 -------
 
-.. autoclass:: epsm.Results
+.. autoclass:: epsm.results.Results
    :members: latest, for_engine, for_current_state
 
-.. autoclass:: epsm.Evaluation
+.. autoclass:: epsm.results.Evaluation
    :members: summary, annual_energy, save_bundle, load_bundle, to_dict, from_dict
 
-.. autoclass:: epsm.EnergyResult
+.. autoclass:: epsm.results.EnergyResult
    :members: summary, complete, annual_delivered_energy_kwh, annual_delivered_energy_kwh_m2, space_heating_demand_kwh_m2, floor_areas
 
-.. autoclass:: epsm.EvaluationCache
+.. autoclass:: epsm.cache.EvaluationCache
    :members: get, put
 
-.. autofunction:: epsm.load_bundle_metadata
+.. autofunction:: epsm.io.load_bundle_metadata
 
-.. autofunction:: epsm.evaluation_identity
+.. autofunction:: epsm.provenance.evaluation_identity
 
 Archetypes
 ----------
 
-.. autoclass:: epsm.ArchetypeApplicationReport
+.. autoclass:: epsm.archetypes.ArchetypeApplicationReport
    :members: summary, to_dict, from_dict
 
 Checks before and after a run
 -----------------------------
 
-.. autofunction:: epsm.preflight
+.. autofunction:: epsm.requirements.preflight
 
-.. autofunction:: epsm.output_requirements
+.. autofunction:: epsm.requirements.output_requirements
 
-.. autofunction:: epsm.output_capabilities
+.. autofunction:: epsm.requirements.output_capabilities
 
-.. autofunction:: epsm.validate_outputs
+.. autofunction:: epsm.requirements.validate_outputs
 
 Logging
 -------

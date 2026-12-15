@@ -5,7 +5,8 @@ import json
 from pathlib import Path
 
 import pytest
-from epsm_core import Footprint, GeometrySpec
+from epsm_core import Footprint
+from epsm_core.specs import GeometrySpec
 from epsm_data import Catalogue
 from shapely.geometry import box
 
@@ -60,7 +61,7 @@ def test_legacy_programme_uses_public_definition_conversion_with_same_outputs(
     name, year, monkeypatch
 ):
     pytest.importorskip("epsm_db")
-    import epsm_core
+    import epsm_core.profile_resolution
     from epsm_db.records import Receipt
 
     from epsm.record_assembly import ModelPolicy, _operation
@@ -70,14 +71,16 @@ def test_legacy_programme_uses_public_definition_conversion_with_same_outputs(
             "Consumer must select profiles in Data and use the public Core converter"
         )
 
-    resolver = epsm_core.resolve_operating_profile
+    resolver = epsm_core.profile_resolution.resolve_operating_profile
     converted = []
 
     def resolve(profile, **options):
         converted.append(profile.profile_id)
         return resolver(profile, **options)
 
-    monkeypatch.setattr(epsm_core, "resolve_operating_profile", resolve)
+    monkeypatch.setattr(
+        epsm_core.profile_resolution, "resolve_operating_profile", resolve
+    )
     for loader in (
         "load_dhw_profile",
         "load_generic_other_v1",

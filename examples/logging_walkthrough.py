@@ -12,11 +12,12 @@ import json
 from importlib.resources import files
 from pathlib import Path
 
+from epsm_core import Weather
 from epsm_data import Catalogue
 from epsm_db import BuildingRecord, BuildingType, Stock, StockCell
 from renovation_case import make_case, rc_settings
 
-from epsm import Weather, configure_logging, reset_logging
+from epsm import configure_logging, reset_logging
 
 
 def run(directory):

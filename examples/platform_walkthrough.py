@@ -19,9 +19,11 @@ from math import isclose
 from pathlib import Path
 from uuid import uuid4
 
+from epsm_core import Weather
+from epsm_lca import assess_renovation
 from renovation_case import make_case, rc_settings
 
-from epsm import EvaluationCache, Weather, assess_renovation
+from epsm.cache import EvaluationCache
 
 
 def run_case(

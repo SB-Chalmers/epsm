@@ -5,7 +5,8 @@
 from datetime import date, timedelta
 
 import pytest
-from epsm_core import Footprint, GeometrySpec, RoofSpec, ZoningSpec
+from epsm_core import Footprint
+from epsm_core.specs import GeometrySpec, RoofSpec, ZoningSpec
 from epsm_data import Catalogue
 from epsm_data.domain import BuildingElement as Role
 from test_platform import weather  # noqa: F401

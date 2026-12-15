@@ -62,7 +62,7 @@ def test_building_timeout_is_reported_and_not_part_of_energy_identity(
     weather,  # noqa: F811
     monkeypatch,
 ):
-    import epsm_core
+    import epsm_core.building_adapter
 
     from epsm import building as module
 
@@ -79,7 +79,7 @@ def test_building_timeout_is_reported_and_not_part_of_energy_identity(
         raise _timed_out(directory, options["timeout_seconds"])
 
     monkeypatch.setattr(module, "evaluation_identity", identity)
-    monkeypatch.setattr(epsm_core, "run_building", run)
+    monkeypatch.setattr(epsm_core.building_adapter, "run_building", run)
     monkeypatch.setattr(module.Building, "readiness", lambda self, **kw: _Ready())
     with pytest.raises(SimulationTimeoutError) as caught:
         reference().simulate(weather=weather, directory=tmp_path, timeout_seconds=900)
@@ -100,7 +100,7 @@ class _Ready:
 
 
 def test_record_simulate_adds_wall_time_and_names_timeouts(tmp_path, monkeypatch):
-    import epsm_core
+    import epsm_core.runner
 
     from epsm.record_assembly import EPSMBuilding
 
@@ -116,7 +116,7 @@ def test_record_simulate_adds_wall_time_and_names_timeouts(tmp_path, monkeypatch
                 "r", {"simulation_seconds": 3.0}, hourly, {}, {}, {}, hourly_axis(2023)
             )
 
-    monkeypatch.setattr(epsm_core, "EnergyPlusRunner", Runner)
+    monkeypatch.setattr(epsm_core.runner, "EnergyPlusRunner", Runner)
     building = EPSMBuilding(spec=None, type=None, receipt=None)
     result = building.simulate(tmp_path / "ok")
     assert result.scalars["wall_seconds"] >= 0

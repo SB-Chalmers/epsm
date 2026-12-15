@@ -119,7 +119,7 @@ class Building(CoreBuilding):
         ----------
         engine : {'rc', 'energyplus'}, optional
             Engine to check for; the reduced-order model by default.
-        weather : epsm.Weather or path, optional
+        weather : epsm_core.Weather or path, optional
             Weather to check with. Geometry and inputs are checked without it.
 
         Returns
@@ -146,7 +146,7 @@ class Building(CoreBuilding):
         ----------
         packages : sequence of RenovationPackage or StagedPackage
             Packages to compare with the baseline.
-        weather : epsm.Weather or path
+        weather : epsm_core.Weather or path
             Annual weather for the simulations.
         **options
             ``engine``, ``period``, ``prices``, ``factors``, ``discount_rate`` and
@@ -317,7 +317,7 @@ class Building(CoreBuilding):
         if energy_data is None:
             started = time.perf_counter()
             if engine == "energyplus":
-                from epsm_core import run_building
+                from epsm_core.building_adapter import run_building
 
                 limit = (
                     {}

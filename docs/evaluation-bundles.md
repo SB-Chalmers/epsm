@@ -6,7 +6,8 @@ restores it. Existing destinations are refused. Ordinary in-memory results,
 `to_dict()` and simulation's legacy `evaluation.json` remain available.
 
 ```python
-from epsm import Evaluation, load_bundle_metadata
+from epsm.io import load_bundle_metadata
+from epsm.results import Evaluation
 
 directory = evaluation.save_bundle("outputs/retained-baseline")
 metadata = load_bundle_metadata(directory)

@@ -64,7 +64,7 @@ building keeps its own exchange. Office flow and ventilation hours change too, s
 office share of a mixed-use building follows them. Single-family buildings, schools
 and generic programmes have no adopted measured value and keep normal use, and the
 receipt or the profile's notes say so. Measured energy also includes terms the model
-does not simulate: `epsm_data.select_epc_comparison_terms` gives those values.
+does not simulate: `epsm_data.profiles.select_epc_comparison_terms` gives those values.
 
 ## Self-draught airflow
 

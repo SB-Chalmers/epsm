@@ -8,13 +8,12 @@ from __future__ import annotations
 import json
 from collections.abc import Mapping
 
-from epsm_core import (
-    HVACSystem,
-    SourceRecord,
-    natural_exchange_for_total,
-    resolve_operating_profile,
-)
-from epsm_data import Archetype, archetype_to_dict
+from epsm_core.building import HVACSystem
+from epsm_core.profile_resolution import resolve_operating_profile
+from epsm_core.self_draught import natural_exchange_for_total
+from epsm_core.specs import SourceRecord
+from epsm_data import Archetype
+from epsm_data.catalogue import archetype_to_dict
 
 from ._logging import context_logger
 from ._programme_airflow import measured_air_change, self_draught_exchange_ach

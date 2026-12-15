@@ -645,7 +645,8 @@ def _ventilation(record, policy, receipt, override):
 
 def _resolve_component_overlaps(parts, policy, receipt):
     """Give tiny prepared-plan overlaps to the larger source component."""
-    from epsm_core import Footprint, RoofSpec
+    from epsm_core import Footprint
+    from epsm_core.specs import RoofSpec
     from shapely.geometry import LineString
     from shapely.ops import unary_union
 
@@ -754,16 +755,16 @@ def _resolve_component_overlaps(parts, policy, receipt):
 
 
 def _geometry(record, policy, receipt, overrides):
-    from epsm_core import (
+    from epsm_core import Footprint
+    from epsm_core.preparation import prepare_geometry
+    from epsm_core.roofs import roof_faces
+    from epsm_core.specs import (
         BuildingPart,
-        Footprint,
         FootprintCleanupSpec,
         GeometrySpec,
         RoofSpec,
         ZoningSpec,
     )
-    from epsm_core.preparation import prepare_geometry
-    from epsm_core.roofs import roof_faces
     from shapely.affinity import translate
 
     if not _geometry_resolved(record) or not record.components:
@@ -1036,7 +1037,7 @@ def _geometry(record, policy, receipt, overrides):
 
 def _foundation(record, envelope, geometry, policy, receipt):
     """Kiva foundation; single-family insulated slabs get an insulated edge beam (version 7)."""
-    from epsm_core import FoundationSpec
+    from epsm_core.specs import FoundationSpec
     from epsm_core.specs.physics import ConstructionSpec
 
     if (
@@ -1127,7 +1128,7 @@ def _compass_sector(azimuth_deg):
 
 def _shading(record, policy, receipt):
     """Window solar factor from the building type's Sveby profile and the policy choice."""
-    from epsm_data import select_operating_profile
+    from epsm_data.profiles import select_operating_profile
 
     values = select_operating_profile(record.type.value).values
     factor, text = solar_shading_factor(values, policy.solar_shading, record.type.value)
@@ -1141,7 +1142,7 @@ def _shading(record, policy, receipt):
 
 
 def _facade(record, geometry, glazing, policy, receipt, override):
-    from epsm_core import FacadeOverride, FacadeSpec
+    from epsm_core.specs import FacadeOverride, FacadeSpec
 
     shading = _shading(record, policy, receipt)
     if override is not None or not policy.catalogue_templates:
@@ -1202,12 +1203,10 @@ def _operation(
     era=None,
     residential_type="single_family",
 ):
-    from epsm_core import (
-        ScheduleSpec,
-        natural_exchange_for_total,
-        resolve_operating_profile,
-    )
-    from epsm_data import (
+    from epsm_core.profile_resolution import resolve_operating_profile
+    from epsm_core.self_draught import natural_exchange_for_total
+    from epsm_core.specs import ScheduleSpec
+    from epsm_data.profiles import (
         load_operating_profile,
         select_dhw_profile,
         select_operating_profile,
@@ -1546,7 +1545,7 @@ def _school_earlier_build(record, policy, year, renovation_state, overrides, rec
 
 def _fan_power(ventilation, year, receipt):
     """Specific fan power for a mechanical system, from Data, recorded in the receipt."""
-    from epsm_data import ventilation_fan_power
+    from epsm_data.templates import ventilation_fan_power
 
     fans = ventilation_fan_power(ventilation, year=year) if ventilation else None
     if fans is None:
@@ -1566,7 +1565,7 @@ def _fan_power(ventilation, year, receipt):
 def _delivery(
     record, policy, receipt, era=None, heating=None, *, ventilation=None, year=None
 ):
-    from epsm_core import DeliverySpec, HeatingDeliverySpec
+    from epsm_core.specs import DeliverySpec, HeatingDeliverySpec
 
     observed = _observed_systems(record)
     reported = observed.heating_carrier if observed else None
@@ -1795,7 +1794,7 @@ def record_building_differences(model, weather):
     ----------
     model : EPSMBuilding
         A model from ``EPSMBuilding.from_record``.
-    weather : path-like, epsm_core.Weather or epsm_core.ClimateSpec
+    weather : path-like, epsm_core.Weather or epsm_core.specs.ClimateSpec
         Weather for ``Building.to_spec``; usually ``model.spec.climate.epw_path``.
 
     Returns
@@ -1924,10 +1923,9 @@ class EPSMBuilding:
                 for r in record.epc_results
             ):
                 raise ValueError("EPC temporal conflict requires review")
-            from epsm_core import (
+            from epsm_core.programs import ProgramBlend, ProgramComponent
+            from epsm_core.specs import (
                 BuildingSpec,
-                ProgramBlend,
-                ProgramComponent,
                 ScheduleSpec,
                 UnconditionedExchangeSpec,
                 ZoneUseSpec,
@@ -2182,7 +2180,7 @@ class EPSMBuilding:
             )
             receipt.identities["programme_blend"] = blend.model_dump(mode="json")
             receipt.identities["archetype_assignment"] = fabric["assignment"]
-            from epsm_data import archetype_to_dict
+            from epsm_data.catalogue import archetype_to_dict
 
             receipt.identities["archetype_definition"] = archetype_to_dict(
                 fabric["archetype"]
@@ -2458,7 +2456,7 @@ class EPSMBuilding:
 
         Use ``record_building_differences`` to list them for one building.
         """
-        from epsm_core import HVACSystem, OperationProfile
+        from epsm_core.building import HVACSystem, OperationProfile
         from epsm_data.domain import BuildingElement as Role
 
         from .building import Building
@@ -2536,7 +2534,7 @@ class EPSMBuilding:
         """
         import time
 
-        from epsm_core import EnergyPlusRunner
+        from epsm_core.runner import EnergyPlusRunner
 
         from .energy import timeout_from
 

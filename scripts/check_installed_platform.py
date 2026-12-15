@@ -19,7 +19,7 @@ from types import SimpleNamespace
 
 def check_model_scene(building):
     """Validate detached JSON polygons and physical identities without display."""
-    from epsm_core import scene_schema
+    from epsm_core.scene import scene_schema
     from jsonschema import Draft202012Validator
 
     before = building.to_dict()
@@ -59,7 +59,7 @@ def check_record_geometry(record, *, storeys, storey_height_m):
     record conversion needs an explicit model storey height; this check does not
     derive that assumption from the stored evidence or invent missing values.
     """
-    from epsm_core import ProvenanceSpec, SourceRecord
+    from epsm_core.specs import ProvenanceSpec, SourceRecord
 
     from epsm import Building
 
@@ -141,10 +141,13 @@ def main():
             raise RuntimeError(f"{name} imported outside the wheel environment: {path}")
         installed[name] = {"version": metadata.version(name), "import_path": str(path)}
 
+    from epsm_core import Weather
     from epsm_db import BuildingRecord, BuildingType, Stock, StockCell
+    from epsm_lca import assess_renovation
     from epsm_studies import PaperStudy
 
-    from epsm import Building, Evaluation, Weather, assess_renovation
+    from epsm import Building
+    from epsm.results import Evaluation
 
     sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "examples"))
     from renovation_case import make_case, rc_settings

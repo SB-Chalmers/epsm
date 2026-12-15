@@ -4,9 +4,11 @@ from importlib.resources import files
 
 import numpy as np
 import pytest
+from epsm_core import Weather
 from epsm_core.weather import hourly_axis
 
-from epsm import Building, Evaluation, Weather
+from epsm import Building
+from epsm.results import Evaluation
 
 
 def evaluated(*, delivery=True, lca=False):
@@ -33,7 +35,7 @@ def evaluated(*, delivery=True, lca=False):
 
 
 def test_output_validation_keeps_delivery_and_lca_separate():
-    from epsm import validate_outputs
+    from epsm.requirements import validate_outputs
 
     result = validate_outputs(evaluated())
     assert (
@@ -52,7 +54,7 @@ def test_output_validation_keeps_delivery_and_lca_separate():
 
 @pytest.mark.parametrize("damage", ["calendar", "annual", "units", "nonfinite"])
 def test_thermal_outputs_must_match_calendar_units_and_annual_totals(damage):
-    from epsm import validate_outputs
+    from epsm.requirements import validate_outputs
 
     data = evaluated().to_dict()
     if damage == "calendar":
@@ -70,7 +72,7 @@ def test_thermal_outputs_must_match_calendar_units_and_annual_totals(damage):
 def test_epsm_preflight_uses_owner_policies_without_simulation(monkeypatch):
     from epsm_rc import RCSettings, platform
 
-    from epsm import preflight
+    from epsm.requirements import preflight
 
     monkeypatch.setattr(
         platform, "Building5R1C", lambda *args, **kwargs: pytest.fail("solver")
@@ -85,7 +87,7 @@ def test_epsm_preflight_uses_owner_policies_without_simulation(monkeypatch):
 
 
 def test_optional_missing_signal_is_warning_and_zone_aggregate_does_not_match():
-    from epsm import validate_outputs
+    from epsm.requirements import validate_outputs
 
     report = validate_outputs(evaluated(), [{"name": "missing", "required": False}])
     assert report["ready"]
@@ -98,13 +100,13 @@ def test_optional_missing_signal_is_warning_and_zone_aggregate_does_not_match():
 
 
 def test_explicit_energyplus_executable_is_checked_through_core(monkeypatch):
-    import epsm_core
+    import epsm_core.compiler
 
-    from epsm import preflight
+    from epsm.requirements import preflight
 
     checked = []
     monkeypatch.setattr(
-        epsm_core,
+        epsm_core.compiler,
         "EnergyPlusCompiler",
         lambda executable, **kwargs: checked.append(executable),
     )
@@ -126,7 +128,7 @@ def test_explicit_energyplus_executable_is_checked_through_core(monkeypatch):
 def test_preflight_rejects_unknown_required_output_contracts(requirement):
     from epsm_rc import RCSettings
 
-    from epsm import preflight
+    from epsm.requirements import preflight
 
     building = Building(preset="illustrative-reference")
     weather = Weather.from_epw(files("epsm_rc") / "data/epw/goteborg.epw")
@@ -147,7 +149,7 @@ def test_preflight_rejects_unknown_required_output_contracts(requirement):
 def test_optional_unknown_output_is_warning_and_discovery_is_public():
     from epsm_rc import RCSettings
 
-    from epsm import output_capabilities, preflight
+    from epsm.requirements import output_capabilities, preflight
 
     building = Building(preset="illustrative-reference")
     weather = Weather.from_epw(files("epsm_rc") / "data/epw/goteborg.epw")
@@ -171,7 +173,7 @@ def test_optional_unknown_output_is_warning_and_discovery_is_public():
 
 
 def test_null_unit_still_requires_kwh_for_heating():
-    from epsm import validate_outputs
+    from epsm.requirements import validate_outputs
 
     data = evaluated().to_dict()
     data["energy"]["units"]["space_heating_demand_kwh"] = "J"
@@ -182,7 +184,7 @@ def test_null_unit_still_requires_kwh_for_heating():
 
 
 def test_exact_core_zone_key_is_supported_but_invented_key_is_not():
-    from epsm import output_capabilities, preflight
+    from epsm.requirements import output_capabilities, preflight
 
     building = Building(preset="illustrative-reference")
     weather = Weather.from_epw(files("epsm_rc") / "data/epw/goteborg.epw")
@@ -197,9 +199,9 @@ def test_exact_core_zone_key_is_supported_but_invented_key_is_not():
 
 
 def test_configured_free_text_native_variable_is_not_a_verified_study_output():
-    from epsm_core import CompilerSettings, HourlyOutputRequest
+    from epsm_core.settings import CompilerSettings, HourlyOutputRequest
 
-    from epsm import preflight
+    from epsm.requirements import preflight
 
     building = Building(preset="illustrative-reference")
     weather = Weather.from_epw(files("epsm_rc") / "data/epw/goteborg.epw")
@@ -223,9 +225,9 @@ def test_configured_free_text_native_variable_is_not_a_verified_study_output():
 
 
 def test_unknown_additional_compiler_output_cannot_hide_behind_known_heating_requirement():
-    from epsm_core import CompilerSettings, HourlyOutputRequest
+    from epsm_core.settings import CompilerSettings, HourlyOutputRequest
 
-    from epsm import preflight
+    from epsm.requirements import preflight
 
     building = Building(preset="illustrative-reference")
     weather = Weather.from_epw(files("epsm_rc") / "data/epw/goteborg.epw")

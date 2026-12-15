@@ -6,7 +6,8 @@ from shapely.geometry import box
 pytest.importorskip("epsm_core")
 db = pytest.importorskip("epsm_db")
 
-from epsm_core import Footprint, GeometrySpec  # noqa: E402
+from epsm_core import Footprint  # noqa: E402
+from epsm_core.specs import GeometrySpec  # noqa: E402
 from epsm_core.specs.physics import ConstructionSpec, LayerSpec, MaterialSpec  # noqa: E402
 
 from epsm.record_assembly import ModelPolicy, _foundation, _operation  # noqa: E402

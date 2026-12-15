@@ -1,6 +1,6 @@
 # Prepare a case and check its outputs
 
-`epsm.preflight(building, weather, engine, settings, outputs)` inspects an explicit
+`epsm.requirements.preflight(building, weather, engine, settings, outputs)` inspects an explicit
 case without running a simulation. It composes Core readiness, selected
 weather verification and engine-owned capability checks. The Building is not
 changed. The public `epsm_rc.preflight` owns RC reduction policy validation;
@@ -12,7 +12,7 @@ simulation runs. Without an explicit executable, installation verification is
 deferred to execution preparation.
 
 ```python
-from epsm import preflight, validate_outputs
+from epsm.requirements import preflight, validate_outputs
 
 outputs = [
     {"name": "space_heating_demand_kwh", "resolution": "hourly",
@@ -39,7 +39,7 @@ Strings are shortcuts, such as
 outputs produce warnings; required failures make `ready` false. Arbitrary RC
 per-zone output requests are reported as unsupported.
 
-`epsm.output_capabilities(building, weather=weather, engine=engine, settings=settings)`
+`epsm.requirements.output_capabilities(building, weather=weather, engine=engine, settings=settings)`
 returns the owner-derived `epsm-output-capabilities/1` catalogue. Each descriptor
 states an exact name, resolution, scope, unit and availability. Preflight rejects
 required requests absent from this catalogue, inactive conditional fields and

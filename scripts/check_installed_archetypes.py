@@ -108,16 +108,11 @@ def sha256(path):
 
 def run_cases(directory, energyplus):
     """Apply both definitions to existing geometry and execute real engine handovers."""
-    from epsm_data import (
-        Archetype,
-        Catalogue,
-        HVACTemplate,
-        OperatingProfile,
-        archetype_from_dict,
-        archetype_to_dict,
-    )
+    from epsm_core import Weather
+    from epsm_data import Archetype, Catalogue, HVACTemplate, OperatingProfile
+    from epsm_data.catalogue import archetype_from_dict, archetype_to_dict
 
-    from epsm import Building, Weather
+    from epsm import Building
 
     sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "examples"))
     from renovation_case import make_case, rc_settings

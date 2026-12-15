@@ -4,8 +4,9 @@ from datetime import date, timedelta
 
 import numpy as np
 import pytest
-from epsm_core import ScheduleSpec, resolve_operating_profile
-from epsm_data import select_operating_profile
+from epsm_core.profile_resolution import resolve_operating_profile
+from epsm_core.specs import ScheduleSpec
+from epsm_data.profiles import select_operating_profile
 
 from epsm._programme_airflow import normal_use_airflow
 

@@ -42,7 +42,7 @@ def _sector(azimuth_deg):
 
 def _delivery(heating, ventilation, year, assumptions):
     from epsm_core.specs import DeliverySpec, HeatingDeliverySpec
-    from epsm_data import ventilation_fan_power
+    from epsm_data.templates import ventilation_fan_power
 
     sourced = ventilation_fan_power(ventilation, year=year)
     fans = None if sourced is None else sourced.w_per_l_s
@@ -142,7 +142,7 @@ def building_from_archetype(
     are modelling choices for a quick study, not measured facts about the
     building. Use ``epsm.record_assembly`` for the full record route.
     """
-    from epsm_core import FacadeOverride, FacadeSpec
+    from epsm_core.specs import FacadeOverride, FacadeSpec
     from epsm_data.templates import facade_assumptions
 
     from .building import Building
@@ -292,7 +292,7 @@ class Portfolio(Sequence):
     ----------
     buildings : iterable of epsm.Building
         Buildings with unique identifiers. A portfolio of one is fine.
-    weather : epsm.Weather or path
+    weather : epsm_core.Weather or path
         Annual weather for every building. A path is inspected once.
     assumptions : mapping of str to sequence of str, optional
         Assumptions behind authored buildings, by identifier, so they appear in
@@ -352,7 +352,7 @@ class Portfolio(Sequence):
             ``building_from_archetype``: ``footprint``, ``category``,
             ``construction_year``, ``storeys``, ``storey_height_m`` and optionally
             ``identifier``, ``atemp_m2``, ``heating`` and ``ventilation``.
-        weather : epsm.Weather or path
+        weather : epsm_core.Weather or path
             Annual weather for every building.
         **defaults
             Values used for every building that does not give its own, such as
@@ -385,7 +385,7 @@ class Portfolio(Sequence):
         stock : epsm_db.Stock or iterable of epsm_db.BuildingRecord
             A selection such as ``Database.stock(municipality=...)``, or records
             from ``stock.records()``.
-        weather : epsm.Weather or path
+        weather : epsm_core.Weather or path
             Annual weather for every building.
         detail : {'simple', 'record'}, optional
             ``'simple'`` extrudes each footprint by its storey count and applies

@@ -64,7 +64,7 @@ def test_height_gate_detects_silent_default_height_regression(record, monkeypatc
 def test_scene_gate_needs_no_database_engine_or_display(record, monkeypatch):
     import builtins
 
-    import epsm_core
+    import epsm_core.compiler
     import psycopg
 
     from epsm import Building
@@ -83,7 +83,7 @@ def test_scene_gate_needs_no_database_engine_or_display(record, monkeypatch):
 
     monkeypatch.setattr(builtins, "__import__", no_display)
     monkeypatch.setattr(psycopg, "connect", forbidden)
-    monkeypatch.setattr(epsm_core, "EnergyPlusCompiler", forbidden)
+    monkeypatch.setattr(epsm_core.compiler, "EnergyPlusCompiler", forbidden)
     scene = GATE.check_model_scene(building)
     assert scene["report"]["building_id"] == building.identifier
     assert scene["report"]["source_crs"] == "EPSG:3006"
