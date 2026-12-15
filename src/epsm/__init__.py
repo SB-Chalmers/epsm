@@ -18,9 +18,9 @@ from epsm_lca import (
     AnnualEnergy,
     AssessmentSettings,
     RenovationResult,
-    StageResult,
     assess_renovation,
 )
+from epsm_lca.renovation_result import StageResult
 
 from .archetypes import ArchetypeApplicationReport
 from .building import Building
