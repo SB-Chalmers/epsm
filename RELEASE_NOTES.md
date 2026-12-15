@@ -14,6 +14,11 @@ changes; self-draught buildings are unchanged. `Portfolio.from_archetypes`,
 `from_stock` and `epsm.sample()` use the same values in place of their earlier
 unsourced ones (FTX was 2.0 for every year), and a self-draught building gets its fan
 power from the ventilation measure that installs fans (#142, #138).
+## API reference
+
+The API reference is built from the docstrings with Sphinx (`docs/conf.py`, `docs/index.rst`,
+the new `docs` extra). Release verification builds it with `-W` and runs the docstring
+examples. See [docs/guide.md](docs/guide.md#api-reference) (#108).
 
 ## Portfolio, renovation packages and evaluate()
 

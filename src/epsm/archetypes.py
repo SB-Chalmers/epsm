@@ -396,14 +396,16 @@ def apply_archetype(
             if composed["airflow"].get("topology") == "S" and flow is not None:
                 area = building.load_reference_area_m2
                 if building.geometry is not None and area:
-                    composed["airflow"]["natural_exchange_ach"] = self_draught_exchange_ach(
-                        flow, area, building.geometry.conditioned_volume_m3
+                    composed["airflow"]["natural_exchange_ach"] = (
+                        self_draught_exchange_ach(
+                            flow, area, building.geometry.conditioned_volume_m3
+                        )
                     )
                     netted = ("hvac.airflow.natural_exchange_ach",)
                     if "mechanical_vent_fraction" in profile_airflow:
-                        composed["airflow"]["natural_exchange_fraction"] = profile_airflow[
-                            "mechanical_vent_fraction"
-                        ]
+                        composed["airflow"]["natural_exchange_fraction"] = (
+                            profile_airflow["mechanical_vent_fraction"]
+                        )
                         netted += ("hvac.airflow.natural_exchange_fraction",)
                 else:
                     assumptions.append(

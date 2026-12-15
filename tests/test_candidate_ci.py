@@ -27,7 +27,8 @@ def test_platform_workflow_parses_and_candidate_source_is_explicit():
         "check_study_platform.py" in step.get("run", "") for step in platform["steps"]
     )
     assert any(
-        "check_installed_workflows.py" in step.get("run", "") for step in platform["steps"]
+        "check_installed_workflows.py" in step.get("run", "")
+        for step in platform["steps"]
     )
     assert any(
         "check_installed_archetypes.py" in step.get("run", "")

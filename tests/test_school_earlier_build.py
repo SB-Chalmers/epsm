@@ -76,7 +76,9 @@ def test_office_before_2012_uses_office_se05(year):
 
 
 def test_office_switch_off_restores_earlier_behaviour():
-    out, receipt = _call(2008, kind="office", policy=lr.ModelPolicy(office_se06_earlier_build=False))
+    out, receipt = _call(
+        2008, kind="office", policy=lr.ModelPolicy(office_se06_earlier_build=False)
+    )
     assert out is False
     assert "office_earlier_build" not in receipt.identities
 
