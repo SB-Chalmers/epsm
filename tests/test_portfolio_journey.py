@@ -527,3 +527,35 @@ def test_cost_plot_stacks_its_parts(results):
         text.get_text() for legend in figure.legends for text in legend.get_texts()
     }
     assert "Energy" in labels
+
+
+def test_stock_records_can_become_detailed_record_models(weather, tmp_path):
+    pytest.importorskip("epsm_db")
+    from dataclasses import replace
+
+    from test_record_building import _record
+
+    records = [
+        replace(_record("multi_family", 1977, storeys=3), building_id="flat"),
+        replace(
+            _record("multi_family", 1977, pitched=True, storeys=2), building_id="attic"
+        ),
+        replace(_record("multi_family", 1977), building_id="broken", geometry=None),
+    ]
+    built = Portfolio.from_stock(
+        records, weather=weather, detail="record", heating="district_heat"
+    )
+    assert [b.identifier for b in built] == ["flat", "attic"]
+    assert built.skipped[0]["building"] == "broken" and built.skipped[0]["reason"]
+    notes = built.assumptions["flat"]
+    assert notes[0].startswith("Geometry and systems: record model of flat")
+    assert any(note.startswith("Fan power") for note in notes)
+    assert built.check().ready
+    rows = built.evaluate(
+        [RenovationPackage.standard("envelope")], factors=FACTORS, directory=tmp_path
+    ).rows
+    assert rows[0]["status"] == "complete"
+    assert rows[1]["delivered_kwh"] < rows[0]["delivered_kwh"]
+    assert set(rows[0]["delivered_by_carrier"]) == {"district_heat", "electricity"}
+    with pytest.raises(ValueError, match="detail is 'simple' or 'record'"):
+        Portfolio.from_stock(records, weather=weather, detail="full")
