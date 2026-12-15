@@ -135,6 +135,18 @@ def _catalogues():
     return catalogue, RenovationCatalogue.load(catalogue)
 
 
+@lru_cache(maxsize=1)
+def _rc_preparation_cache():
+    """One RC preparation cache per process, so worker processes each get their own.
+
+    RC keys its entries by weather checksum, settings and installed code, and
+    bounds the cache, so sharing it across buildings and evaluate() calls is safe.
+    """
+    from epsm_rc import PreparationCache
+
+    return PreparationCache()
+
+
 def _scenarios():
     try:
         from epsm_data.lifecycle import load_carrier_scenarios
@@ -651,12 +663,19 @@ def evaluate_building(building, plan):
         )
         plan = replace(plan, building_assumptions=noted)
 
+    reuse = {}
+    if plan.engine == "epsm_rc" and "preparation_cache" not in plan.engine_options:
+        # States and buildings share weather and solar preparation, which RC
+        # would otherwise parse again for every run.
+        reuse = {"preparation_cache": _rc_preparation_cache()}
+
     def simulate(state):
         return state.simulate(
             engine=plan.engine,
             weather=weather,
             directory=directory,
             **plan.engine_options,
+            **reuse,
         )
 
     try:

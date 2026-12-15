@@ -45,8 +45,20 @@ def identity(value):
     return hashlib.sha256(encode(value).encode()).hexdigest()
 
 
+_IMMUTABLE = (str, int, float, bool, type(None))
+
+
 class _FrozenJSON:
-    __slots__ = ("_json",)
+    """Read-only object stored as one canonical JSON text.
+
+    Reading a field decodes the text once per object and keeps the decoded
+    values private: an immutable value is returned as it is, any other value
+    as a fresh copy decoded from its own cached JSON, so callers can never
+    change the stored result. Without this cache every attribute access
+    decoded the whole object, hourly arrays included.
+    """
+
+    __slots__ = ("_json", "_cache")
 
     def __setattr__(self, name, value):
         if name == "_json":
@@ -56,6 +68,32 @@ class _FrozenJSON:
                 object.__setattr__(self, name, value)
                 return
         raise AttributeError("Saved calculation results are read-only")
+
+    def __getstate__(self):
+        return {"_json": self._json}
+
+    def __setstate__(self, state):
+        object.__setattr__(self, "_json", state["_json"])
+
+    def _fields(self):
+        try:
+            return object.__getattribute__(self, "_cache")
+        except AttributeError:
+            cache = (json.loads(self._json), {})
+            object.__setattr__(self, "_cache", cache)
+            return cache
+
+    def _field(self, name):
+        """Return one stored field as a detached value; AttributeError if absent."""
+        data, encoded = self._fields()
+        if name not in data:
+            raise AttributeError(name)
+        value = data[name]
+        if isinstance(value, _IMMUTABLE):
+            return value
+        if name not in encoded:
+            encoded[name] = json.dumps(value, separators=(",", ":"), allow_nan=False)
+        return json.loads(encoded[name])
 
 
 class EnergyResult(_FrozenJSON):
@@ -104,10 +142,9 @@ class EnergyResult(_FrozenJSON):
         return cls(**data)
 
     def __getattr__(self, name):
-        data = self.to_dict()
-        if name in data:
-            return data[name]
-        raise AttributeError(name)
+        if name.startswith("__"):
+            raise AttributeError(name)
+        return self._field(name)
 
     @property
     def complete(self):
@@ -217,16 +254,24 @@ class Evaluation(_FrozenJSON):
         return cls.from_dict(load_evaluation_bundle(directory))
 
     def __getattr__(self, name):
-        data = self.to_dict()
-        if name == "energy":
-            return EnergyResult.from_dict(data[name])
-        if name == "lca":
-            from epsm_lca import LCAResult
+        if name.startswith("__"):
+            raise AttributeError(name)
+        if name in ("energy", "lca"):
+            # Both are immutable result objects, so one instance per evaluation
+            # is shared instead of being rebuilt on every access.
+            data, encoded = self._fields()
+            if name not in data:
+                raise AttributeError(name)
+            key = f"<{name}>"
+            if key not in encoded:
+                if name == "energy":
+                    encoded[key] = EnergyResult.from_dict(data[name])
+                else:
+                    from epsm_lca import LCAResult
 
-            return LCAResult.from_dict(data[name])
-        if name in data:
-            return data[name]
-        raise AttributeError(name)
+                    encoded[key] = LCAResult.from_dict(data[name])
+            return encoded[key]
+        return self._field(name)
 
     def summary(self):
         """Inspect identities, energy boundary and assessment requirements."""
