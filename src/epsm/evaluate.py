@@ -943,9 +943,14 @@ def evaluate(
     packages = tuple(packages)
     for package in packages:
         if not isinstance(package, (RenovationPackage, StagedPackage)):
+            hint = (
+                f"; for a ready-made package write epsm.RenovationPackage.standard({package!r})"
+                if isinstance(package, str)
+                else ""
+            )
             raise TypeError(
                 "packages are RenovationPackage or StagedPackage objects, "
-                f"not {type(package).__name__}"
+                f"not {type(package).__name__}{hint}"
             )
     names = [package.name for package in packages]
     if len(set(names)) != len(names) or BASELINE in names:

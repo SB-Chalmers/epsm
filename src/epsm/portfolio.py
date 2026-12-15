@@ -309,10 +309,17 @@ class Portfolio(Sequence):
     CheckReport(3 of 3 buildings ready for epsm_rc; next: portfolio.evaluate([package, ...]))
     """
 
-    def __init__(self, buildings, *, weather, assumptions=None):
+    def __init__(self, buildings, *, weather=None, assumptions=None):
         from epsm_core import Weather
 
         from .building import Building
+
+        if weather is None:
+            raise TypeError(
+                "A portfolio needs weather: pass weather='path/to/file.epw' or an "
+                "epsm_core.Weather. epsm.sample().weather is a ready file, and "
+                "smhi2epw.get_weather builds one for a Swedish site."
+            )
 
         if isinstance(buildings, Building):
             buildings = [buildings]

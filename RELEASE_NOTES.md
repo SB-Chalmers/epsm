@@ -2,6 +2,14 @@
 
 Changes on `dev` since 0.8.0rc1. Physical model inputs are unchanged unless a section says otherwise.
 
+## First steps are easier to find
+
+`help(epsm)` shows the first steps, from `epsm.sample()` to `results.table()`. The API
+reference now documents `PortfolioResults` and `RenovationPackage.standard`. Two common
+mistakes say how to fix them: a `Portfolio` without weather names the ways to get a
+weather file, and a package given as text, such as `evaluate(["envelope"])`, points to
+`epsm.RenovationPackage.standard("envelope")` (#213).
+
 ## Boverket energy class per result
 
 `EnergyResult.energy_class(building_type, municipality_code=...)` gives Boverket's

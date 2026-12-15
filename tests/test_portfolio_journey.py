@@ -763,3 +763,15 @@ def test_rows_on_a_public_fallback_factor_say_so_until_the_epd_is_fetched(
     )
     assert "fallback climate factors" not in rows[0]["limits"]
     assert ("fallback climate factors" in rows[1]["limits"]) == on_fallback
+
+
+def test_common_first_mistakes_say_how_to_fix_them(portfolio):
+    import epsm
+
+    assert "epsm.sample()" in epsm.__doc__ and "portfolio.evaluate" in epsm.__doc__
+    with pytest.raises(TypeError, match=r"needs weather.*epsm\.sample\(\)\.weather"):
+        Portfolio(portfolio.buildings)
+    with pytest.raises(TypeError, match=r"RenovationPackage\.standard\('envelope'\)"):
+        portfolio.evaluate(["envelope"])
+    with pytest.raises(ValueError, match="choose one of deep, envelope"):
+        RenovationPackage.standard("nope")
