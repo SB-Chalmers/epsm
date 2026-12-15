@@ -3,12 +3,14 @@ from importlib.resources import files
 
 import numpy as np
 import pytest
-from epsm_core import HVACSystem, Weather
+from epsm_core import Weather
+from epsm_core.building import HVACSystem
 from epsm_core.results import SimulationResult
 from epsm_core.specs import DeliverySpec, HeatingDeliverySpec
 from epsm_core.weather import hourly_axis
-from epsm_data import ConstructionOperation, EnvironmentalFactor, RenovationMeasure
+from epsm_data import EnvironmentalFactor, RenovationMeasure
 from epsm_data.domain import BuildingElement as Role
+from epsm_data.renovation import ConstructionOperation
 from epsm_lca import AssessmentSettings
 
 from epsm import Building

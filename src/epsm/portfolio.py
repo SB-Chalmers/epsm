@@ -42,7 +42,7 @@ def _sector(azimuth_deg):
 
 def _delivery(heating, ventilation, year, assumptions):
     from epsm_core.specs import DeliverySpec, HeatingDeliverySpec
-    from epsm_data import ventilation_fan_power
+    from epsm_data.templates import ventilation_fan_power
 
     sourced = ventilation_fan_power(ventilation, year=year)
     fans = None if sourced is None else sourced.w_per_l_s
@@ -142,7 +142,7 @@ def building_from_archetype(
     are modelling choices for a quick study, not measured facts about the
     building. Use ``epsm.record_assembly`` for the full record route.
     """
-    from epsm_core import FacadeOverride, FacadeSpec
+    from epsm_core.specs import FacadeOverride, FacadeSpec
     from epsm_data.templates import facade_assumptions
 
     from .building import Building

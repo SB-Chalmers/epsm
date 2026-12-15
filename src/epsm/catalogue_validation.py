@@ -2,7 +2,7 @@
 
 import math
 
-from epsm_data import validate_nominal_handover
+from epsm_data.catalogue import validate_nominal_handover
 
 
 def validate_native_handover(bundle):

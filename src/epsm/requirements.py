@@ -109,7 +109,7 @@ def output_capabilities(
         Free-text EnergyPlus requests remain unverified by their owner.
     """
     if engine == "energyplus":
-        from epsm_core import output_capabilities as owner_outputs
+        from epsm_core.outputs import output_capabilities as owner_outputs
 
         catalogue = owner_outputs(building, weather=weather, settings=settings)
     elif engine == "epsm_rc":
@@ -225,7 +225,8 @@ def preflight(
         and effective owner settings where available. LCA input diagnostics do
         not assert that an assessment has already been calculated.
     """
-    from epsm_core import Building, CompilerSettings, Weather
+    from epsm_core import Building, Weather
+    from epsm_core.settings import CompilerSettings
 
     requirements = output_requirements(outputs)
     diagnostics = []
@@ -271,7 +272,7 @@ def preflight(
             )
             effective = settings.model_dump(mode="json")
             if energyplus is not None:
-                from epsm_core import EnergyPlusCompiler
+                from epsm_core.compiler import EnergyPlusCompiler
 
                 EnergyPlusCompiler(energyplus, settings=settings)
         except (TypeError, ValueError) as error:

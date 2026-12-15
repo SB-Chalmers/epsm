@@ -7,15 +7,11 @@ Building inputs, heating efficiency, fan power, removal factors and carrier
 climate factors are assumptions. They are not measured building evidence.
 """
 
-from epsm_core import HVACSystem
+from epsm_core.building import HVACSystem
 from epsm_core.specs import DeliverySpec, HeatingDeliverySpec
-from epsm_data import (
-    Catalogue,
-    ConstructionOperation,
-    EnvironmentalFactor,
-    RenovationMeasure,
-)
+from epsm_data import Catalogue, EnvironmentalFactor, RenovationMeasure
 from epsm_data.domain import BuildingElement as Role
+from epsm_data.renovation import ConstructionOperation
 from epsm_lca import AssessmentSettings
 
 from epsm import Building

@@ -5,7 +5,8 @@ from copy import deepcopy
 import pytest
 from epsm_core import Footprint
 from epsm_core.specs import ConstructionSpec
-from epsm_data import Catalogue, validate_nominal_handover
+from epsm_data import Catalogue
+from epsm_data.catalogue import validate_nominal_handover
 from epsm_data.domain import BuildingElement as Role
 
 from epsm import Building

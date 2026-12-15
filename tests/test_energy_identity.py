@@ -3,6 +3,7 @@
 # Fixtures are shared with the public simulation tests.
 # ruff: noqa: F811
 
+import importlib
 from copy import deepcopy
 
 import numpy as np
@@ -75,7 +76,9 @@ def test_conflicting_raw_identity_is_rejected(weather, field, value):
 def test_public_simulation_and_bundle_retain_actual_identity(
     tmp_path, weather, monkeypatch, engine_name, controlled_runtime
 ):
-    module = __import__("epsm_core" if engine_name == "energyplus" else "epsm_rc")
+    module = importlib.import_module(
+        "epsm_core.building_adapter" if engine_name == "energyplus" else "epsm_rc"
+    )
     monkeypatch.setattr(
         module,
         "run_building" if engine_name == "energyplus" else "simulate_building",
@@ -152,10 +155,10 @@ def test_conflicting_cached_identity_is_not_relabelled(tmp_path, weather, engine
 def test_conflicting_raw_snapshot_is_rejected(
     tmp_path, weather, monkeypatch, controlled_runtime
 ):
-    import epsm_core
+    import epsm_core.building_adapter
 
     monkeypatch.setattr(
-        epsm_core,
+        epsm_core.building_adapter,
         "run_building",
         lambda *args, **kwargs: raw_result({"building_snapshot_id": "wrong"}),
     )

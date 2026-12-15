@@ -193,7 +193,7 @@ def test_clipped_neighbour_has_no_short_edges():
 
 def test_simulate_turns_on_context_shadow_retry(monkeypatch):
     """EPSMBuilding.simulate asks Core for the context-shadow retry unless told otherwise."""
-    import epsm_core
+    import epsm_core.runner
 
     from epsm.record_assembly import EPSMBuilding
 
@@ -207,7 +207,7 @@ def test_simulate_turns_on_context_shadow_retry(monkeypatch):
             seen.update(kwargs)
             return SimpleNamespace(scalars={})
 
-    monkeypatch.setattr(epsm_core, "EnergyPlusRunner", Runner)
+    monkeypatch.setattr(epsm_core.runner, "EnergyPlusRunner", Runner)
     building = object.__new__(EPSMBuilding)
     building.__dict__["spec"] = None
     assert "wall_seconds" in EPSMBuilding.simulate(building, "run").scalars

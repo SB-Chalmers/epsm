@@ -91,7 +91,7 @@ class RenovationPackage:
         - a list of alternative candidate IDs, preferred first, for measures
           that depend on the building (attic insulation, or roof boards on a
           compact roof);
-        - a loaded ``epsm_data.RenovationCandidate``;
+        - a loaded ``epsm_data.renovation.RenovationCandidate``;
         - an authored ``epsm_data.RenovationMeasure``.
     description : str, optional
         One sentence on what the package does.

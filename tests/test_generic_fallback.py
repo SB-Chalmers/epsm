@@ -3,8 +3,8 @@
 import json
 
 import pytest
-from epsm_data import (
-    Catalogue,
+from epsm_data import Catalogue
+from epsm_data.catalogue import (
     archetype_from_dict,
     archetype_to_dict,
     validate_nominal_handover,

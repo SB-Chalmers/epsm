@@ -118,7 +118,8 @@ def test_evaluation_preserves_weather_quality_and_material_history(
 ):
     from dataclasses import replace
 
-    from epsm_core import Equipment, Weather
+    from epsm_core import Weather
+    from epsm_core.building import Equipment
     from test_platform import assessment, replacement
 
     receipt = {

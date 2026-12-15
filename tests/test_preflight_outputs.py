@@ -100,13 +100,13 @@ def test_optional_missing_signal_is_warning_and_zone_aggregate_does_not_match():
 
 
 def test_explicit_energyplus_executable_is_checked_through_core(monkeypatch):
-    import epsm_core
+    import epsm_core.compiler
 
     from epsm.requirements import preflight
 
     checked = []
     monkeypatch.setattr(
-        epsm_core,
+        epsm_core.compiler,
         "EnergyPlusCompiler",
         lambda executable, **kwargs: checked.append(executable),
     )
@@ -199,7 +199,7 @@ def test_exact_core_zone_key_is_supported_but_invented_key_is_not():
 
 
 def test_configured_free_text_native_variable_is_not_a_verified_study_output():
-    from epsm_core import CompilerSettings, HourlyOutputRequest
+    from epsm_core.settings import CompilerSettings, HourlyOutputRequest
 
     from epsm.requirements import preflight
 
@@ -225,7 +225,7 @@ def test_configured_free_text_native_variable_is_not_a_verified_study_output():
 
 
 def test_unknown_additional_compiler_output_cannot_hide_behind_known_heating_requirement():
-    from epsm_core import CompilerSettings, HourlyOutputRequest
+    from epsm_core.settings import CompilerSettings, HourlyOutputRequest
 
     from epsm.requirements import preflight
 

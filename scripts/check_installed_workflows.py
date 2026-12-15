@@ -209,7 +209,8 @@ def _run_plan(
 
 def run_cases(directory, energyplus):
     """Run two grid rows and six Jansen rows for each engine using fixed teaching inputs."""
-    from epsm_core import CompilerSettings, HourlyOutputRequest, Weather
+    from epsm_core import Weather
+    from epsm_core.settings import CompilerSettings, HourlyOutputRequest
     from epsm_workflows.design import Parameter, grid, sensitivity_design
 
     # This checkout's example fixture imports only installed scientific packages.

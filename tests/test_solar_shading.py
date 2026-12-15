@@ -15,7 +15,7 @@ from epsm._solar_shading import (
 
 
 def _profile_values(use):
-    from epsm_data import select_operating_profile
+    from epsm_data.profiles import select_operating_profile
 
     return select_operating_profile(use).values
 

@@ -5,15 +5,10 @@
 import json
 
 import pytest
-from epsm_core import SourceRecord
-from epsm_data import (
-    Archetype,
-    ConstructionSet,
-    EnvelopePerformance,
-    HVACTemplate,
-    OperatingProfile,
-)
+from epsm_core.specs import SourceRecord
+from epsm_data import Archetype, ConstructionSet, HVACTemplate, OperatingProfile
 from epsm_data.domain import BuildingElement as Role
+from epsm_data.domain import EnvelopePerformance
 from test_platform import engine, reference, replacement, weather  # noqa: F401
 
 from epsm import Building
@@ -64,7 +59,7 @@ def test_replace_preserves_geometry_openings_and_uncovered_assignments():
 
 
 def test_fill_retains_effective_choices_and_ignores_unused_calendar_requirement():
-    from epsm_data import select_operating_profile
+    from epsm_data.profiles import select_operating_profile
 
     b = reference()
     before = b.snapshot()
@@ -397,7 +392,7 @@ def test_incomplete_authoring_on_geometry_is_partial_without_system_guesses():
 
 
 def test_template_equipment_patch_preserves_identity_and_sources_by_resolved_order():
-    from epsm_core import Equipment
+    from epsm_core.building import Equipment
 
     b = reference()
     b.hvac = b.hvac.with_changes(
@@ -429,7 +424,7 @@ def test_template_equipment_patch_preserves_identity_and_sources_by_resolved_ord
 
 
 def test_nested_airflow_schedule_sources_follow_template_precedence():
-    from epsm_data import load_operating_profile
+    from epsm_data.profiles import load_operating_profile
 
     b = reference()
     template = HVACTemplate(
@@ -456,7 +451,7 @@ def test_nested_airflow_schedule_sources_follow_template_precedence():
 
 
 def test_template_schedule_replacement_discards_stale_calendar_sources():
-    from epsm_core import ScheduleSpec
+    from epsm_core.specs import ScheduleSpec
 
     b = reference()
     b.hvac = b.hvac.with_changes(

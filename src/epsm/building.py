@@ -317,7 +317,7 @@ class Building(CoreBuilding):
         if energy_data is None:
             started = time.perf_counter()
             if engine == "energyplus":
-                from epsm_core import run_building
+                from epsm_core.building_adapter import run_building
 
                 limit = (
                     {}

@@ -3,7 +3,8 @@
 from types import SimpleNamespace
 
 import pytest
-from epsm_core import Footprint, GeometrySpec
+from epsm_core import Footprint
+from epsm_core.specs import GeometrySpec
 from epsm_db.records import Receipt
 
 from epsm import Building
