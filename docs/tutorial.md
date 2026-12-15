@@ -103,6 +103,9 @@ print(portfolio.skipped)  # records that could not become a building, with the r
 basements, the EPC's Atemp, ventilation and heating carrier, and lists what it
 still had to assume. `detail="simple"` treats each record like a footprint with
 an archetype. See [the record route](guide.md#buildings-from-database-records-record-route).
+[Select buildings for a study](https://github.com/SB-Chalmers/epsm_db/blob/dev/docs/multi_building_selection.md)
+covers pinning a snapshot, choosing an area, checking coverage and what to
+record for the paper trail.
 
 The rest of the tutorial uses the sample.
 
@@ -330,6 +333,10 @@ baseline, use the `PackageComparison` protocol in EPSM Studies. See
 - [How far can I trust this?](trust.md): status, coverage and assumptions.
 - [How the results were checked](validation.md): RC against EnergyPlus, weather,
   archetypes, sourced and assumed inputs, and costs.
+- [Using EPSM Data in a study](https://github.com/SB-Chalmers/epsm_data/blob/dev/docs/using-data-in-a-study.md):
+  archetypes, measures and packages, sourced and assumed values, the cost model
+  and its calibration status, EPD values and fallbacks, and opt-ins such as
+  measured office gains and stacked zoning.
 - [Sample dataset](sample-dataset.md): what is in it and where it comes from.
 - [Worked notebooks](../examples/README.md): geometry, archetypes, materials and
   measured energy.
