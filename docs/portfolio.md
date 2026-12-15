@@ -115,5 +115,5 @@ on a package row cover the whole period for the pathway up to that stage, so the
 last stage of a staged package is the one to compare with other packages.
 Savings and paybacks compare with the baseline.
 
-Every row also says how far it can be trusted. See
-[How far can I trust this?](trust.md).
+Every row also says how far it can be trusted, and names its known limits in the
+`limits` column and under each table. See [How far can I trust this?](trust.md).

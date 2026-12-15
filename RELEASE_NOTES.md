@@ -40,6 +40,14 @@ and wheel, checks them with twine and that the tag names the package version, an
 publishes them to PyPI by trusted publishing (GitHub environment `pypi`, no stored token).
 (#111)
 
+## Results name their known limits
+
+Each `evaluate()` row has a `limits` column: `uncalibrated costs`, `one-year Kiva
+ground` (EnergyPlus rows) and `proxy climate factors`, where they apply. The results
+printout names them, `results.table()` explains them in a line each under the table
+and points to `docs/validation.md`, and `results.limits` returns the texts. The
+column is in every export (#187).
+
 ## Baselines replace what they keep, and removal work has a price
 
 `evaluate()` now counts the like-for-like replacement of the existing windows, heat

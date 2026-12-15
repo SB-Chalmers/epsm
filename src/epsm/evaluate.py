@@ -309,6 +309,7 @@ def _empty_row(building, package, stage, stage_name, year, plan, **values):
         cost_payback_years=None,
         currency=plan.currency,
         coverage={},
+        limits=(),
         missing=(),
         not_applicable=(),
         assumptions=(),
@@ -381,6 +382,8 @@ def _assess(final, evaluations, plan, stage_years, found=None):
     )
     notes += more
     pathway = assess_pathway(final, settings, cost_settings, energy=energy)
+    proxies = _proxy_steps(pathway.carbon)
+    unfitted = _cost_model_is_uncalibrated()
     running = {o.step: o for o in pathway.cost.operating}
     settings_id = identity(
         dict(
@@ -451,6 +454,21 @@ def _assess(final, evaluations, plan, stage_years, found=None):
                 global_cost=row.cost["global_cost"],
                 cost_payback_years=row.cost["discounted_payback_years"],
                 coverage=covered,
+                limits=tuple(
+                    name
+                    for name, applies in (
+                        (
+                            "uncalibrated costs",
+                            unfitted
+                            and (
+                                row.cost["investment"]
+                                or row.cost["replacement_present_value"]
+                            ),
+                        ),
+                        ("proxy climate factors", any(s <= step for s in proxies)),
+                    )
+                    if applies
+                ),
                 missing=tuple(dict.fromkeys(missing)),
                 assumptions=tuple(notes),
                 settings_id=settings_id,
@@ -472,6 +490,27 @@ EQUIPMENT_KINDS = {
 }
 #: Catalogue measure whose price stands for replacing an existing window like for like.
 WINDOW_REPLACEMENT = "replace_window.u_1_22"
+
+
+def _proxy_steps(carbon):
+    """Steps whose material or replacement impact uses a proxy climate factor."""
+    steps = set()
+    for record in carbon.coverage():
+        for part in ("material", "replacement"):
+            kinds = record.get("sources", {}).get(part, {}).get("by_source_kind", {})
+            if kinds.get("proxy"):
+                steps.add(record["step"])
+    return steps
+
+
+@lru_cache(maxsize=1)
+def _cost_model_is_uncalibrated():
+    """Whether Data's cost model still has its unfitted calibration factors."""
+    try:
+        from epsm_data.renovation import load_cost_model
+    except ImportError:
+        return False
+    return load_cost_model().fitted_to is None
 
 
 def _existing_components(found, plan):
@@ -602,6 +641,8 @@ def _finish(row, plan, building, evaluations):
             )
         )
     )
+    if plan.engine == "energyplus" and row["delivered_kwh"] is not None:
+        row["limits"] = ("one-year Kiva ground", *row["limits"])
     row["provenance_id"] = identity(
         dict(
             building=building.identifier,

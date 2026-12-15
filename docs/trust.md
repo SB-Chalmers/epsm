@@ -51,6 +51,20 @@ documentation). Supply your own catalogue with `evaluate(..., renovations=...)`,
 limit what is counted with `assessment={...}`; the row then states the narrower
 scope.
 
+## Known limits
+
+A row can be complete and still have a documented weakness. The `limits` column
+names the ones that apply, and `results.table()` lists them under the table:
+
+| Limit | Meaning |
+|---|---|
+| `uncalibrated costs` | Investment and replacement costs come from public example prices and a cost model whose calibration factors are still 1.0. Compare packages with them; do not read them as quotes |
+| `one-year Kiva ground` | EnergyPlus heating is about 3 % above its settled value on average (0 to 7 %), because the Kiva ground has not settled in a one-year run. RC rows do not carry it |
+| `proxy climate factors` | Part of the material or replacement impact uses a proxy factor, such as the heat pump unit's value per kW |
+
+`results.limits` gives the same texts as a dictionary. The evidence for each is in
+[How the results were checked](validation.md).
+
 ## Assumptions
 
 The `assumptions` column lists what was assumed for the row:
