@@ -312,6 +312,17 @@ detailed = portfolio.evaluate(
 [How far can I trust this?](trust.md#engines) explains how far the two engines
 agree.
 
+## Many buildings
+
+For hundreds of buildings, runs that must resume after a stop, or a study on
+Vera, run the same packages with `evaluate_portfolio` in EPSM Workflows. It
+gives the same results object, so everything above applies. See
+[Package studies at scale](https://github.com/SB-Chalmers/epsm_workflows/blob/dev/docs/package-studies-at-scale.md).
+To state a research question once, with its packages and every choice that
+changes the answer, and to compare packages per m² against each building's
+baseline, use the `PackageComparison` protocol in EPSM Studies. See
+[Comparing renovation packages](https://github.com/SB-Chalmers/epsm_studies/blob/dev/docs/package-comparison.md).
+
 ## Where next
 
 - [Buildings, packages and results](portfolio.md): every option of `evaluate()`
