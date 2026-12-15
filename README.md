@@ -14,6 +14,21 @@ inputs, assumptions and results available for inspection.
 **[Explore the EPSM platform →](docs/platform.md)**
 <!-- /EPSM introduction -->
 
+## Start here
+
+New to EPSM? Three steps take you from nothing to a renovation comparison you can
+read:
+
+1. **Install** EPSM and its packages ([Getting started](#getting-started)).
+2. **Get the sample**: three open Gothenburg buildings and their weather
+   ([sample dataset](docs/sample-dataset.md)).
+3. **Follow the [tutorial](docs/tutorial.md)**: check the buildings, evaluate
+   renovation packages, read energy, climate and cost results, and see what each
+   number rests on. Its examples run as a test.
+
+The tutorial ends with links to the guide for each package: weather, building
+data, the building database, running at scale and looking at results in 3D.
+
 [![CI](https://img.shields.io/badge/CI-GitHub_Actions-2088FF?logo=githubactions&logoColor=white)](https://github.com/SB-Chalmers/epsm/actions/workflows/ci.yml) [![Releases](https://img.shields.io/badge/releases-GitHub-181717?logo=github&logoColor=white)](https://github.com/SB-Chalmers/epsm/releases) [![Issues](https://img.shields.io/badge/issues-GitHub-181717?logo=github&logoColor=white)](https://github.com/SB-Chalmers/epsm/issues)
 
 ## From building inputs to renovation choices
@@ -68,8 +83,8 @@ your machine. EnergyPlus simulations need a separate EnergyPlus installation.
 
 ## Documentation
 
+- [Tutorial: from buildings to a renovation decision](docs/tutorial.md) (start here)
 - [Detailed guide and shared development environment](docs/guide.md)
-- [Tutorial: from buildings to a renovation decision](docs/tutorial.md)
 - [Buildings, packages and results](docs/portfolio.md)
 - [How far can I trust this?](docs/trust.md)
 - [How the results were checked](docs/validation.md)
@@ -78,6 +93,15 @@ your machine. EnergyPlus simulations need a separate EnergyPlus installation.
 - [Platform and package overview](docs/platform.md)
 - [Compatibility and verification](docs/platform-compatibility.md)
 - [Release notes](RELEASE_NOTES.md)
+
+Researcher guides in the other packages:
+[weather](https://github.com/SB-Chalmers/smhi2epw/blob/dev/docs/weather-for-a-study.md),
+[building data](https://github.com/SB-Chalmers/epsm_data/blob/dev/docs/using-data-in-a-study.md),
+[selecting buildings from the database](https://github.com/SB-Chalmers/epsm_db/blob/dev/docs/multi_building_selection.md),
+[staged renovation in Core](https://github.com/SB-Chalmers/epsm_core/blob/dev/docs/staged-renovation.md),
+[package studies at scale](https://github.com/SB-Chalmers/epsm_workflows/blob/dev/docs/package-studies-at-scale.md),
+[comparing packages as a study](https://github.com/SB-Chalmers/epsm_studies/blob/dev/docs/package-comparison.md) and
+[looking at results in 3D](https://github.com/SB-Chalmers/epsm_viewer/blob/dev/docs/view-a-building.md).
 
 <details>
 <summary>Tested package combination</summary>
