@@ -7,53 +7,53 @@
   ],
   "packages": {
     "epsm": {
-      "version": "0.5.1",
+      "version": "0.8.0rc1",
       "revision": "self",
       "role": "scientific"
     },
     "epsm_data": {
-      "version": "0.7.0",
-      "revision": "b38d079fadc207026d40006f971a736359b6ea71",
+      "version": "0.9.0rc2",
+      "revision": "2dcdeb35e3fe7545968e8d9828f5f7fc45f27db9",
       "role": "scientific"
     },
     "epsm_core": {
-      "version": "0.9.1",
-      "revision": "abab042f0afb5a6d565d6a073cc57e1d6209d83a",
+      "version": "0.11.0",
+      "revision": "b584aed944e2cd1115f5eb664247382667ce025f",
       "role": "scientific"
     },
     "epsm_rc": {
-      "version": "0.11.0",
-      "revision": "dcb47ba9e8a5ce8919e84017822d7f2d7e55af00",
+      "version": "0.13.0",
+      "revision": "d29decbd4e61cd0e9bd488e4e2cc9bf2322f7192",
       "role": "scientific"
     },
     "epsm_lca": {
-      "version": "0.4.0",
-      "revision": "62e78df8cca8e11a3bb87effb6501ab055867fe0",
+      "version": "0.5.0",
+      "revision": "097846b632826f8e57bddc01da09066610c82676",
       "role": "scientific"
     },
     "epsm_db": {
-      "version": "0.5.0",
-      "revision": "7a469cfff4bebb62dff270882ad9d94c93c14a70",
+      "version": "0.6.1",
+      "revision": "25798791ea49f9d0063beb6b4482abfa7375b535",
       "role": "scientific"
     },
     "epsm_workflows": {
-      "version": "0.5.0",
-      "revision": "1ea589e27728345b0c5ade866f6f4398d1f17db9",
+      "version": "0.6.2",
+      "revision": "d2022ae90da6640c6adf5e009731cd7caea5b21f",
       "role": "scientific"
     },
     "epsm_studies": {
-      "version": "0.5.0",
-      "revision": "6bccba1a5195002beeb23573172ae3ccedc6368b",
+      "version": "0.5.1",
+      "revision": "3915d8fb23d60a772aca63acc578a409c7660a06",
       "role": "scientific"
     },
     "smhi2epw": {
-      "version": "1.3.0",
-      "revision": "6792b2a4d1bc6a7bdcd1bd77b35dd0ff704f2b29",
+      "version": "1.4.0",
+      "revision": "89ec01a9a7f9e6e11c68c187ee8adadc54d9c649",
       "role": "scientific"
     },
     "epsm_viewer": {
       "version": "0.1.0",
-      "revision": "f2c847b9cd44280b7cf21803acfefa6e49e78b1b",
+      "revision": "8a8d5d2fcdcf6d7f9e87a1ac459ca7feda06ca40",
       "role": "display"
     }
   }
