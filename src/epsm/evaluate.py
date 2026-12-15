@@ -383,6 +383,7 @@ def _assess(final, evaluations, plan, stage_years, found=None):
     notes += more
     pathway = assess_pathway(final, settings, cost_settings, energy=energy)
     proxies = _proxy_steps(pathway.carbon)
+    fallbacks = _fallback_steps(pathway.carbon, catalogue, renovations)
     unfitted = _cost_model_is_uncalibrated()
     running = {o.step: o for o in pathway.cost.operating}
     settings_id = identity(
@@ -466,6 +467,10 @@ def _assess(final, evaluations, plan, stage_years, found=None):
                             ),
                         ),
                         ("proxy climate factors", any(s <= step for s in proxies)),
+                        (
+                            "fallback climate factors",
+                            any(s <= step for s in fallbacks),
+                        ),
                     )
                     if applies
                 ),
@@ -501,6 +506,37 @@ def _proxy_steps(carbon):
             if kinds.get("proxy"):
                 steps.add(record["step"])
     return steps
+
+
+def _fallback_sources(catalogue, renovations):
+    """Factor sources of the references that stand on a public fallback value.
+
+    Data fills an EPD-based reference with a public value until the EPD is
+    fetched on this machine, and says "fallback" in the reference's name while
+    it does. LCA writes a factor's source as ``identifier | method | url``.
+    """
+    references = list(getattr(catalogue, "carbon_references", {}).values())
+    for candidate in renovations:
+        references += [p.carbon_reference for p in candidate.products]
+    return {
+        f"{r.identifier} | {r.method} | "
+        for r in references
+        if r is not None and "fallback" in (r.name or "").lower()
+    }
+
+
+def _fallback_steps(carbon, catalogue, renovations):
+    """Steps with a material or replacement impact from a public fallback factor."""
+    sources = tuple(_fallback_sources(catalogue, renovations))
+    if not sources:
+        return set()
+    data = carbon.to_dict()
+    return {
+        step["step"]
+        for step in (data["baseline"], *data["stages"])
+        for record in step["contributions"]
+        if str(record.get("source", "")).startswith(sources)
+    }
 
 
 @lru_cache(maxsize=1)

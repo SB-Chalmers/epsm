@@ -43,7 +43,8 @@ publishes them to PyPI by trusted publishing (GitHub environment `pypi`, no stor
 ## Results name their known limits
 
 Each `evaluate()` row has a `limits` column: `uncalibrated costs`, `one-year Kiva
-ground` (EnergyPlus rows) and `proxy climate factors`, where they apply. The results
+ground` (EnergyPlus rows), `proxy climate factors` and `fallback climate factors`
+(a public value stands in for an EPD that is not fetched yet, #193), where they apply. The results
 printout names them, `results.table()` explains them in a line each under the table
 and points to `docs/validation.md`, and `results.limits` returns the texts. The
 column is in every export (#187).

@@ -81,6 +81,11 @@ LIMITS = {
         "some products, such as the heat pump unit, use a proxy climate factor",
         ("summary", "carbon"),
     ),
+    "fallback climate factors": (
+        "a product's EPD values are not on this machine, so a public fallback factor "
+        "is used; fetch them with `epsm-catalogue --epd-fetch all`",
+        ("summary", "carbon"),
+    ),
 }
 _LIMITS_SOURCE = "docs/validation.md"
 _COVERAGE = tuple(
