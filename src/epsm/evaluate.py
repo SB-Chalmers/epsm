@@ -171,7 +171,7 @@ def _from_scenario(quantity, scenario, start_year, years, wrap):
 def _carrier_factors(factors, start_year, years):
     """B6 climate factors by carrier from a mapping, a scenario name or Data's default."""
     from epsm_data import EnvironmentalFactor
-    from epsm_lca import FactorTrajectory
+    from epsm_lca.profiles import FactorTrajectory
 
     def wrap(series, source):
         if len(set(series)) == 1:
@@ -194,7 +194,7 @@ def _carrier_factors(factors, start_year, years):
 
 def _carrier_prices(prices, currency, start_year, years):
     """Energy prices by carrier from a mapping, a scenario name or Data's default."""
-    from epsm_lca import FactorProfile, FactorTrajectory
+    from epsm_lca.profiles import FactorProfile, FactorTrajectory
 
     unit = f"{currency}/kWh"
 
@@ -248,6 +248,7 @@ class Plan:
     prices: object = None
     currency: str = "SEK"
     discount_rate: float = 0.03
+    price_year: int | None = None
     replacements: bool = True
     design_outdoor_temperature_c: float | None = None
     directory: str | None = None
@@ -351,6 +352,7 @@ def _assess(final, evaluations, plan, stage_years):
     cost_settings = CostSettings.from_catalogue(
         renovations,
         currency=plan.currency,
+        price_year=plan.price_year,
         carrier_prices=prices,
         discount_rate=plan.discount_rate,
         flat_profile_for_annual_energy=True,
@@ -670,6 +672,7 @@ def evaluate(
     prices=None,
     factors=None,
     discount_rate=0.03,
+    price_year=None,
     workers=1,
     replacements=True,
     currency="SEK",
@@ -741,6 +744,9 @@ def evaluate(
             f"Design outdoor temperature {design_outdoor_temperature_c} °C for heat-pump "
             "sizing: the lowest daily mean in the weather file, not the site's DVUT"
         )
+    price_year, note = _price_year(price_year)
+    if note:
+        shared.append(note)
     plan = Plan(
         packages=packages,
         engine=key,
@@ -753,6 +759,7 @@ def evaluate(
         prices=prices,
         currency=currency,
         discount_rate=float(discount_rate),
+        price_year=price_year,
         replacements=bool(replacements),
         design_outdoor_temperature_c=design_outdoor_temperature_c,
         directory=None if directory is None else str(directory),
@@ -776,10 +783,47 @@ def evaluate(
             period_years=years,
             start_year=start_year,
             discount_rate=plan.discount_rate,
+            price_year=price_year,
             currency=currency,
             replacements=plan.replacements,
             weather=weather.to_dict(),
         ),
+    )
+
+
+def _price_year(price_year):
+    """The price year for cost estimates and the assumption that states it.
+
+    Data's construction cost indices move each estimate from its own price year.
+    The latest index year is used when none is given. An installed epsm_data
+    without indices leaves the estimates at their own price years.
+    """
+    try:
+        from epsm_data.lifecycle import load_cost_indices
+    except ImportError:
+        if price_year is not None:
+            raise ValueError(
+                "price_year needs the cost indices of a newer epsm_data"
+            ) from None
+        return None, None
+    series = load_cost_indices().get("total", "multi_family")
+    first, latest = min(series.years), max(series.years)
+    if price_year is None:
+        price_year = latest
+    if isinstance(price_year, bool) or not isinstance(price_year, int):
+        raise ValueError("price_year is a calendar year, such as 2026")
+    if not first <= price_year <= latest:
+        raise ValueError(
+            f"price_year must be between {first} and {latest}, the years of Data's "
+            f"cost indices; got {price_year}"
+        )
+    provisional = (
+        " (provisional index)" if price_year in series.provisional_years else ""
+    )
+    return price_year, (
+        f"Cost estimates moved to {price_year} prices{provisional} with Data's "
+        "construction cost indices for multi-family buildings; energy prices are "
+        "used as given"
     )
 
 

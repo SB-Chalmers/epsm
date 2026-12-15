@@ -594,6 +594,7 @@ class Portfolio(Sequence):
         prices=None,
         factors=None,
         discount_rate=0.03,
+        price_year=None,
         workers=1,
         replacements=True,
         design_outdoor_temperature_c=None,
@@ -631,6 +632,10 @@ class Portfolio(Sequence):
             Real annual rate for present values. 0.03 by default, the rate of the
             EU cost-optimal method's macroeconomic calculation (Delegated
             Regulation (EU) No 244/2012). Pass 0 for undiscounted costs.
+        price_year : int, optional
+            Price level for the catalogue's cost estimates, which come from
+            different years. Each is moved with Data's construction cost
+            indices. The latest index year by default.
         workers : int, optional
             Buildings evaluated in parallel processes on this machine. Large
             campaigns belong in Workflows.
@@ -688,6 +693,7 @@ class Portfolio(Sequence):
             prices=prices,
             factors=factors,
             discount_rate=discount_rate,
+            price_year=price_year,
             workers=workers,
             replacements=replacements,
             design_outdoor_temperature_c=design_outdoor_temperature_c,

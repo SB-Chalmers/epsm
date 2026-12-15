@@ -19,6 +19,14 @@ old numbers. Each row gains `investment_present_value`, `energy_present_value`,
 `replacement_present_value` and `residual_value`, and `results.plot("cost")` stacks
 them, with residual value below zero and a line at the global cost.
 
+## One price year for cost estimates
+
+The catalogue's cost estimates come from different years, which left packages that
+mix them without an investment total. `evaluate()` now moves every estimate to one
+price year with Data's construction cost indices: `price_year=`, the latest index
+year by default. Each row states the year in its assumptions. Investment and global
+cost change for measures priced in earlier years (#158).
+
 ## epsm.sample() downloads the published dataset
 
 `epsm.sample()` with no arguments now fetches `epsm-sample-gothenburg-2026.12.zip`
