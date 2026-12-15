@@ -77,13 +77,13 @@ def test_cold_attic_differs_only_in_its_gable_walls(kind, weather):
     assert "attic_Wall" in differences[0]
 
 
-def test_heated_basement_differs_only_in_the_floor_above_it(weather):
+def test_heated_basement_routes_agree_on_the_floor_above_it(weather):
     model = _model(_record("multi_family", 1977, basements=1, storeys=3), weather)
     assert model.spec.geometry.basement_conditioned
     differences = lr.record_building_differences(model, model.spec.climate.epw_path)
-    # epsm_core#158: Core gives that floor the ground-floor construction.
-    assert len(differences) == 1
-    assert "basement_-1_ceiling_contact" in differences[0]
+    # Since epsm_core#158 both routes give that floor the intermediate-floor
+    # construction, so nothing differs.
+    assert differences == []
 
 
 def test_older_data_without_weather_shell_is_named(weather, monkeypatch):
