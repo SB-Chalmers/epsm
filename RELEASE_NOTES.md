@@ -2,6 +2,15 @@
 
 Changes on `dev` since 0.8.0rc1. Physical model inputs are unchanged unless a section says otherwise.
 
+## Boverket energy class per result
+
+`EnergyResult.energy_class(building_type, municipality_code=...)` gives Boverket's
+energy performance number and A to G class under the rules in force from
+1 October 2026. It counts delivered energy plus the energy bought for hot water,
+says which uses it covers and that cooling and common-area lighting are not
+modelled. It needs epsm_data with the class rules (data#182) and epsm_core that
+reports `dhw_carrier_input_kwh` (core#214) (#207).
+
 ## Faster package evaluation
 
 `Portfolio.evaluate` with RC is about 2.4 times faster: six buildings with four
