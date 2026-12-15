@@ -2,6 +2,21 @@
 
 Changes on `dev` since 0.8.0rc1. Physical model inputs are unchanged unless a section says otherwise.
 
+## Package evaluation counts the equipment a renovation takes out
+
+`evaluate()` now gives each building the heat generator and ventilation unit it
+already has, from its heating carrier and ventilation system
+(`epsm_core.measures.with_existing_equipment`, with Data's existing-equipment
+products). The generator is sized from the design heat load. A heat-pump stage then
+records the removed substation, boiler or heater, and a ventilation upgrade the removed
+fan or air handling unit, so their end-of-life carbon is in `carbon_c_kgco2e` and in
+the totals. On the sample dataset this adds 0.1 to 5 kg CO2e to those stages, and the
+rows stay complete. The design outdoor temperature is now always
+taken from the weather file when it is not passed, and listed as an assumption. If
+none is available the generator is left out and the row's assumptions say why.
+Energy results and investment are unchanged; removal work has no price in the cost
+model (#164, epsm_core#182).
+
 ## Stacked use zoning for mixed-use records (opt-in)
 
 `ModelPolicy(zoning="stacked")` gives a mixed-use record one zone per storey band with
