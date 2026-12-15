@@ -27,7 +27,8 @@ def test_record_and_catalogue_routes_give_the_same_self_draught_exchange():
         box(0, 0, 10, 10), storeys=1, storey_height_m=3, load_reference_area_m2=90
     )
     catalogue.apply_archetype(
-        Catalogue.load().for_year("multi_family", 1930), calendar={"calendar_year": 2023}
+        Catalogue.load().for_year("multi_family", 1930),
+        calendar={"calendar_year": 2023},
     )
     assert assembled.spec.airflow.topology == catalogue.hvac.airflow.topology == "S"
     assert catalogue.hvac.airflow.natural_exchange_ach == pytest.approx(
@@ -42,6 +43,7 @@ def test_record_and_catalogue_routes_give_the_same_self_draught_exchange():
 def test_catalogue_route_without_reference_area_keeps_the_template_and_says_so():
     building = Building.from_footprint(box(0, 0, 10, 10), storeys=1, storey_height_m=3)
     report = building.apply_archetype(
-        Catalogue.load().for_year("multi_family", 1930), calendar={"calendar_year": 2023}
+        Catalogue.load().for_year("multi_family", 1930),
+        calendar={"calendar_year": 2023},
     )
     assert any("Self-draught exchange needs geometry" in a for a in report.assumptions)

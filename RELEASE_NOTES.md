@@ -2,6 +2,12 @@
 
 Changes on `dev` since 0.8.0rc1. Physical model inputs are unchanged unless a section says otherwise.
 
+## API reference
+
+The API reference is built from the docstrings with Sphinx (`docs/conf.py`, `docs/index.rst`,
+the new `docs` extra). Release verification builds it with `-W` and runs the docstring
+examples. See [docs/guide.md](docs/guide.md#api-reference) (#108).
+
 ## Portfolio, renovation packages and evaluate()
 
 The main journey is now a few lines: `epsm.sample()` or `epsm.Portfolio` for the
