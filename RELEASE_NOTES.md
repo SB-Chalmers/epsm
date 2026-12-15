@@ -2,6 +2,16 @@
 
 Changes on `dev` since 0.8.0rc1. Physical model inputs are unchanged unless a section says otherwise.
 
+## PyPI packaging
+
+The version is written in `pyproject.toml`, so tools can read it without building, and the
+package metadata carries the README, authors, keywords, classifiers and project links.
+Publishing to PyPI: tagging `v<version>` now also runs a PyPI job in
+`.github/workflows/release.yml`: after the wheel combination installs, it builds the sdist
+and wheel, checks them with twine and that the tag names the package version, and
+publishes them to PyPI by trusted publishing (GitHub environment `pypi`, no stored token).
+(#111)
+
 ## Package evaluation counts the equipment a renovation takes out
 
 `evaluate()` now gives each building the heat generator and ventilation unit it
