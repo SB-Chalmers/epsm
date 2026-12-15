@@ -43,7 +43,11 @@ With the public catalogue, most standard packages are complete. Some measures
 are priced only in part, such as FTX, where the air handling unit has a public
 price but the ducts and terminals do not; those rows have no cost total. The
 heat pump unit's production impact is a proxy value per kW, named in the
-catalogue. Supply your own catalogue with `evaluate(..., renovations=...)`, or
+catalogue. Values from EPD International are not shipped with Data: a measure that
+relies on one, such as the low-flow fittings of `reduce_dhw.low_flow_fittings`, has
+no production factor, and its rows are incomplete, until you fetch the values to
+your machine with `epsm-catalogue --epd-fetch all` (see "Sources" in the epsm_data
+documentation). Supply your own catalogue with `evaluate(..., renovations=...)`, or
 limit what is counted with `assessment={...}`; the row then states the narrower
 scope.
 
