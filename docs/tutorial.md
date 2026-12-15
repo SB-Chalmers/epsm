@@ -337,6 +337,11 @@ baseline, use the `PackageComparison` protocol in EPSM Studies. See
   archetypes, measures and packages, sourced and assumed values, the cost model
   and its calibration status, EPD values and fallbacks, and opt-ins such as
   measured office gains and stacked zoning.
+- [Weather for a study](https://github.com/SB-Chalmers/smhi2epw/blob/dev/docs/weather-for-a-study.md):
+  actual or typical year, building a file for a site, reading EPWs, and how well
+  a typical year matches its record.
+- [Look at a building and its results](https://github.com/SB-Chalmers/epsm_viewer/blob/dev/docs/view-a-building.md):
+  3D in a notebook, colouring by a result, and the zone uses of mixed-use buildings.
 - [Sample dataset](sample-dataset.md): what is in it and where it comes from.
 - [Worked notebooks](../examples/README.md): geometry, archetypes, materials and
   measured energy.
