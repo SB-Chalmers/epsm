@@ -2,6 +2,19 @@
 
 Changes on `dev` since 0.8.0rc1. Physical model inputs are unchanged unless a section says otherwise.
 
+## Fan power from Boverket's advice on record models and portfolios
+
+Record models (`EPSMBuilding.from_record`) with F, FT or FTX ventilation and a heating
+carrier now carry a specific fan power, so their delivered energy includes fan
+electricity and is complete. The value comes from `epsm_data.ventilation_fan_power`:
+Boverket's general advice to BBR section 9:6, 0.6 / 1.5 / 2.0 W per l/s for buildings
+from before 2021 and 0.5 / 1.1 / 1.5 from 2021. The receipt records it in
+`identities["fan_power"]` and in its assumptions. The physical hash of these models
+changes; self-draught buildings are unchanged. `Portfolio.from_archetypes`,
+`from_stock` and `epsm.sample()` use the same values in place of their earlier
+unsourced ones (FTX was 2.0 for every year), and a self-draught building gets its fan
+power from the ventilation measure that installs fans (#142, #138).
+
 ## Portfolio, renovation packages and evaluate()
 
 The main journey is now a few lines: `epsm.sample()` or `epsm.Portfolio` for the

@@ -50,8 +50,12 @@ equipment climate factors. Supply your own catalogue with
 The `assumptions` column lists what was assumed for the row:
 
 - Building inputs the source did not state, such as Atemp taken as 88 % of the
-  gross floor area, the storey height, the archetype's window share, the heating
-  supply and the fan power.
+  gross floor area, the storey height, the archetype's window share and the
+  heating supply.
+- The fan power of mechanical ventilation. It is Boverket's advised ceiling for
+  new systems (BBR section 9:6, general advice): 0.6, 1.5 and 2.0 W per l/s for
+  F, FT and FTX fans from before 2021, and 0.5, 1.1 and 1.5 from 2021 and for
+  fans a renovation installs. Measured fan power can differ.
 - The engine and its modelling choices, such as the RC ground and airflow
   policies.
 - The design outdoor temperature used to size a heat pump, when it was derived

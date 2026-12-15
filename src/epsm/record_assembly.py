@@ -1208,7 +1208,26 @@ def _school_earlier_build(record, policy, year, renovation_state, overrides, rec
     return True
 
 
-def _delivery(record, policy, receipt, era=None, heating=None):
+def _fan_power(ventilation, year, receipt):
+    """Specific fan power for a mechanical system, from Data, recorded in the receipt."""
+    from epsm_data import ventilation_fan_power
+
+    fans = ventilation_fan_power(ventilation, year=year) if ventilation else None
+    if fans is None:
+        return None
+    receipt.identities["fan_power"] = {
+        "w_per_l_s": fans.w_per_l_s,
+        "ventilation": ventilation,
+        "source": fans.source,
+    }
+    receipt.assumptions.append(
+        f"Fan power {fans.w_per_l_s:g} W per l/s for {ventilation} ventilation: {fans.source}; "
+        "the advised ceiling for new systems, not a measured value"
+    )
+    return fans.w_per_l_s
+
+
+def _delivery(record, policy, receipt, era=None, heating=None, *, ventilation=None, year=None):
     from epsm_core import DeliverySpec, HeatingDeliverySpec
 
     observed = _observed_systems(record)
@@ -1238,6 +1257,9 @@ def _delivery(record, policy, receipt, era=None, heating=None):
         options = dict(template.values["delivery"]["heating"])
     if carrier == "fuel":
         options["efficiency"] = policy.fuel_efficiency
+    fans = _fan_power(ventilation, year, receipt)
+    if fans is not None:
+        options["specific_fan_power_w_per_l_s"] = fans
     receipt.assumptions.append(
         f"Heating carrier {carrier}; effective delivery parameters from "
         + ("the catalogue's heat-pump template" if carrier == "heat_pump" else "policy")
@@ -1867,7 +1889,13 @@ class EPSMBuilding:
                 zone_uses=assignments,
                 unconditioned_exchange=exchanges,
                 delivery=_delivery(
-                    record, policy, receipt, fabric["assignment"]["era"], overrides.get("heating")
+                    record,
+                    policy,
+                    receipt,
+                    fabric["assignment"]["era"],
+                    overrides.get("heating"),
+                    ventilation=airflow.topology,
+                    year=int(year),
                 ),
                 provenance=ProvenanceSpec(records=tuple(sources)),
             )

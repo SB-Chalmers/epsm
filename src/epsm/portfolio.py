@@ -24,10 +24,6 @@ TYPICAL_STOREY_HEIGHT_M = 3.0
 #: Constant efficiency assumed for a fuel boiler, as on the record route.
 FUEL_EFFICIENCY = 0.9
 CATEGORIES = ("single_family", "multi_family", "school", "office")
-#: Specific fan power in W per l/s assumed by ventilation system, where the source
-#: gives none. A naturally ventilated building gets the supply-and-exhaust value with
-#: heat recovery; it is used only once fans are installed.
-FAN_POWER_W_PER_L_S = {"S": 2.0, "F": 0.6, "FT": 1.5, "FTX": 2.0}
 
 
 def _sector(azimuth_deg):
@@ -44,14 +40,17 @@ def _sector(azimuth_deg):
     )
 
 
-def _delivery(heating, ventilation, assumptions):
+def _delivery(heating, ventilation, year, assumptions):
     from epsm_core.specs import DeliverySpec, HeatingDeliverySpec
+    from epsm_data import ventilation_fan_power
 
-    fans = FAN_POWER_W_PER_L_S[ventilation]
-    assumptions.append(
-        f"Fan power {fans:g} W per l/s assumed for {ventilation} ventilation"
-        + ("; it applies once fans are installed" if ventilation == "S" else "")
-    )
+    sourced = ventilation_fan_power(ventilation, year=year)
+    fans = None if sourced is None else sourced.w_per_l_s
+    if sourced is not None:
+        assumptions.append(
+            f"Fan power {fans:g} W per l/s for {ventilation} ventilation: {sourced.source}; "
+            "the advised ceiling for new systems, not a measured value"
+        )
     if heating == "heat_pump":
         from epsm_data.templates import heating_delivery_template
 
@@ -60,7 +59,8 @@ def _delivery(heating, ventilation, assumptions):
             f"Heat pump with Data's field-average seasonal COP ({template.template_id})"
         )
         values = dict(template.values["delivery"]["heating"])
-        values.setdefault("specific_fan_power_w_per_l_s", fans)
+        if fans is not None:
+            values.setdefault("specific_fan_power_w_per_l_s", fans)
         return DeliverySpec(heating=HeatingDeliverySpec(**values))
     if heating not in {"district_heat", "electric_direct", "fuel"}:
         raise ValueError(
@@ -223,7 +223,9 @@ def building_from_archetype(
             "system; " + "; ".join(report.requirements)
         )
     building.hvac = building.hvac.with_changes(
-        delivery=_delivery(heating, building.hvac.airflow.topology, assumptions)
+        delivery=_delivery(
+            heating, building.hvac.airflow.topology, int(construction_year), assumptions
+        )
     )
     building._assumptions = tuple(dict.fromkeys(assumptions))
     return building, building.assumptions

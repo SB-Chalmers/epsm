@@ -114,3 +114,52 @@ def test_same_building_runs_in_rc(weather, tmp_path):
     )
     # The synthetic record reports no heating system, so RC gives demand only.
     assert evaluation.energy.space_heating_demand_kwh_m2 > 0
+
+
+@pytest.mark.parametrize(
+    ("ventilation", "year", "expected"),
+    [("F", 1977, 0.6), ("FTX", 1977, 2.0), ("FTX", 2022, 1.5), ("S", 1930, None)],
+)
+def test_record_models_take_sourced_fan_power(ventilation, year, expected, weather):
+    model, receipt = lr.EPSMBuilding.from_record(
+        _record("multi_family", year),
+        weather=weather,
+        preflight=False,
+        overrides={"ventilation": ventilation, "heating": "district_heat"},
+    )
+    heating = model.spec.delivery.heating
+    assert heating.specific_fan_power_w_per_l_s == expected
+    if expected is None:
+        assert "fan_power" not in receipt.identities
+    else:
+        assert receipt.identities["fan_power"]["w_per_l_s"] == expected
+        assert "9:6" in receipt.identities["fan_power"]["source"]
+        assert any(note.startswith("Fan power") for note in receipt.assumptions)
+    assert (
+        model.to_building().hvac.delivery.heating.specific_fan_power_w_per_l_s
+        == expected
+    )
+
+
+def test_record_model_with_exhaust_fans_reports_complete_delivered_energy(
+    weather, tmp_path
+):
+    model, _ = lr.EPSMBuilding.from_record(
+        _record("multi_family", 1977),
+        weather=weather,
+        preflight=False,
+        overrides={"ventilation": "F", "heating": "district_heat"},
+    )
+    settings = epsm_rc.RCSettings(
+        airflow_policy="sensible_only_unlimited_supply",
+        ground_policy="conductance_multiplier",
+    )
+    evaluation = model.to_building().simulate(
+        engine="epsm_rc",
+        weather=model.spec.climate.epw_path,
+        settings=settings,
+        directory=tmp_path,
+    )
+    delivered = evaluation.energy.delivered_by_carrier
+    assert delivered["district_heat"] > 0 and delivered["electricity"] > 0
+    assert evaluation.annual_energy() is not None
