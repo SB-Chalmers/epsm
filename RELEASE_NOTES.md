@@ -2,6 +2,12 @@
 
 Changes on `dev` since 0.8.0rc1. Physical model inputs are unchanged unless a section says otherwise.
 
+## One EnergyPlus build
+
+The platform is tested with the official re-release of EnergyPlus 24.2.0 (tag v24.2.0a, build
+94a887817b) in every package and in Studio's workers. Before, smhi2epw used the re-release and
+the others the original 24.2.0. The sample buildings give the same results on both (#225).
+
 ## A period in years starts in 2027
 
 `evaluate(period=50)` now counts 50 years from 2027, the first year of the default period,
