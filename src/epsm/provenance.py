@@ -9,6 +9,7 @@ from pathlib import Path
 from epsm_core import Weather
 from epsm_core.weather import file_sha256
 
+from ._engines import engine_name
 from .results import identity
 
 
@@ -34,8 +35,7 @@ def evaluation_identity(*, engine: str, weather, **options) -> dict:
     available, just as an energy calculation does. Custom remote evaluators must
     supply their own explicitly versioned identity when those are unavailable.
     """
-    if engine not in {"energyplus", "epsm_rc"}:
-        raise ValueError("engine must be 'energyplus' or 'epsm_rc'")
+    engine = engine_name(engine)
     weather = weather if isinstance(weather, Weather) else Weather.from_epw(weather)
     if file_sha256(weather.path) != weather.sha256:
         raise ValueError(

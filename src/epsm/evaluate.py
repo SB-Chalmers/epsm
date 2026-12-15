@@ -13,6 +13,7 @@ from dataclasses import dataclass, field, replace
 from functools import lru_cache
 from pathlib import Path
 
+from ._engines import ENGINES, engine_name
 from ._logging import context_logger
 from .packages import RenovationPackage, StagedPackage
 from .provenance import implementation_identity
@@ -23,8 +24,6 @@ logger = context_logger(__name__)
 __all__ = ["ENGINES", "evaluate", "design_temperature_from_weather"]
 
 #: Engine names accepted by ``check`` and ``evaluate``, with the name saved in results.
-ENGINES = {"rc": "epsm_rc", "epsm_rc": "epsm_rc", "energyplus": "energyplus"}
-
 #: Data's carrier names for the scenario files, by the carrier name used in results.
 _SCENARIO_CARRIERS = {
     "district_heat": "district_heating",
@@ -32,16 +31,6 @@ _SCENARIO_CARRIERS = {
     "fuel": "fuel",
 }
 BASELINE = "Baseline"
-
-
-def engine_name(engine):
-    """Return the saved engine name for ``"rc"`` or ``"energyplus"``."""
-    try:
-        return ENGINES[engine]
-    except (KeyError, TypeError):
-        raise ValueError(
-            f"engine must be 'rc' or 'energyplus', not {engine!r}"
-        ) from None
 
 
 def _core_engine(engine, options):

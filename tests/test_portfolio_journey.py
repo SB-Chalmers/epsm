@@ -775,3 +775,25 @@ def test_common_first_mistakes_say_how_to_fix_them(portfolio):
         portfolio.evaluate(["envelope"])
     with pytest.raises(ValueError, match="choose one of deep, envelope"):
         RenovationPackage.standard("nope")
+
+
+def test_every_entry_point_takes_the_same_engine_names(portfolio, weather):
+    from epsm._engines import engine_name
+    from epsm.provenance import evaluation_identity
+    from epsm.requirements import preflight
+
+    assert [engine_name(n) for n in ("rc", "epsm_rc", "energyplus")] == [
+        "epsm_rc",
+        "epsm_rc",
+        "energyplus",
+    ]
+    with pytest.raises(ValueError, match="must be 'rc' or 'energyplus', not 'eplus'"):
+        engine_name("eplus")
+    building = portfolio.buildings[0]
+    assert building.check("rc").ready == building.check("epsm_rc").ready
+    with pytest.raises(ValueError, match="'rc' or 'energyplus'"):
+        building.simulate(engine="foo", weather=weather)
+    with pytest.raises(ValueError, match="'rc' or 'energyplus'"):
+        evaluation_identity(engine="foo", weather=weather)
+    report = preflight(building, engine="rc", weather=weather)
+    assert not any(d["code"] == "unsupported_engine" for d in report["diagnostics"])

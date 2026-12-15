@@ -2,6 +2,14 @@
 
 Changes on `dev` since 0.8.0rc1. Physical model inputs are unchanged unless a section says otherwise.
 
+## One name per engine
+
+Write `engine="rc"` or `engine="energyplus"` everywhere. `Building.simulate`,
+`epsm.provenance.evaluation_identity` and `epsm.requirements.preflight` now accept `"rc"`
+as `Portfolio.evaluate` and `check` already did. `"epsm_rc"` is the name results and study
+files store for the RC engine and is still accepted. An unknown engine names the valid
+choices (#215).
+
 ## First steps are easier to find
 
 `help(epsm)` shows the first steps, from `epsm.sample()` to `results.table()`. The API

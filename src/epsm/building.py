@@ -16,6 +16,7 @@ from epsm_lca import AssessmentSettings, LCAResult, assess
 from epsm._logging import bind_context, call_with_context, context_logger
 from epsm._logging import operation as logged_operation
 
+from ._engines import engine_name
 from .cache import EvaluationCache
 from .energy import cached_energy_matches, normalize_energy, run_times, timeout_from
 from .provenance import evaluation_identity, implementation_identity
@@ -31,7 +32,7 @@ class Building(CoreBuilding):
     ``preset='illustrative-reference'`` for Core's teaching inputs. Assessment
     settings must be explicit before
     a complete LCA can be produced. EnergyPlus is an external prerequisite;
-    install the RC extra to use ``engine='epsm_rc'``.
+    install the RC extra to use ``engine='rc'``.
     """
 
     def __init__(self, *args, assessment=None, **kwargs):
@@ -129,8 +130,6 @@ class Building(CoreBuilding):
             No simulation runs.
         """
         from epsm_core import Weather
-
-        from .evaluate import engine_name
 
         if weather is not None and not isinstance(weather, Weather):
             weather = Weather.from_epw(weather)
@@ -246,10 +245,9 @@ class Building(CoreBuilding):
             raise ValueError(
                 "timeout_seconds must be a positive number of seconds or None"
             )
+        engine = engine_name(engine)
         if timeout_seconds is not None and engine != "energyplus":
             raise ValueError("timeout_seconds applies to the EnergyPlus engine only")
-        if engine not in {"energyplus", "epsm_rc"}:
-            raise ValueError("engine must be 'energyplus' or 'epsm_rc'")
         # RC's preparation cache only speeds up repeated runs; it is not an input,
         # so it stays out of the energy identity.
         preparation_cache = options.pop("preparation_cache", None)
