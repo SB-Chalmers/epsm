@@ -96,6 +96,10 @@ class _FrozenJSON:
         return json.loads(encoded[name])
 
 
+#: Boverket categories for epsm's building types; other names pass through to epsm_data.
+_BOVERKET_CATEGORY = {"single_family": "small_house", "school": "education"}
+
+
 class EnergyResult(_FrozenJSON):
     """Fixed hourly engine output plus explicitly bounded annual carrier totals."""
 
@@ -196,6 +200,97 @@ class EnergyResult(_FrozenJSON):
             annual_delivered_energy_kwh_m2=self.annual_delivered_energy_kwh_m2,
             space_heating_demand_kwh_m2=self.space_heating_demand_kwh_m2,
             floor_areas=self.floor_areas,
+        )
+
+    def energy_class(self, building_type, *, municipality_code, fuel=None):
+        """Boverket's energy performance number (Etal) and A to G class for this result.
+
+        Uses the rules in force from 1 October 2026 through epsm_data:
+        ``energy_performance_number`` (BFS 2026:9) and ``energy_class``
+        (BFS 2026:10). The energy counted is the delivered energy by carrier
+        (space heating and ventilation fans) plus the hot-water carrier input
+        that Core's delivery step reports, through the same heating system.
+        Comfort cooling and common-area lighting are not modelled, so they are
+        not counted; ``uses`` and ``not_counted`` say so. The area is the
+        result's reference area (Atemp on the record route). The weather is
+        the run's weather, which for a class should be a normal year.
+
+        Parameters
+        ----------
+        building_type : str
+            ``single_family``, ``multi_family``, ``office`` or ``school``, or any
+            of epsm_data's Boverket categories (``hospital``, ``sports``, ...).
+        municipality_code : str
+            Four-digit municipality code, for Fgeo (BFS 2026:9, bilaga 3).
+        fuel : {"renewable", "fossil"}, optional
+            Required when the building buys fuel, because the two are weighted
+            0.6 and 1.8.
+
+        Returns
+        -------
+        dict
+            ``etal_kwh_m2``, ``letter``, ``category``, ``fgeo``, ``limits`` (A to F),
+            ``delivered_kwh`` by Boverket carrier, ``atemp_m2``, ``uses``,
+            ``not_counted`` and ``source``.
+
+        Raises
+        ------
+        ValueError
+            The result is incomplete or not annual, has no reference area or no
+            hot-water carrier input, or a selector is unsupported.
+        """
+        from epsm_data.profiles import energy_class, energy_performance_number
+
+        if self.annual_delivered_energy_kwh is None:
+            raise ValueError("The energy class needs a complete annual result")
+        areas = self.floor_areas
+        if not areas:
+            raise ValueError("The energy class needs the result's reference area")
+        hot_water = self.scalars.get("dhw_carrier_input_kwh")
+        if hot_water is None:
+            raise ValueError(
+                "The energy class needs hot-water carrier input; run with epsm_core's "
+                "delivery step that reports dhw_carrier_input_kwh"
+            )
+        carriers = dict(self.delivered_by_carrier)
+        heating = next(
+            (c for c in ("district_heat", "fuel") if c in carriers), "electricity"
+        )
+        carriers[heating] = carriers.get(heating, 0.0) + hot_water
+        names = {"district_heat": "district_heating", "electricity": "electricity"}
+        if "fuel" in carriers:
+            if fuel not in ("renewable", "fossil"):
+                raise ValueError(
+                    "This building buys fuel: state fuel='renewable' or 'fossil'"
+                )
+            names["fuel"] = f"{fuel}_fuel"
+        delivered = {names[carrier]: kwh for carrier, kwh in carriers.items()}
+        category = _BOVERKET_CATEGORY.get(building_type, building_type)
+        atemp = areas["reference_m2"]
+        etal = energy_performance_number(delivered, atemp)
+        result = energy_class(
+            etal, category, municipality_code=municipality_code, atemp_m2=atemp
+        )
+        return dict(
+            etal_kwh_m2=etal,
+            letter=result.letter,
+            category=result.category,
+            fgeo=result.fgeo,
+            limits=dict(result.limits),
+            delivered_kwh=delivered,
+            atemp_m2=atemp,
+            area_basis=areas["reference_basis"],
+            uses=[
+                "space_heating",
+                "hot_water",
+                *(
+                    ["fans"]
+                    if "ventilation_fan_electricity_kwh" in self.scalars
+                    else []
+                ),
+            ],
+            not_counted=["comfort_cooling", "common_area_lighting"],
+            source=f"{result.source_uri} ({result.source_locator})",
         )
 
     def __repr__(self):
