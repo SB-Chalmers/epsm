@@ -245,7 +245,7 @@ def compile_weather(weather, out_dir):
     compile_epw(
         EPWConfig(
             year=weather["year"],
-            output_path=str(out),
+            path=str(out),
             station_id=weather["station_id"],
             city=weather["city"],
             country="SWE",
