@@ -5,7 +5,7 @@ Changes on `dev` since 0.8.0rc1. Physical model inputs are unchanged unless a se
 ## Faster package evaluation
 
 `Portfolio.evaluate` with RC is about 2.4 times faster: six buildings with four
-ready-made packages and a staged one went from 116 s to 48 s, with identical
+ready-made packages and a staged one went from 116 s to 43 s, with identical
 rows. Saved results no longer decode their whole stored JSON, hourly arrays
 included, on every attribute access; each still returns detached copies. All
 runs in a process now share one RC preparation cache, so the weather file and
