@@ -39,11 +39,13 @@ Each part of a row is `covered`, `incomplete` or `excluded`:
 `missing` column names it: the product and factor, the measure without a cost
 estimate, or the carrier without a price.
 
-With the public catalogue alone, expect package rows to be incomplete. It has no
-public cost estimates for most measures and lacks some waste-treatment and
-equipment climate factors. Supply your own catalogue with
-`evaluate(..., renovations=...)`, or limit what is counted with
-`assessment={...}`; the row then states the narrower scope.
+With the public catalogue, most standard packages are complete. Some measures
+are priced only in part, such as FTX, where the air handling unit has a public
+price but the ducts and terminals do not; those rows have no cost total. The
+heat pump unit's production impact is a proxy value per kW, named in the
+catalogue. Supply your own catalogue with `evaluate(..., renovations=...)`, or
+limit what is counted with `assessment={...}`; the row then states the narrower
+scope.
 
 ## Assumptions
 
@@ -71,7 +73,7 @@ Do not read them as predictions for the real address.
 Both engines calculate space heating and fan electricity for the same building
 description. RC is fast and suits comparisons across many buildings and
 packages. EnergyPlus is the detailed reference. On the sample buildings the two
-agree within about 15 % on delivered energy, and they rank the packages in the
+agree within about 6 % on delivered energy, and they rank the packages in the
 same order. To see the difference for your buildings, run both and compare.
 
 ## Provenance

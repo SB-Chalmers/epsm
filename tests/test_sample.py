@@ -115,3 +115,31 @@ def test_sample_refuses_a_changed_file_and_a_foreign_zip(archive, tmp_path):
 def test_sample_heating_choice_is_applied_and_recorded(archive):
     loaded = epsm.sample(archive, heating="electric_direct")
     assert any("electric" in note.lower() for note in loaded.buildings[0].assumptions)
+
+
+def test_sample_downloads_once_and_refuses_another_file(
+    archive, cache, monkeypatch, tmp_path
+):
+    monkeypatch.setattr(module, "_bundled", lambda: tmp_path / "absent.zip")
+    monkeypatch.setattr(module, "SAMPLE_URL", archive.as_uri())
+    monkeypatch.setattr(module, "SAMPLE_SHA256", "0" * 64)
+    with pytest.raises(ValueError, match="checksum does not match"):
+        epsm.sample()
+    assert not (cache / module.SAMPLE_NAME).exists()
+    monkeypatch.setattr(module, "SAMPLE_SHA256", module._sha256(archive))
+    assert epsm.sample().path == cache / module.SAMPLE_NAME
+    monkeypatch.setattr(module, "SAMPLE_URL", (tmp_path / "gone.zip").as_uri())
+    assert (
+        epsm.sample().path == cache / module.SAMPLE_NAME
+    )  # cached, no second download
+
+
+def test_sample_that_cannot_be_downloaded_says_how_to_get_one(monkeypatch, tmp_path):
+    monkeypatch.setattr(module, "_bundled", lambda: tmp_path / "absent.zip")
+    monkeypatch.setattr(module, "SAMPLE_URL", (tmp_path / "gone.zip").as_uri())
+    with pytest.raises(FileNotFoundError, match="epsm.sample\\(path="):
+        epsm.sample()
+
+
+def test_the_pinned_checksum_is_a_sha256():
+    assert len(module.SAMPLE_SHA256) == 64 and int(module.SAMPLE_SHA256, 16) >= 0
