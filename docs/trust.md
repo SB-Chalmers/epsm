@@ -101,6 +101,12 @@ The `assumptions` column lists what was assumed for the row:
   converted to SEK; windows use the catalogue price of `replace_window.u_1_22`.
   Walls, roofs and floors are not replaced. A building without a construction
   year gets no such replacements, and its rows say so.
+- Hot water in the Boverket energy class. `EnergyResult.energy_class` counts hot
+  water as heated by the same system and carrier as space heating (district
+  heating, fuel or electricity), at that system's efficiency. A building with a
+  separate electric water heater, or hot water from another carrier, would get a
+  different energy performance number and possibly another class. The class result
+  lists this under `assumptions`.
 - How factors and prices were supplied and that they were held constant.
 
 Buildings made from footprints and archetypes are typical buildings of their
