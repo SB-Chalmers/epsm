@@ -26,6 +26,9 @@
 #   EPSM_GIT_BASE     where the repositories live
 #                     (default https://github.com/SB-Chalmers)
 #
+# smhi2epw runs without its `network`, `energyplus` and `fwg` tests, as in its
+# own check (see `markers` below).
+#
 # Needs git, uv, Node.js 22 with npm (the Viewer bundle) and a Rust toolchain
 # (epsm_rc builds from source). The summary
 # is printed and written to WORK/summary.md, and to the GitHub job summary when
@@ -44,6 +47,14 @@ declare -A extras=(
   [epsm_studies]="dev,workflows,results"
   [smhi2epw]="dev,test"
   [epsm_viewer]="test,notebook"
+)
+
+# Tests a package gates behind markers that need more than the packages. smhi2epw's
+# own check leaves these out: `fwg` needs two FWG JARs and Java, `energyplus` needs
+# its own pinned EnergyPlus build (24.2.0-94a887817b, not the build the other
+# packages use) and `network` needs live SMHI and Open-Meteo.
+declare -A markers=(
+  [smhi2epw]="not network and not energyplus and not fwg"
 )
 
 work=.dev-integration branch=dev clones="" install=1 selected=()
@@ -130,8 +141,10 @@ for p in "${selected[@]}"; do
   echo "== $p"
   start=$(date +%s)
   set +e
+  select=()
+  [ -z "${markers[$p]:-}" ] || select=(-m "${markers[$p]}")
   (cd "$src/$p" && timeout "$timeout_s" "$venv/bin/python" -m pytest tests -q -rfE --tb=short \
-     -p no:cacheprovider --junitxml="$work/reports/$p.xml") > "$work/logs/$p.log" 2>&1
+     -p no:cacheprovider "${select[@]}" --junitxml="$work/reports/$p.xml") > "$work/logs/$p.log" 2>&1
   status[$p]=$?
   set -e
   seconds[$p]=$(( $(date +%s) - start ))
@@ -170,6 +183,9 @@ PY
   done
   echo
   echo "EnergyPlus: ${ENERGYPLUS_EXE:-not set, EnergyPlus tests skipped}. Logs: \`$work/logs/\`."
+  for p in "${selected[@]}"; do
+    [ -z "${markers[$p]:-}" ] || echo "$p ran with \`-m \"${markers[$p]}\"\`, as its own check does."
+  done
   for p in "${selected[@]}"; do
     if [ "${status[$p]}" != 0 ]; then
       echo
