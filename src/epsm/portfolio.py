@@ -290,7 +290,7 @@ class Portfolio(Sequence):
     ----------
     buildings : iterable of epsm.Building
         Buildings with unique identifiers. A portfolio of one is fine.
-    weather : epsm.Weather or path
+    weather : epsm_core.Weather or path
         Annual weather for every building. A path is inspected once.
     assumptions : mapping of str to sequence of str, optional
         Assumptions behind authored buildings, by identifier, so they appear in
@@ -350,7 +350,7 @@ class Portfolio(Sequence):
             ``building_from_archetype``: ``footprint``, ``category``,
             ``construction_year``, ``storeys``, ``storey_height_m`` and optionally
             ``identifier``, ``atemp_m2``, ``heating`` and ``ventilation``.
-        weather : epsm.Weather or path
+        weather : epsm_core.Weather or path
             Annual weather for every building.
         **defaults
             Values used for every building that does not give its own, such as
@@ -383,7 +383,7 @@ class Portfolio(Sequence):
         stock : epsm_db.Stock or iterable of epsm_db.BuildingRecord
             A selection such as ``Database.stock(municipality=...)``, or records
             from ``stock.records()``.
-        weather : epsm.Weather or path
+        weather : epsm_core.Weather or path
             Annual weather for every building.
         **defaults
             Choices for inputs a record does not hold, as for

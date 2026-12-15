@@ -13,10 +13,12 @@ the standard library alone within this module. No pickle or simulation is used.
 
 from __future__ import annotations
 
+import csv
 import hashlib
 import json
 import logging
 import math
+import os
 import shutil
 import tempfile
 from pathlib import Path, PurePosixPath
@@ -295,3 +297,92 @@ def load_evaluation_bundle(directory):
             _checked(root, manifest["inputs"]["weather"], True)
         )
     return metadata
+
+
+def write_table(path, columns, rows, *, overwrite=False, document=None):
+    """Write table rows to a CSV, Excel or JSON file, complete or not at all.
+
+    Parameters
+    ----------
+    path : str or pathlib.Path
+        Destination ending in ``.csv``, ``.xlsx`` or ``.json``, relative to the
+        working directory. Its folder must exist; none is created.
+    columns : mapping of str to str
+        Column names in order, each with its meaning.
+    rows : iterable of mapping
+        One mapping per row. None is written as an empty cell, never zero.
+    overwrite : bool, optional
+        Replace an existing file. False by default: an existing file is
+        refused and left unchanged.
+    document : mapping, optional
+        Extra top-level entries of the JSON file, such as its format name.
+
+    Returns
+    -------
+    pathlib.Path
+        The absolute path written.
+
+    Notes
+    -----
+    The file is written next to ``path`` and published in one step, so a failed
+    write leaves no partial file. CSV is UTF-8 with one header row. Excel has
+    the rows on the first sheet and a ``columns`` sheet explaining each column;
+    it needs openpyxl.
+    """
+    path = Path(path).resolve()
+    kind = path.suffix.lower()
+    if kind not in {".csv", ".xlsx", ".json"}:
+        raise ValueError("export path must end in .csv, .xlsx or .json")
+    if not path.parent.is_dir():
+        raise FileNotFoundError(f"Folder does not exist: {path.parent}")
+    if path.exists() and not overwrite:
+        raise FileExistsError(f"{path} exists; pass overwrite=True to replace it")
+    rows = [{name: row.get(name) for name in columns} for row in rows]
+    handle, name = tempfile.mkstemp(dir=path.parent, prefix=path.name, suffix=".part")
+    os.close(handle)
+    temporary = Path(name)
+    try:
+        if kind == ".csv":
+            with temporary.open("w", newline="", encoding="utf-8") as stream:
+                writer = csv.DictWriter(stream, fieldnames=list(columns))
+                writer.writeheader()
+                writer.writerows(rows)
+        elif kind == ".json":
+            temporary.write_text(
+                json.dumps(
+                    {**(document or {}), "columns": dict(columns), "rows": rows},
+                    indent=2,
+                    allow_nan=False,
+                ),
+                encoding="utf-8",
+            )
+        else:
+            try:
+                from openpyxl import Workbook
+            except ImportError as error:
+                raise ImportError(
+                    "Excel export needs openpyxl: pip install openpyxl. "
+                    "CSV export works without it."
+                ) from error
+            book = Workbook()
+            sheet = book.active
+            sheet.title = "results"
+            sheet.append(list(columns))
+            for row in rows:
+                sheet.append(list(row.values()))
+            sheet.freeze_panes = "A2"
+            meanings = book.create_sheet("columns")
+            meanings.append(["column", "meaning"])
+            for column, meaning in columns.items():
+                meanings.append([column, meaning])
+            with temporary.open("wb") as stream:
+                book.save(stream)
+        if overwrite:
+            os.replace(temporary, path)
+        else:
+            os.link(temporary, path)  # fails if another writer created the file
+            temporary.unlink()
+    except BaseException:
+        temporary.unlink(missing_ok=True)
+        raise
+    return path

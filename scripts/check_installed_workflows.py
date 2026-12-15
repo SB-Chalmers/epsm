@@ -46,7 +46,7 @@ def read_workflow_receipt(path):
 
 def metrics_from_rows(rows, identities, states):
     """Read one accepted annual heating/fan metric per row, preserving its identity."""
-    from epsm import Evaluation
+    from epsm.results import Evaluation
 
     if len(rows) != len(identities) or len(states) != len(identities):
         raise ValueError("Expected one successful result per prepared row")
@@ -89,7 +89,8 @@ def _run_plan(
         run_local,
     )
 
-    from epsm import Building, Evaluation
+    from epsm import Building
+    from epsm.results import Evaluation
 
     options = {"settings": settings}
     if engine == "energyplus":
@@ -213,10 +214,8 @@ def _run_plan(
 
 def run_cases(directory, energyplus):
     """Run two grid rows and six Jansen rows for each engine using fixed teaching inputs."""
-    from epsm_core import CompilerSettings, HourlyOutputRequest
+    from epsm_core import CompilerSettings, HourlyOutputRequest, Weather
     from epsm_workflows import Parameter, grid, sensitivity_design
-
-    from epsm import Weather
 
     # This checkout's example fixture imports only installed scientific packages.
     sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "examples"))

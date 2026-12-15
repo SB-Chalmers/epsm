@@ -19,7 +19,8 @@ To compare renovation packages for one or several buildings, start with
 evaluations and the record route.
 
 ```python
-from epsm import Building, Weather
+from epsm import Building
+from epsm_core import Weather
 from epsm_rc import RCSettings
 
 building = Building(preset="illustrative-reference")
@@ -239,7 +240,7 @@ Use `assess_renovation` for the baseline and every recorded step. One renovate
 call groups changes together; successive calls create successive steps:
 
 ```python
-from epsm import assess_renovation
+from epsm_lca import assess_renovation
 
 # The worked notebooks define the building, measures and sourced factors.
 step_1 = baseline.renovate(windows)
@@ -284,6 +285,20 @@ physical inputs, weather identity and an EPW copy, quantities, renovation histor
 energy choices, outputs and LCA. Edits preserve old results;
 `building.results.for_current_state(building)` selects matching physical states.
 A renovated child starts with empty results and inherits assessment settings.
+
+The collection has the same four methods as every EPSM result:
+
+```python
+building.results.table()                  # main columns, one row per evaluation
+building.results.to_dataframe()           # every column, for pandas
+building.results.plot("energy")           # or "carbon"; returns a Matplotlib figure
+building.results.export("results.xlsx")   # also .csv and .json; refuses to overwrite
+```
+
+A value that could not be calculated is empty, never zero. The `coverage_energy`
+and `coverage_gwp` columns say `covered` or `incomplete`, and `missing` gives the
+reasons. Hourly values are not in these tables: save them with
+`evaluation.save_bundle(directory)`.
 `to_dict()`/`from_dict()` preserve the building, settings, evidence and path.
 
 The common purchased-energy coverage is **space heating and ventilation fans**.

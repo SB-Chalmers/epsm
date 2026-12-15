@@ -9,10 +9,16 @@ climate factors are assumptions. They are not measured building evidence.
 
 from epsm_core import HVACSystem
 from epsm_core.specs import DeliverySpec, HeatingDeliverySpec
-from epsm_data import Catalogue, ConstructionOperation, RenovationMeasure
+from epsm_data import (
+    Catalogue,
+    ConstructionOperation,
+    EnvironmentalFactor,
+    RenovationMeasure,
+)
 from epsm_data.domain import BuildingElement as Role
+from epsm_lca import AssessmentSettings
 
-from epsm import AssessmentSettings, Building, EnvironmentalFactor
+from epsm import Building
 
 
 def make_case():

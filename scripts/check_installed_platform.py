@@ -141,10 +141,13 @@ def main():
             raise RuntimeError(f"{name} imported outside the wheel environment: {path}")
         installed[name] = {"version": metadata.version(name), "import_path": str(path)}
 
+    from epsm_core import Weather
     from epsm_db import BuildingRecord, BuildingType, Stock, StockCell
+    from epsm_lca import assess_renovation
     from epsm_studies import PaperStudy
 
-    from epsm import Building, Evaluation, Weather, assess_renovation
+    from epsm import Building
+    from epsm.results import Evaluation
 
     sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "examples"))
     from renovation_case import make_case, rc_settings

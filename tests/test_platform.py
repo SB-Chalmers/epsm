@@ -3,20 +3,16 @@ from importlib.resources import files
 
 import numpy as np
 import pytest
-from epsm_core import HVACSystem
+from epsm_core import HVACSystem, Weather
 from epsm_core.results import SimulationResult
 from epsm_core.specs import DeliverySpec, HeatingDeliverySpec
 from epsm_core.weather import hourly_axis
-from epsm_data import ConstructionOperation, RenovationMeasure
+from epsm_data import ConstructionOperation, EnvironmentalFactor, RenovationMeasure
 from epsm_data.domain import BuildingElement as Role
+from epsm_lca import AssessmentSettings
 
-from epsm import (
-    AssessmentSettings,
-    Building,
-    EnvironmentalFactor,
-    EvaluationCache,
-    Weather,
-)
+from epsm import Building
+from epsm.cache import EvaluationCache
 
 
 @pytest.fixture
@@ -184,3 +180,81 @@ def test_real_rc_repeat_runs_are_independent(tmp_path, weather):
     assert a.energy.annual_delivered_energy_kwh > 0
     assert a.energy.scalars == c.energy.scalars
     assert a.energy.boundary == "space_heating_and_fans"
+
+
+def test_building_results_follow_the_shared_results_shape(tmp_path, weather, engine):
+    import json
+
+    from epsm.results import RESULT_COLUMNS
+
+    b = reference()
+    assert repr(b.results).startswith("Results(evaluations=0; ")
+    assert b.results.table() == [] and b.results.to_dataframe().empty
+    first = b.simulate(engine="epsm_rc", weather=weather, directory=tmp_path / "one")
+    b.assessment = assessment(b)
+    b.simulate(engine="epsm_rc", weather=weather, directory=tmp_path / "two")
+
+    table = b.results.table()
+    assert [row["evaluation"] for row in table] == [1, 2]
+    assert [row["coverage_gwp"] for row in table] == ["incomplete", "covered"]
+    assert table[0]["total_gwp_kgco2e"] is None  # missing, never zero
+    assert "delivered_energy_kwh" in str(table)
+
+    frame = b.results.to_dataframe()
+    assert list(frame.columns) == list(RESULT_COLUMNS) and len(frame) == 2
+    assert frame["provenance_id"][0] == first.id
+    assert frame["total_gwp_kgco2e"].isna()[0] and frame["total_gwp_kgco2e"][1] > 0
+
+    for name in ("results.csv", "results.xlsx", "results.json"):
+        written = b.results.export(tmp_path / name)
+        assert written.is_file() and not list(tmp_path.glob("*.part"))
+    saved = json.loads((tmp_path / "results.json").read_text(encoding="utf-8"))
+    assert saved["format"] == "epsm-building-results-1" and len(saved["rows"]) == 2
+    assert saved["rows"][0]["total_gwp_kgco2e"] is None
+    with pytest.raises(FileExistsError):
+        b.results.export(tmp_path / "results.csv")
+    b.results.export(tmp_path / "results.csv", overwrite=True)
+    with pytest.raises(ValueError, match="csv"):
+        b.results.export(tmp_path / "results.txt")
+
+    assert len(b.results.plot("energy").axes[0].patches) == 2
+    assert len(b.results.plot("carbon").axes[0].patches) == 1
+    with pytest.raises(ValueError, match="energy"):
+        b.results.plot("cost")
+
+
+def test_printouts_are_short_and_suggest_a_next_step(tmp_path, weather, engine):
+    from epsm.cache import EvaluationCache
+
+    b = reference()
+    evaluation = b.simulate(engine="epsm_rc", weather=weather, directory=tmp_path)
+    texts = [
+        repr(b.results),
+        repr(evaluation),
+        repr(evaluation.energy),
+        repr(EvaluationCache()),
+        repr(EvaluationCache(tmp_path / "cache")),
+    ]
+    assert "incomplete=1" in texts[0] and ".table()" in texts[0]
+    assert ".summary()" in texts[1] and ".summary()" in texts[2]
+    assert "cache=" in texts[3] and str(tmp_path) not in texts[4]
+    for text in texts:
+        assert len(text) <= 160 and "\n" not in text
+
+
+def test_top_level_holds_only_the_agreed_names():
+    import epsm
+
+    assert sorted(epsm.__all__) == sorted(
+        [
+            "Building",
+            "Portfolio",
+            "RenovationPackage",
+            "StagedPackage",
+            "sample",
+            "configure_logging",
+            "reset_logging",
+        ]
+    )
+    for moved in ("Weather", "Evaluation", "EvaluationCache", "assess_renovation"):
+        assert not hasattr(epsm, moved)

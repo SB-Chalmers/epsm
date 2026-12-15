@@ -34,10 +34,36 @@ is complete. The `examples` extra now also installs pandas, openpyxl and
 | Old name | Replacement | Issue |
 | --- | --- | --- |
 | `epsm.legacy_records` | `epsm.record_assembly` | #103, #133 |
+| `epsm.Weather` | `epsm_core.Weather` | #146 |
+| `epsm.HVACSystem`, `epsm.OperationProfile` | `epsm_core.building.HVACSystem`, `epsm_core.building.OperationProfile` | #146 |
+| `epsm.AssessmentSettings`, `epsm.AnnualEnergy`, `epsm.RenovationResult`, `epsm.StageResult`, `epsm.assess_renovation` | `epsm_lca.<name>` | #146 |
+| `epsm.EnvironmentalFactor`, `epsm.Material`, `epsm.Layer`, `epsm.Component`, `epsm.Element`, `epsm.ConstructionSet`, `epsm.Archetype` | `epsm_data.<name>` | #146 |
+| `epsm.EnergyResult`, `epsm.Evaluation`, `epsm.Results` | `epsm.results.<name>` | #146 |
+| `epsm.EvaluationCache` | `epsm.cache.EvaluationCache` | #146 |
+| `epsm.evaluation_identity` | `epsm.provenance.evaluation_identity` | #146 |
+| `epsm.load_bundle_metadata` | `epsm.io.load_bundle_metadata` | #146 |
+| `epsm.preflight`, `epsm.validate_outputs`, `epsm.output_requirements`, `epsm.output_capabilities` | `epsm.requirements.<name>` | #146 |
+| `epsm.ArchetypeApplicationReport` | `epsm.archetypes.ArchetypeApplicationReport` | #146 |
 
 The module that turns Database records into models is the supported path, so it has a
 descriptive name and module documentation. The old name is gone, with no deprecated
 alias: change `epsm.legacy_records` to `epsm.record_assembly` in imports.
+
+The top level of `epsm` is now the agreed short list: `Building`, `Portfolio`,
+`RenovationPackage`, `StagedPackage` and `sample`, plus `configure_logging` and
+`reset_logging`. Every other name is imported from the module or package that owns
+it, as in the table, for example `from epsm_core import Weather` and
+`from epsm.results import Evaluation`. The objects are the same; only the import
+line changes (#146).
+
+## Tables, plots and exports for one building's evaluations
+
+`building.results` now has the same four methods as the portfolio results:
+`.table()` for reading, `.to_dataframe()` for pandas, `.plot("energy")` or
+`.plot("carbon")`, and `.export("results.xlsx")` (also `.csv` and `.json`). There is
+one row per evaluation. A value that could not be calculated is empty, never zero,
+and the `missing` column says why. Printing `building.results`, an `Evaluation`, an
+`EnergyResult` or an `EvaluationCache` now ends with a suggested next step (#147).
 
 ## Heating system override for records
 

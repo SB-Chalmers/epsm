@@ -355,7 +355,7 @@ def validate_outputs(evaluation, outputs=None):
 
     Parameters
     ----------
-    evaluation : epsm.Evaluation or dict
+    evaluation : epsm.results.Evaluation or dict
         Already calculated evaluation. No engine or file access occurs.
     outputs : sequence of dict or str, optional
         Same descriptors as ``preflight``. Missing optional signals produce

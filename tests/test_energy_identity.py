@@ -11,8 +11,9 @@ from epsm_core.results import SimulationResult
 from epsm_core.weather import hourly_axis
 from test_platform import engine, reference, weather  # noqa: F401
 
-from epsm import EvaluationCache, load_bundle_metadata
+from epsm.cache import EvaluationCache
 from epsm.energy import normalize_energy
+from epsm.io import load_bundle_metadata
 
 
 @pytest.fixture
