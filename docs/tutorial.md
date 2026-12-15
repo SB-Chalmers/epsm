@@ -242,7 +242,8 @@ results.table("trust")
 
 A dash is an unknown value, never a zero, and a total is shown only when every
 part of it is known. See [How far can I trust this?](trust.md) before you quote
-a number.
+a number, and [How the results were checked](validation.md) for the evidence
+behind the engines, weather, archetypes and costs.
 
 ## 6. Plot and export
 
@@ -316,6 +317,8 @@ agree.
 - [Buildings, packages and results](portfolio.md): every option of `evaluate()`
   and every results view.
 - [How far can I trust this?](trust.md): status, coverage and assumptions.
+- [How the results were checked](validation.md): RC against EnergyPlus, weather,
+  archetypes, sourced and assumed inputs, and costs.
 - [Sample dataset](sample-dataset.md): what is in it and where it comes from.
 - [Worked notebooks](../examples/README.md): geometry, archetypes, materials and
   measured energy.
