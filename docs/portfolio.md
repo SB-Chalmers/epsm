@@ -47,9 +47,13 @@ floor area when not given, the storey height, the archetype's window share, the
 heating supply and the fan power. A record without a construction year, storey
 count or usable footprint is left out and listed in `portfolio.skipped`.
 
-`from_stock` builds simple extruded models. For the detailed record models used
-in stock studies, with zoning, basements and attics, see
-[the record route](guide.md#buildings-from-database-records-record-route).
+`from_stock(records, weather=..., detail="record")` builds the detailed record
+model instead: measured roofs, basements and attics, EPC Atemp, ventilation,
+heating carrier and programme shares, as described under
+[the record route](guide.md#buildings-from-database-records-record-route). It
+takes that route's overrides, such as `heating=` and `ventilation=`, and lists
+the receipt's assumptions on each building. A record without a heating carrier
+reports heat demand only, so pass `heating=` when the EPC does not give one.
 
 ## Packages
 

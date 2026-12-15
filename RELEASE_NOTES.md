@@ -11,6 +11,14 @@ old numbers. Each row gains `investment_present_value`, `energy_present_value`,
 `replacement_present_value` and `residual_value`, and `results.plot("cost")` stacks
 them, with residual value below zero and a line at the global cost.
 
+## Detailed record models in a Portfolio
+
+`Portfolio.from_stock(records, weather=..., detail="record")` builds each record as
+the detailed record model (`EPSMBuilding.from_record(...).to_building()`), so stock
+records with measured roofs, basements, EPC ventilation and heating run through
+`check()` and `evaluate()` with either engine. The default stays the simple extruded
+model (#137, #37).
+
 ## Fan power from Boverket's advice on record models and portfolios
 
 Record models (`EPSMBuilding.from_record`) with F, FT or FTX ventilation and a heating
