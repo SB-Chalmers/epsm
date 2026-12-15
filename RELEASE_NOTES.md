@@ -2,6 +2,15 @@
 
 Changes on `dev` since 0.8.0rc1. Physical model inputs are unchanged unless a section says otherwise.
 
+## Researcher tutorial
+
+[Tutorial: from buildings to a renovation decision](docs/tutorial.md) follows one study
+from start to finish: choose buildings from the sample, your own footprints or the
+database, check them, compare packages including a staged one, and read energy, climate
+impact and life-cycle cost with their coverage and assumptions through `table()`,
+`plot()` and `export()`. `tests/test_tutorial.py` runs its code on the sample dataset
+(the offline stand-in, or the published zip when `EPSM_SAMPLE` points to it). (#171)
+
 ## PyPI packaging
 
 The version is written in `pyproject.toml`, so tools can read it without building, and the
