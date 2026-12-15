@@ -1,7 +1,8 @@
 EPSM API reference
 ==================
 
-Start with the `README <https://github.com/SB-Chalmers/epsm#readme>`_ and the
+Start with the `README <https://github.com/SB-Chalmers/epsm#readme>`_, the
+`tutorial <https://github.com/SB-Chalmers/epsm/blob/main/docs/tutorial.md>`_ and the
 `worked notebooks <https://github.com/SB-Chalmers/epsm/tree/main/examples>`_.
 Use this reference when you need the details of an input, result or operation.
 Objects re-exported from EPSM Core, Data and LCA are documented in those packages.

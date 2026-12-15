@@ -62,12 +62,14 @@ results.table()
 `evaluate()` compares renovation packages, including staged ones, on energy,
 climate impact and cost, and every row states its coverage and assumptions. The
 [quickstart notebook](examples/00_quickstart.ipynb) walks through it with both
-engines. `epsm.sample()` needs the [sample dataset](docs/sample-dataset.md) on
+engines, and the [tutorial](docs/tutorial.md) explains each step and how to read
+the results. `epsm.sample()` needs the [sample dataset](docs/sample-dataset.md) on
 your machine. EnergyPlus simulations need a separate EnergyPlus installation.
 
 ## Documentation
 
 - [Detailed guide and shared development environment](docs/guide.md)
+- [Tutorial: from buildings to a renovation decision](docs/tutorial.md)
 - [Buildings, packages and results](docs/portfolio.md)
 - [How far can I trust this?](docs/trust.md)
 - [Worked notebooks](examples/README.md)
