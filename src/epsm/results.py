@@ -97,6 +97,13 @@ class _FrozenJSON:
 
 
 #: Boverket categories for epsm's building types; other names pass through to epsm_data.
+#: How the energy class counts hot water; every energy-class result lists it.
+HOT_WATER_ASSUMPTION = (
+    "Hot water is assumed to be heated by the same system and carrier as space "
+    "heating (district heating, fuel or electricity), with that system's "
+    "efficiency. A separate water heater or another carrier is not modelled."
+)
+
 _BOVERKET_CATEGORY = {"single_family": "small_house", "school": "education"}
 
 
@@ -231,7 +238,8 @@ class EnergyResult(_FrozenJSON):
         dict
             ``etal_kwh_m2``, ``letter``, ``category``, ``fgeo``, ``limits`` (A to F),
             ``delivered_kwh`` by Boverket carrier, ``atemp_m2``, ``uses``,
-            ``not_counted`` and ``source``.
+            ``not_counted``, ``assumptions`` (hot water through the space-heating
+            system, see :data:`HOT_WATER_ASSUMPTION`) and ``source``.
 
         Raises
         ------
@@ -290,6 +298,7 @@ class EnergyResult(_FrozenJSON):
                 ),
             ],
             not_counted=["comfort_cooling", "common_area_lighting"],
+            assumptions=[HOT_WATER_ASSUMPTION],
             source=f"{result.source_uri} ({result.source_locator})",
         )
 

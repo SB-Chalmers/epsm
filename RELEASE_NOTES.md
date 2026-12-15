@@ -11,6 +11,10 @@ says which uses it covers and that cooling and common-area lighting are not
 modelled. It needs epsm_data with the class rules (data#182) and epsm_core that
 reports `dhw_carrier_input_kwh` (core#214) (#207).
 
+Hot water is assumed to come from the same system and carrier as space heating.
+Every class result lists this under `assumptions`, and the guide and the trust page
+state it (#211).
+
 ## Faster package evaluation
 
 `Portfolio.evaluate` with RC is about 2.4 times faster: six buildings with four

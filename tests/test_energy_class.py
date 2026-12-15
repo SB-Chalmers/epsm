@@ -2,7 +2,7 @@
 
 import pytest
 
-from epsm.results import EnergyResult
+from epsm.results import HOT_WATER_ASSUMPTION, EnergyResult
 
 profiles = pytest.importorskip("epsm_data.profiles")
 if not hasattr(profiles, "energy_class"):
@@ -53,6 +53,8 @@ def test_district_heated_flats_count_hot_water_through_the_heating_system():
     }
     assert rated["uses"] == ["space_heating", "hot_water", "fans"]
     assert rated["not_counted"] == ["comfort_cooling", "common_area_lighting"]
+    assert rated["assumptions"] == [HOT_WATER_ASSUMPTION]
+    assert "same system and carrier as space heating" in HOT_WATER_ASSUMPTION
     assert rated["atemp_m2"] == 100.0 and rated["area_basis"] == "load_reference"
     assert "BFS2026-10" in rated["source"]
 

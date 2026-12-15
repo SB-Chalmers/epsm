@@ -113,6 +113,7 @@ Atemp-based values.
 ```python
 rated = result.energy.energy_class("multi_family", municipality_code="1480")
 print(rated["etal_kwh_m2"], rated["letter"], rated["uses"], rated["not_counted"])
+print(rated["assumptions"])   # hot water through the space-heating system
 ```
 
 `EnergyResult.energy_class` gives Boverket's energy performance number (Etal,
@@ -120,7 +121,15 @@ kWh/m² Atemp per year) and the A to G class, under the rules in force from
 1 October 2026 (BFS 2026:9 and BFS 2026:10, read through epsm_data). It counts
 the delivered energy by carrier plus the energy bought for hot water through the
 same heating system, which Core's delivery step reports as
-`dhw_carrier_input_kwh`. Comfort cooling and common-area lighting are not
+`dhw_carrier_input_kwh`.
+
+**Assumption: hot water uses the same source as space heating.** The hot water is
+counted as heated by the building's space-heating system and bought as its carrier
+(district heating, fuel or electricity), at that system's efficiency. A building with
+a separate electric water heater, or hot water from another carrier, gets a different
+Etal. Every result lists this under `assumptions`.
+
+Comfort cooling and common-area lighting are not
 modelled, so they are listed under `not_counted`, and the class can come out one
 step better than a declaration's. Fgeo comes from the municipality code. A
 building that buys fuel needs `fuel="renewable"` or `"fossil"`. The run's weather
