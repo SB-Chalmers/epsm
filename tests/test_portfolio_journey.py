@@ -356,8 +356,8 @@ def test_evaluate_rejects_bad_requests_before_running(portfolio, packages, tmp_p
     envelope, _, staged = packages
     with pytest.raises(ValueError, match="outside the period"):
         portfolio.evaluate([staged], period=(2028, 2060), directory=tmp_path)
-    with pytest.raises(ValueError, match="give period="):
-        portfolio.evaluate([staged], period=50, directory=tmp_path)
+    with pytest.raises(ValueError, match="outside the period 2027-2031"):
+        portfolio.evaluate([staged], period=5, directory=tmp_path)
     with pytest.raises(ValueError, match="unique"):
         portfolio.evaluate([envelope, envelope], directory=tmp_path)
     with pytest.raises(ValueError, match="engine must be"):
@@ -378,6 +378,25 @@ def test_a_building_that_is_not_ready_does_not_stop_the_others(
     assert {row["status"] for row in draft} == {"not ready"}
     assert draft[0]["missing"] and draft[0]["delivered_kwh"] is None
     assert out.filter(building="house")[0]["delivered_kwh"] > 0
+
+
+def test_a_period_in_years_is_the_default_period(portfolio, packages, results, tmp_path):
+    import inspect
+
+    from epsm.evaluate import DEFAULT_PERIOD, evaluate
+
+    assert DEFAULT_PERIOD == (2027, 2076)
+    for function in (evaluate, Portfolio.evaluate):
+        assert inspect.signature(function).parameters["period"].default == DEFAULT_PERIOD
+    counted = portfolio.evaluate(
+        packages, period=50, factors=FACTORS, prices=PRICES, directory=tmp_path
+    )
+    for mine, theirs in zip(counted, results, strict=True):
+        for name in theirs:
+            if isinstance(theirs[name], (int, float)) or name in ("coverage", "missing"):
+                assert mine[name] == theirs[name], (theirs["package"], name)
+    totals = [row["carbon_total_kgco2e"] for row in counted if row["status"] == "complete"]
+    assert totals and all(value is not None for value in totals)
 
 
 def test_workers_give_the_same_rows(portfolio, packages, results, tmp_path):

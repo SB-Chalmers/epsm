@@ -627,8 +627,8 @@ class Portfolio(Sequence):
             EnergyPlus on this machine.
         period : (int, int) or int, optional
             First and last calendar year of the assessment, both included;
-            ``(2027, 2076)`` is 50 years. A plain number of years is accepted
-            for packages without stage years.
+            ``(2027, 2076)`` is 50 years. A plain number of years starts in
+            2027, so ``30`` is ``(2027, 2056)``.
         prices : mapping or str, optional
             Energy price per carrier in SEK/kWh, such as
             ``{"district_heat": 1.1, "electricity": 1.8}``, or the name of a Data
