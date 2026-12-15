@@ -36,18 +36,18 @@ holds the figures, the cases and the scripts that produce them. In summary:
 - **Simple buildings.** On the building forms EPSM Studio offers, RC's annual
   heating is 0.97–1.01 × EnergyPlus, and every case is within ±20 %.
 - **Catalogue buildings.** On 144 stand-in buildings assembled the way database
-  records are, RC's annual heating is about 1.07 × EnergyPlus for single-family
-  houses and 1.00 × for multifamily blocks. Earlier runs on real Swedish stock,
+  records are, RC's annual heating is about 1.00 × EnergyPlus for single-family
+  houses and 0.98 × for multifamily blocks (0.89 × for multifamily in the
+  Advanced renovation state). Earlier runs on real Swedish stock,
   made before RC modelled the slab-edge ground loss, came out at 0.85 × and
   0.94 ×. Those real-stock runs have not yet been repeated.
 - **Ranking.** Across buildings and input changes, RC orders results much as
   EnergyPlus does (Spearman 0.95–1.00 per input).
-- **Open work.** RC's ground loss has the right annual size but no seasonal lag,
-  while EnergyPlus's Kiva ground lags outdoor air by one to two months. That
-  timing difference explains most of the remaining single-family gap. It is
-  being worked on in
-  [epsm_rc#180](https://github.com/SB-Chalmers/epsm_rc/issues/180), and the
-  figures above will move when it lands.
+- **Ground.** RC applies ISO 13370's seasonal lag to ground loss
+  ([epsm_rc#180](https://github.com/SB-Chalmers/epsm_rc/issues/180)). The
+  reference itself is not settled: in a one-year run, EnergyPlus's Kiva ground
+  has not reached a steady yearly cycle (see
+  [What has not been checked](#what-has-not-been-checked)).
 
 **What this means for you.** Use RC to screen, rank and compare many buildings
 and packages. Confirm absolute levels and close decisions with EnergyPlus.
@@ -181,8 +181,14 @@ and a total is shown only when all its parts are known. See
 - Domestic hot water, latent cooling and heating systems beyond the shared
   delivery step.
 - Costs against a price book (see [Costs](#costs)).
-- The real-stock RC comparison since the slab-edge ground, and the ground
+- The real-stock RC comparison since the slab-edge ground and the ground
   timing work in epsm_rc#180.
+- EnergyPlus's ground start-up. Core runs EnergyPlus for one year, and Kiva's
+  ground takes decades to settle from where EnergyPlus starts it. On eight
+  reference houses, one-year heating is 0–7 % above the settled value (2.9 % on
+  average). The gap is largest for big slabs in mild climates. RC's ground model
+  was matched to the one-year runs. Whether to change the EnergyPlus set-up is
+  open in [epsm_core#194](https://github.com/SB-Chalmers/epsm_core/issues/194).
 
 When one of these is done, its section on this page and its package page will
 say so.
