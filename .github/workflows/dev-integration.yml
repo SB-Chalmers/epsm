@@ -1,0 +1,58 @@
+name: Dev integration
+# Installs the dev head of every EPSM package together and runs each package's
+# tests against the others (scripts/dev_integration.sh). Started by hand only:
+# no schedule and no pull request trigger, to keep Actions minutes low.
+'on':
+  workflow_dispatch:
+    inputs:
+      packages:
+        description: Packages to test, separated by spaces (empty tests all)
+        required: false
+        default: ''
+      branch:
+        description: Branch to test in every repository
+        required: false
+        default: dev
+      energyplus:
+        description: Install EnergyPlus 24.2 so its tests run instead of skipping
+        type: boolean
+        default: true
+permissions:
+  contents: read
+concurrency:
+  group: dev-integration
+  cancel-in-progress: true
+jobs:
+  integration:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 120
+    steps:
+    - uses: actions/checkout@v4
+    - uses: astral-sh/setup-uv@v6
+    - uses: actions/setup-node@v4
+      with:
+        node-version: '22'
+    - name: Install EnergyPlus 24.2
+      if: inputs.energyplus
+      env:
+        EPSM_ENERGYPLUS_ARCHIVE: https://github.com/NatLabRockies/EnergyPlus/releases/download/v24.2.0/EnergyPlus-24.2.0-e7ecb2d53b-Linux-Ubuntu24.04-x86_64.tar.gz
+      run: |
+        mkdir -p "$RUNNER_TEMP/energyplus"
+        curl --fail --location --retry 3 "$EPSM_ENERGYPLUS_ARCHIVE" | tar -xz -C "$RUNNER_TEMP/energyplus"
+        echo "ENERGYPLUS_EXE=$(find "$RUNNER_TEMP/energyplus" -name energyplus -type f -perm -u+x | head -1)" >> "$GITHUB_ENV"
+    - name: Run every package's tests against the other dev heads
+      env:
+        PACKAGES: ${{ inputs.packages }}
+        BRANCH: ${{ inputs.branch }}
+      run: bash scripts/dev_integration.sh --work "$RUNNER_TEMP/dev-integration" --branch "$BRANCH" $PACKAGES
+    - uses: actions/upload-artifact@v4
+      if: always()
+      with:
+        name: dev-integration-logs
+        path: |
+          ${{ runner.temp }}/dev-integration/summary.md
+          ${{ runner.temp }}/dev-integration/installed.txt
+          ${{ runner.temp }}/dev-integration/install.log
+          ${{ runner.temp }}/dev-integration/logs/
+          ${{ runner.temp }}/dev-integration/reports/
+        retention-days: 14
