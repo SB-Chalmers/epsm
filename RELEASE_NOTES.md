@@ -11,6 +11,13 @@ old numbers. Each row gains `investment_present_value`, `energy_present_value`,
 `replacement_present_value` and `residual_value`, and `results.plot("cost")` stacks
 them, with residual value below zero and a line at the global cost.
 
+## epsm.sample() downloads the published dataset
+
+`epsm.sample()` with no arguments now fetches `epsm-sample-gothenburg-2026.12.zip`
+from the `sample-2026.12` release when no local copy exists, checks it against the
+pinned SHA-256 and caches it. With RC's ISO 13370 ground default, RC and EnergyPlus
+agree within about 6 % on the sample buildings (#136).
+
 ## Detailed record models in a Portfolio
 
 `Portfolio.from_stock(records, weather=..., detail="record")` builds each record as

@@ -71,7 +71,7 @@ Do not read them as predictions for the real address.
 Both engines calculate space heating and fan electricity for the same building
 description. RC is fast and suits comparisons across many buildings and
 packages. EnergyPlus is the detailed reference. On the sample buildings the two
-agree within about 15 % on delivered energy, and they rank the packages in the
+agree within about 6 % on delivered energy, and they rank the packages in the
 same order. To see the difference for your buildings, run both and compare.
 
 ## Provenance
