@@ -2,6 +2,15 @@
 
 Changes on `dev` since 0.8.0rc1. Physical model inputs are unchanged unless a section says otherwise.
 
+## Check every package's dev head together
+
+`scripts/dev_integration.sh` installs the `dev` head of every EPSM package into one
+environment and runs each package's own tests against the others, with one summary
+table. Each package's CI installs its siblings from released wheels and never sees this
+combination. The **Dev integration** workflow runs the same script and starts only by
+hand. See the handbook's
+[release page](https://github.com/SB-Chalmers/epsm_development/blob/dev/docs/branches-and-releases.md#check-all-dev-heads-together). (#182)
+
 ## How the results were checked
 
 [How the results were checked](docs/validation.md) collects the evidence behind EPSM's

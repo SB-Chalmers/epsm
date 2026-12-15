@@ -29,3 +29,6 @@ __pycache__/
 
 # Checked-out CI dependencies
 .ci/
+
+# scripts/dev_integration.sh working directory
+.dev-integration/
