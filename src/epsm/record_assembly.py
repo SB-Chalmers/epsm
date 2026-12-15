@@ -1701,7 +1701,9 @@ def _record_weather(weather, calendar_year):
     ``sha256``.
     """
     from epsm_core.weather import climate_from_epw
-    from smhi2epw import ENERGYPLUS_REQUIRED_FIELDS, ValidationError, read_epw
+    from smhi2epw import read_epw
+    from smhi2epw.errors import ValidationError
+    from smhi2epw.reader import ENERGYPLUS_REQUIRED_FIELDS
 
     expected = None
     if hasattr(weather, "epw_path") and hasattr(weather, "sha256"):
