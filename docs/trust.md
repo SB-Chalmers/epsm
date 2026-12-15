@@ -43,12 +43,13 @@ With the public catalogue, most standard packages are complete. Some measures
 are priced only in part, such as FTX, where the air handling unit has a public
 price but the ducts and terminals do not; those rows have no cost total. The
 heat pump unit's production impact is a proxy value per kW, named in the
-catalogue. Values from EPD International are not shipped with Data: a measure that
-relies on one, such as the low-flow fittings of `reduce_dhw.low_flow_fittings`, has
-no production factor, and its rows are incomplete, until you fetch the values to
-your machine with `epsm-catalogue --epd-fetch all` (see "Sources" in the epsm_data
-documentation). Supply your own catalogue with `evaluate(..., renovations=...)`, or
-limit what is counted with `assessment={...}`; the row then states the narrower
+catalogue. Values from EPD International are not shipped with Data. Two
+measures that rely on them, loose glass wool in the attic and the low-flow fittings
+of `reduce_dhw.low_flow_fittings`, use a public fallback factor until you fetch the
+EPD values to your machine with `epsm-catalogue --epd-fetch all` (see "Sources" in
+the epsm_data documentation). Their rows are complete and carry the limit
+`fallback climate factors` until then. Supply your own catalogue with
+`evaluate(..., renovations=...)`, or limit what is counted with `assessment={...}`; the row then states the narrower
 scope.
 
 ## Known limits
@@ -60,6 +61,7 @@ names the ones that apply, and `results.table()` lists them under the table:
 |---|---|
 | `uncalibrated costs` | Investment and replacement costs come from public example prices and a cost model whose calibration factors are still 1.0. Compare packages with them; do not read them as quotes |
 | `one-year Kiva ground` | EnergyPlus heating is about 3 % above its settled value on average (0 to 7 %), because the Kiva ground has not settled in a one-year run. RC rows do not carry it |
+| `fallback climate factors` | A product's EPD values are not on this machine, so Data's public fallback value is used (Boverket's generic glass wool, CO2data's generic faucets). It goes away after `epsm-catalogue --epd-fetch all` |
 | `proxy climate factors` | Part of the material or replacement impact uses a proxy factor, such as the heat pump unit's value per kW |
 
 `results.limits` gives the same texts as a dictionary. The evidence for each is in

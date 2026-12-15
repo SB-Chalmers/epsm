@@ -724,3 +724,42 @@ def test_rows_and_tables_name_their_known_limits(results):
     assert "proxy climate factors" not in repr(results.table("cost"))
     assert results.table("energy").notes == ()
     assert "limits" in results.to_dataframe().columns
+
+
+def test_rows_on_a_public_fallback_factor_say_so_until_the_epd_is_fetched(
+    portfolio, tmp_path
+):
+    from types import SimpleNamespace
+
+    from epsm.evaluate import _catalogues, _fallback_sources
+
+    def reference(name):
+        return SimpleNamespace(identifier="EPD-1", method="EN 15804", name=name)
+
+    def renovations(name):
+        return [SimpleNamespace(products=[SimpleNamespace(carbon_reference=None)])], {
+            "carbon_references": {"EPD-1": reference(name)}
+        }
+
+    candidates, references = renovations("Glass wool (public fallback value)")
+    assert _fallback_sources(SimpleNamespace(**references), candidates) == {
+        "EPD-1 | EN 15804 | "
+    }
+    candidates, references = renovations("Glass wool, product EPD")
+    assert _fallback_sources(SimpleNamespace(**references), candidates) == set()
+
+    catalogue, real = _catalogues()
+    fittings = real.get("reduce_dhw.low_flow_fittings").products[0].carbon_reference
+    on_fallback = "fallback" in fittings.name.lower()
+    rows = (
+        Portfolio([portfolio["block"]], weather=portfolio.weather)
+        .evaluate(
+            [RenovationPackage("Fittings", ["reduce_dhw.low_flow_fittings"])],
+            factors=FACTORS,
+            prices=PRICES,
+            directory=tmp_path,
+        )
+        .rows
+    )
+    assert "fallback climate factors" not in rows[0]["limits"]
+    assert ("fallback climate factors" in rows[1]["limits"]) == on_fallback
