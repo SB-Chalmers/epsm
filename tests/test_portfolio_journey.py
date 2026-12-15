@@ -271,15 +271,28 @@ def test_every_row_carries_coverage_assumptions_and_provenance(results):
 
 
 def test_missing_values_are_none_with_a_reason_never_zero(results):
-    heat_pump = results.filter(building="house", package="Heat pump")[0]
-    assert heat_pump["status"] == "incomplete"
-    assert heat_pump["coverage"]["carbon_a1_a5"] == "incomplete"
-    assert heat_pump["carbon_a1_a5_kgco2e"] is None
-    assert heat_pump["carbon_total_kgco2e"] is None
-    assert heat_pump["investment"] is None and heat_pump["global_cost"] is None
-    assert any("heat_pump.air_water_unit" in reason for reason in heat_pump["missing"])
-    assert any(reason.startswith("Cost:") for reason in heat_pump["missing"])
-    assert heat_pump["carbon_b6_kgco2e"] > 0  # what is known stays visible
+    # Which parts the catalogue can price or assess changes as Data fills gaps, so
+    # the rule is checked on whatever is incomplete today.
+    parts = {
+        "carbon_a1_a5": "carbon_a1_a5_kgco2e",
+        "carbon_b6": "carbon_b6_kgco2e",
+        "investment": "investment",
+    }
+    for row in results:
+        gaps = [
+            part for part, state in row["coverage"].items() if state == "incomplete"
+        ]
+        assert (row["status"] == "incomplete") == bool(gaps)
+        if gaps:
+            assert row["missing"]
+        for part, column in parts.items():
+            if part in gaps:
+                assert row[column] is None
+        if set(gaps) & {"carbon_a1_a5", "carbon_b4", "carbon_b6", "carbon_c"}:
+            assert row["carbon_total_kgco2e"] is None
+        if set(gaps) & {"investment", "energy_cost", "replacement_cost"}:
+            assert row["global_cost"] is None
+        assert row["delivered_kwh"] > 0  # what is known stays visible
 
 
 def test_without_factors_or_prices_energy_carbon_and_cost_stay_incomplete(
