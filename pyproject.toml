@@ -30,7 +30,7 @@ all = [
   "epsm_db>=0.6.0",
   "epsm_workflows>=0.5.0",
   "epsm_studies>=0.5.0",
-  "smhi2epw>=1.1.1",
+  "smhi2epw>=1.4.0,<2",
 ]
 dev = ["pytest>=8", "pyyaml>=6", "ruff>=0.11"]
 docs = ["sphinx>=7"]
