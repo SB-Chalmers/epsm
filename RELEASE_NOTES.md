@@ -66,9 +66,9 @@ has `.table()`, `.plot()`, `.export()` and `.to_dataframe()`.
 - `examples/00_quickstart.ipynb` runs three buildings and three packages, one
   staged, with both engines.
 
-With the public catalogue, package rows are usually incomplete on climate impact
-and cost because some factors and all public cost estimates are missing. Energy
-is complete. The `examples` extra now also installs pandas, openpyxl and
+With the public catalogue, the envelope and heat pump packages are complete on the
+sample buildings; FTX has no cost total because its ducts and terminals are
+unpriced. The `examples` extra now also installs pandas, openpyxl and
 `epsm_core[gis]`. See [docs/portfolio.md](docs/portfolio.md) (#94, #95, #96, #97,
 #98, #99).
 ## Renamed or removed
