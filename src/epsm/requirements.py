@@ -14,6 +14,8 @@ from __future__ import annotations
 import math
 from subprocess import SubprocessError
 
+from ._engines import ENGINES
+
 DEFAULT_OUTPUTS = (
     {
         "name": "space_heating_demand_kwh",
@@ -231,9 +233,13 @@ def preflight(
     requirements = output_requirements(outputs)
     diagnostics = []
     effective = None
+    engine = ENGINES.get(engine, engine) if isinstance(engine, str) else engine
     if engine not in {"energyplus", "epsm_rc"}:
         _issue(
-            diagnostics, "unsupported_engine", "engine", f"Unsupported engine: {engine}"
+            diagnostics,
+            "unsupported_engine",
+            "engine",
+            f"Unsupported engine: {engine}; use 'rc' or 'energyplus'",
         )
     elif not isinstance(building, Building):
         _issue(
