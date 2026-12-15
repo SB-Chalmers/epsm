@@ -12,7 +12,8 @@ variables and imports installed packages. No database or live service is needed.
 | [2. Renovation materials](02_renovation_materials.ipynb) | Single and staged work, added and removed quantities, missing factors, saved reports and plots | None |
 | [3. Actual energy and climate](03_actual_energy_and_climate.ipynb) | Baseline and renovated annual RC runs, operational impact, savings and matching single/staged final totals | RC |
 
-Install the coordinated private packages first, then this checkout:
+Install the sibling packages first with the command in the
+[README](../README.md#getting-started), then this checkout:
 
 ```sh
 python -m pip install '.[rc,examples,workflows]'

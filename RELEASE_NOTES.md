@@ -2,6 +2,14 @@
 
 Changes on `dev` since 0.8.0rc1. Physical model inputs are unchanged unless a section says otherwise.
 
+## Install from the public repositories
+
+The README install now includes smhi2epw, which Core needs at 1.4 or newer, and says
+how to try `dev`. The guide no longer calls the repositories private. Table cells cut
+to the column width end with `…` (#154). `CONTRIBUTING.md` gives one command that
+installs the siblings from `dev` for development, and the `dev` extra adds PyYAML, which
+the tests need (#157).
+
 ## Discounted cost parts in evaluate() results
 
 `evaluate()` now discounts at 3 % real by default (it was 0), the rate of the EU
@@ -10,6 +18,14 @@ Global cost and cost payback from earlier runs change; pass `discount_rate=0` fo
 old numbers. Each row gains `investment_present_value`, `energy_present_value`,
 `replacement_present_value` and `residual_value`, and `results.plot("cost")` stacks
 them, with residual value below zero and a line at the global cost.
+
+## One price year for cost estimates
+
+The catalogue's cost estimates come from different years, which left packages that
+mix them without an investment total. `evaluate()` now moves every estimate to one
+price year with Data's construction cost indices: `price_year=`, the latest index
+year by default. Each row states the year in its assumptions. Investment and global
+cost change for measures priced in earlier years (#158).
 
 ## epsm.sample() downloads the published dataset
 

@@ -17,7 +17,21 @@ EPSM follows the shared EPSM developer handbook. Read these before you start:
 
 1. Open an issue that describes the change.
 2. Start a `feature/<what-it-does>` branch from `dev`.
-3. Install with `python -m pip install -e ".[dev]"`. Sibling packages are pinned in `compatibility.json`.
+3. Install for development. The EPSM sibling packages are not on PyPI
+   yet, so the command installs them from their `dev` branches. `epsm_rc` compiles Rust kernels, so
+   building it needs a [Rust toolchain](https://rustup.rs). `compatibility.json`
+   pins the sibling versions tested for a release.
+
+   ```sh
+   python -m pip install -e ".[dev,rc,database]" \
+     "smhi2epw @ git+https://github.com/SB-Chalmers/smhi2epw.git@dev" \
+     "epsm_data @ git+https://github.com/SB-Chalmers/epsm_data.git@dev" \
+     "epsm_core @ git+https://github.com/SB-Chalmers/epsm_core.git@dev" \
+     "epsm_lca @ git+https://github.com/SB-Chalmers/epsm_lca.git@dev" \
+     "epsm_rc @ git+https://github.com/SB-Chalmers/epsm_rc.git@dev" \
+     "epsm_db @ git+https://github.com/SB-Chalmers/epsm_db.git@dev"
+   ```
+
 4. Check your change with `ruff check src` and `python -m pytest`.
 5. Add a user-facing entry under `# Unreleased` in `RELEASE_NOTES.md`.
 6. Open a pull request into `dev`.

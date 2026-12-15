@@ -179,12 +179,13 @@ flat-roof buildings. Known differences:
 
 ## Install and examples
 
-Python 3.11+. The coordinated packages live in private repositories; install
-their tested wheels first if they are not available from your package index.
-Then install EPSM with the extras needed for your work:
+Python 3.11+. Install EPSM and its sibling packages from their public GitHub
+repositories with the command in the [README](../README.md#getting-started),
+adding `"epsm_workflows @ git+https://github.com/SB-Chalmers/epsm_workflows.git@main"`
+and the `workflows` extra for optimisation. Then check the installation and run
+the examples:
 
 ```sh
-python -m pip install '.[rc,examples,workflows]'
 python -m pytest tests
 python scripts/run_examples.py --integration
 python examples/platform_walkthrough.py --optimise

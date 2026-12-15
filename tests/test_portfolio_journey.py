@@ -549,6 +549,16 @@ def test_cost_plot_stacks_its_parts(results):
     assert "Energy" in labels
 
 
+def test_table_marks_cells_cut_to_the_column_width():
+    from epsm.portfolio_results import Table
+
+    text = repr(
+        Table([{"coverage": "incomplete: " + "carbon_a1_a5, " * 5}], ["coverage"])
+    )
+    cell = text.splitlines()[2]
+    assert len(cell) == 40 and cell.endswith("…")
+
+
 def test_stock_records_can_become_detailed_record_models(weather, tmp_path):
     pytest.importorskip("epsm_db")
     from dataclasses import replace
@@ -579,3 +589,30 @@ def test_stock_records_can_become_detailed_record_models(weather, tmp_path):
     assert set(rows[0]["delivered_by_carrier"]) == {"district_heat", "electricity"}
     with pytest.raises(ValueError, match="detail is 'simple' or 'record'"):
         Portfolio.from_stock(records, weather=weather, detail="full")
+
+
+def test_cost_estimates_are_moved_to_one_price_year(
+    portfolio, packages, results, tmp_path
+):
+    pytest.importorskip("epsm_data.lifecycle")
+    latest = results.settings["price_year"]
+    assert isinstance(latest, int)
+    note = f"Cost estimates moved to {latest} prices"
+    assert all(any(n.startswith(note) for n in row["assumptions"]) for row in results)
+    one = Portfolio([portfolio["block"]], weather=portfolio.weather)
+    earlier = one.evaluate(
+        [packages[0]],
+        factors=FACTORS,
+        prices=PRICES,
+        price_year=2015,
+        directory=tmp_path,
+    )
+    assert earlier.settings["price_year"] == 2015
+    now = results.filter(building="block", package="Envelope")[0]
+    then = earlier.filter(package="Envelope")[0]
+    if now["investment"] is not None:
+        assert then["investment"] < now["investment"]
+    assert then["energy_cost_per_year"] == pytest.approx(now["energy_cost_per_year"])
+    for bad in (1900, latest + 1, 2020.5, True):
+        with pytest.raises(ValueError, match="price_year"):
+            one.evaluate([packages[0]], price_year=bad, directory=tmp_path)

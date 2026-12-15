@@ -217,8 +217,13 @@ class Table(list):
             for i, column in enumerate(self.columns)
         ]
 
+        def fit(value, width):
+            return value if len(value) <= width else value[: width - 1] + "…"
+
         def line(values):
-            return "  ".join(v[:w].ljust(w) for v, w in zip(values, widths)).rstrip()
+            return "  ".join(
+                fit(v, w).ljust(w) for v, w in zip(values, widths)
+            ).rstrip()
 
         return "\n".join(
             [line(self.columns), line(["-" * w for w in widths]), *map(line, cells)]

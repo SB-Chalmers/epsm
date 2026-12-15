@@ -90,6 +90,7 @@ and assesses climate impact and cost over the period.
 | `factors` | none | Climate factor per carrier, kg CO2e/kWh. A number is held constant |
 | `prices` | none | Energy price per carrier and kWh. A number is held constant |
 | `discount_rate` | `0.03` | Real discount rate for present values, as in the EU cost-optimal method. Pass `0` for undiscounted costs |
+| `price_year` | latest index year | Price level for the cost estimates. Each is moved from its own year with Data's construction cost indices |
 | `replacements` | `True` | Count replacements of the new components within the period (B4) |
 | `workers` | `1` | Buildings evaluated in parallel processes |
 | `directory` | a temporary folder | Where the energy runs are saved |
