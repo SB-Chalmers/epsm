@@ -643,8 +643,10 @@ class Portfolio(Sequence):
             Count replacement of the renovation work whose service life ends
             within the period (B4, and its cost). True by default.
         design_outdoor_temperature_c : float, optional
-            The site's design outdoor temperature for sizing heat pumps. The
-            lowest daily mean of the weather file when omitted, listed as an
+            The site's design outdoor temperature (DVUT). It sizes heat pumps
+            and the heat generator each building already has, so that a
+            heat-pump stage counts the generator it takes out. The lowest
+            daily mean of the weather file when omitted, listed as an
             assumption.
         directory : str or pathlib.Path, optional
             Folder for the saved evaluations; ``outputs/epsm`` under the working
