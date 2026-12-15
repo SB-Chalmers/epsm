@@ -2,6 +2,16 @@
 
 Changes on `dev` since 0.8.0rc1. Physical model inputs are unchanged unless a section says otherwise.
 
+## Faster package evaluation
+
+`Portfolio.evaluate` with RC is about 2.4 times faster: six buildings with four
+ready-made packages and a staged one went from 116 s to 43 s, with identical
+rows. Saved results no longer decode their whole stored JSON, hourly arrays
+included, on every attribute access; each still returns detached copies. All
+runs in a process now share one RC preparation cache, so the weather file and
+solar preparation are read once instead of once per state.
+`Building.simulate` accepts `preparation_cache=` for RC; it is not part of the
+energy identity (#188).
 ## Check every package's dev head together
 
 `scripts/dev_integration.sh` installs the `dev` head of every EPSM package into one
@@ -37,6 +47,15 @@ Publishing to PyPI: tagging `v<version>` now also runs a PyPI job in
 and wheel, checks them with twine and that the tag names the package version, and
 publishes them to PyPI by trusted publishing (GitHub environment `pypi`, no stored token).
 (#111)
+
+## Results name their known limits
+
+Each `evaluate()` row has a `limits` column: `uncalibrated costs`, `one-year Kiva
+ground` (EnergyPlus rows), `proxy climate factors` and `fallback climate factors`
+(a public value stands in for an EPD that is not fetched yet, #193), where they apply. The results
+printout names them, `results.table()` explains them in a line each under the table
+and points to `docs/validation.md`, and `results.limits` returns the texts. The
+column is in every export (#187).
 
 ## Baselines replace what they keep, and removal work has a price
 

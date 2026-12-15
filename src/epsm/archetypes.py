@@ -51,10 +51,9 @@ class ArchetypeApplicationReport(_FrozenJSON):
         return json.loads(self._json)
 
     def __getattr__(self, name):
-        data = self.to_dict()
-        if name not in data:
+        if name.startswith("__"):
             raise AttributeError(name)
-        value = data[name]
+        value = self._field(name)
         return tuple(value) if isinstance(value, list) else value
 
     def summary(self):

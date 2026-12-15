@@ -135,6 +135,18 @@ def _catalogues():
     return catalogue, RenovationCatalogue.load(catalogue)
 
 
+@lru_cache(maxsize=1)
+def _rc_preparation_cache():
+    """One RC preparation cache per process, so worker processes each get their own.
+
+    RC keys its entries by weather checksum, settings and installed code, and
+    bounds the cache, so sharing it across buildings and evaluate() calls is safe.
+    """
+    from epsm_rc import PreparationCache
+
+    return PreparationCache()
+
+
 def _scenarios():
     try:
         from epsm_data.lifecycle import load_carrier_scenarios
@@ -297,6 +309,7 @@ def _empty_row(building, package, stage, stage_name, year, plan, **values):
         cost_payback_years=None,
         currency=plan.currency,
         coverage={},
+        limits=(),
         missing=(),
         not_applicable=(),
         assumptions=(),
@@ -369,6 +382,9 @@ def _assess(final, evaluations, plan, stage_years, found=None):
     )
     notes += more
     pathway = assess_pathway(final, settings, cost_settings, energy=energy)
+    proxies = _proxy_steps(pathway.carbon)
+    fallbacks = _fallback_steps(pathway.carbon, catalogue, renovations)
+    unfitted = _cost_model_is_uncalibrated()
     running = {o.step: o for o in pathway.cost.operating}
     settings_id = identity(
         dict(
@@ -439,6 +455,25 @@ def _assess(final, evaluations, plan, stage_years, found=None):
                 global_cost=row.cost["global_cost"],
                 cost_payback_years=row.cost["discounted_payback_years"],
                 coverage=covered,
+                limits=tuple(
+                    name
+                    for name, applies in (
+                        (
+                            "uncalibrated costs",
+                            unfitted
+                            and (
+                                row.cost["investment"]
+                                or row.cost["replacement_present_value"]
+                            ),
+                        ),
+                        ("proxy climate factors", any(s <= step for s in proxies)),
+                        (
+                            "fallback climate factors",
+                            any(s <= step for s in fallbacks),
+                        ),
+                    )
+                    if applies
+                ),
                 missing=tuple(dict.fromkeys(missing)),
                 assumptions=tuple(notes),
                 settings_id=settings_id,
@@ -460,6 +495,58 @@ EQUIPMENT_KINDS = {
 }
 #: Catalogue measure whose price stands for replacing an existing window like for like.
 WINDOW_REPLACEMENT = "replace_window.u_1_22"
+
+
+def _proxy_steps(carbon):
+    """Steps whose material or replacement impact uses a proxy climate factor."""
+    steps = set()
+    for record in carbon.coverage():
+        for part in ("material", "replacement"):
+            kinds = record.get("sources", {}).get(part, {}).get("by_source_kind", {})
+            if kinds.get("proxy"):
+                steps.add(record["step"])
+    return steps
+
+
+def _fallback_sources(catalogue, renovations):
+    """Factor sources of the references that stand on a public fallback value.
+
+    Data fills an EPD-based reference with a public value until the EPD is
+    fetched on this machine, and says "fallback" in the reference's name while
+    it does. LCA writes a factor's source as ``identifier | method | url``.
+    """
+    references = list(getattr(catalogue, "carbon_references", {}).values())
+    for candidate in renovations:
+        references += [p.carbon_reference for p in candidate.products]
+    return {
+        f"{r.identifier} | {r.method} | "
+        for r in references
+        if r is not None and "fallback" in (r.name or "").lower()
+    }
+
+
+def _fallback_steps(carbon, catalogue, renovations):
+    """Steps with a material or replacement impact from a public fallback factor."""
+    sources = tuple(_fallback_sources(catalogue, renovations))
+    if not sources:
+        return set()
+    data = carbon.to_dict()
+    return {
+        step["step"]
+        for step in (data["baseline"], *data["stages"])
+        for record in step["contributions"]
+        if str(record.get("source", "")).startswith(sources)
+    }
+
+
+@lru_cache(maxsize=1)
+def _cost_model_is_uncalibrated():
+    """Whether Data's cost model still has its unfitted calibration factors."""
+    try:
+        from epsm_data.renovation import load_cost_model
+    except ImportError:
+        return False
+    return load_cost_model().fitted_to is None
 
 
 def _existing_components(found, plan):
@@ -590,6 +677,8 @@ def _finish(row, plan, building, evaluations):
             )
         )
     )
+    if plan.engine == "energyplus" and row["delivered_kwh"] is not None:
+        row["limits"] = ("one-year Kiva ground", *row["limits"])
     row["provenance_id"] = identity(
         dict(
             building=building.identifier,
@@ -651,12 +740,19 @@ def evaluate_building(building, plan):
         )
         plan = replace(plan, building_assumptions=noted)
 
+    reuse = {}
+    if plan.engine == "epsm_rc" and "preparation_cache" not in plan.engine_options:
+        # States and buildings share weather and solar preparation, which RC
+        # would otherwise parse again for every run.
+        reuse = {"preparation_cache": _rc_preparation_cache()}
+
     def simulate(state):
         return state.simulate(
             engine=plan.engine,
             weather=weather,
             directory=directory,
             **plan.engine_options,
+            **reuse,
         )
 
     try:

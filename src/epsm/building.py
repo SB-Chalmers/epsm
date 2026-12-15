@@ -227,6 +227,11 @@ class Building(CoreBuilding):
         ``assess_renovation`` with each evaluation's ``annual_energy()`` to compare
         the baseline and all recorded steps.
 
+        ``preparation_cache`` (RC only) is an ``epsm_rc.PreparationCache`` that
+        reuses the parsed weather and solar preparation across runs. It speeds up
+        repeated runs without changing results, so it is not part of the energy
+        identity. ``Portfolio.evaluate`` passes one per building.
+
         ``timeout_seconds`` limits one EnergyPlus run (Core's default, 1800 s, when
         None). It does not change the calculation, so it is not part of the energy
         identity and cached energy is reused whatever the limit. A run that reaches the
@@ -245,6 +250,11 @@ class Building(CoreBuilding):
             raise ValueError("timeout_seconds applies to the EnergyPlus engine only")
         if engine not in {"energyplus", "epsm_rc"}:
             raise ValueError("engine must be 'energyplus' or 'epsm_rc'")
+        # RC's preparation cache only speeds up repeated runs; it is not an input,
+        # so it stays out of the energy identity.
+        preparation_cache = options.pop("preparation_cache", None)
+        if preparation_cache is not None and engine != "epsm_rc":
+            raise ValueError("preparation_cache applies to the RC engine only")
         if not isinstance(weather, Weather):
             weather = Weather.from_epw(weather)
         self.readiness(engine=engine, weather=weather).require()
@@ -343,12 +353,18 @@ class Building(CoreBuilding):
             else:
                 from epsm_rc import simulate_building
 
+                reuse = (
+                    {}
+                    if preparation_cache is None
+                    else {"preparation_cache": preparation_cache}
+                )
                 raw = call_with_context(
                     simulate_building,
                     frozen,
                     weather=frozen_weather,
                     directory=output / "energy",
                     **options,
+                    **reuse,
                 )
             times = run_times(raw, wall_seconds=time.perf_counter() - started)
             energy = normalize_energy(

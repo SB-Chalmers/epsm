@@ -16,7 +16,7 @@ from copy import deepcopy
 from html import escape
 from pathlib import Path
 
-__all__ = ["PortfolioResults", "Table", "COLUMNS"]
+__all__ = ["PortfolioResults", "Table", "COLUMNS", "LIMITS"]
 
 #: Column order of the flat table, with the unit or meaning of each column.
 COLUMNS = {
@@ -61,9 +61,33 @@ COLUMNS = {
     "missing": "Why a value is missing, one reason per entry",
     "not_applicable": "Measures skipped because they do not fit the building, with the reason",
     "assumptions": "Assumptions behind the row: building inputs, engine settings, timing",
+    "limits": "Known limits that apply to the row, explained in docs/validation.md",
     "provenance_id": "Identity of the inputs: building states, energy runs, settings, versions",
     "evaluation_id": "Saved energy evaluation of this state",
 }
+#: Known limits a row can carry: what each means, and the table views it concerns.
+LIMITS = {
+    "one-year Kiva ground": (
+        "EnergyPlus heating is about 3 % high on average (0 to 7 %): the Kiva ground "
+        "has not settled in a one-year run",
+        ("summary", "energy"),
+    ),
+    "uncalibrated costs": (
+        "costs are public example prices and a cost model that is not yet calibrated: "
+        "compare packages with them, do not read them as quotes",
+        ("summary", "cost"),
+    ),
+    "proxy climate factors": (
+        "some products, such as the heat pump unit, use a proxy climate factor",
+        ("summary", "carbon"),
+    ),
+    "fallback climate factors": (
+        "a product's EPD values are not on this machine, so a public fallback factor "
+        "is used; fetch them with `epsm-catalogue --epd-fetch all`",
+        ("summary", "carbon"),
+    ),
+}
+_LIMITS_SOURCE = "docs/validation.md"
 _COVERAGE = tuple(
     name[len("coverage_") :] for name in COLUMNS if name.startswith("coverage_")
 )
@@ -79,6 +103,7 @@ _VIEWS = {
         "global_cost",
         "cost_payback_years",
         "coverage",
+        "limits",
     ),
     "energy": (
         "building",
@@ -126,6 +151,7 @@ _VIEWS = {
         "stage_name",
         "status",
         "coverage",
+        "limits",
         "missing",
         "not_applicable",
         "assumptions",
@@ -159,6 +185,8 @@ def _flat(row):
             flat[name] = row["coverage"].get(name[len("coverage_") :])
         elif name in {"missing", "not_applicable", "assumptions", "measures"}:
             flat[name] = "; ".join(row[name])
+        elif name == "limits":
+            flat[name] = "; ".join(row.get("limits", ()))
         elif name == "delivered_by_carrier":
             value = row[name]
             flat[name] = None if value is None else json.dumps(value, sort_keys=True)
@@ -196,11 +224,14 @@ class Table(list):
 
     ``columns`` gives the column order. In a notebook the table renders as
     HTML; ``print(table)`` gives aligned text. Missing values show as a dash.
+    ``notes`` are lines printed under the table, such as the known limits of
+    the rows shown.
     """
 
-    def __init__(self, rows, columns):
+    def __init__(self, rows, columns, notes=()):
         super().__init__(rows)
         self.columns = tuple(columns)
+        self.notes = tuple(notes)
 
     def _cells(self):
         return [[_text(row.get(column)) for column in self.columns] for row in self]
@@ -226,7 +257,12 @@ class Table(list):
             ).rstrip()
 
         return "\n".join(
-            [line(self.columns), line(["-" * w for w in widths]), *map(line, cells)]
+            [
+                line(self.columns),
+                line(["-" * w for w in widths]),
+                *map(line, cells),
+                *self.notes,
+            ]
         )
 
     def _repr_html_(self):
@@ -235,7 +271,10 @@ class Table(list):
             "<tr>" + "".join(f"<td>{escape(cell)}</td>" for cell in line) + "</tr>"
             for line in self._cells()
         )
-        return f"<table><thead><tr>{head}</tr></thead><tbody>{body}</tbody></table>"
+        notes = "".join(f"<p>{escape(note)}</p>" for note in self.notes)
+        return (
+            f"<table><thead><tr>{head}</tr></thead><tbody>{body}</tbody></table>{notes}"
+        )
 
 
 class PortfolioResults(Sequence):
@@ -327,7 +366,7 @@ class PortfolioResults(Sequence):
             None and print as a dash.
         """
         if view == "all":
-            return Table([_flat(row) for row in self._rows], COLUMNS)
+            return Table([_flat(row) for row in self._rows], COLUMNS, self._notes(view))
         if view not in _VIEWS:
             raise ValueError(
                 f"view is one of {', '.join([*_VIEWS, 'all'])}; got {view!r}"
@@ -339,8 +378,37 @@ class PortfolioResults(Sequence):
             flat["coverage"] = _coverage_text(row["coverage"])
             for name in ("missing", "not_applicable", "assumptions"):
                 flat[name] = row[name]
+            flat["limits"] = row.get("limits", ())
             rows.append({column: flat[column] for column in columns})
-        return Table(rows, columns)
+        return Table(rows, columns, self._notes(view))
+
+    @property
+    def limits(self):
+        """Known limits that apply to at least one row, each with what it means.
+
+        A limit is a documented weakness of a result that is otherwise
+        complete, such as costs from a cost model that is not yet calibrated.
+        Each row lists its own in the ``limits`` column. ``docs/validation.md``
+        gives the evidence.
+
+        Examples
+        --------
+        >>> PortfolioResults([]).limits
+        {}
+        """
+        present = {name for row in self._rows for name in row.get("limits", ())}
+        return {name: text for name, (text, _) in LIMITS.items() if name in present}
+
+    def _notes(self, view):
+        """Lines under a table: the limits of its rows that concern the view."""
+        shown = [
+            f"  {name}: {text}."
+            for name, text in self.limits.items()
+            if view in ("all", "trust") or view in LIMITS[name][1]
+        ]
+        if not shown:
+            return ()
+        return ("", f"Known limits (see {_LIMITS_SOURCE}):", *shown)
 
     def to_dataframe(self):
         """Return every column as a pandas DataFrame, one row per result row.
@@ -636,6 +704,8 @@ class PortfolioResults(Sequence):
             return "PortfolioResults(0 rows; evaluate a Portfolio to fill it)"
         incomplete = sum(row["status"] != "complete" for row in self._rows)
         state = f", {incomplete} not complete" if incomplete else ""
+        if self.limits:
+            state += f", known limits: {', '.join(self.limits)}"
         hint = "try .table('trust')" if incomplete else "try .plot('carbon')"
         return (
             f"PortfolioResults({len(self.buildings)} buildings × {len(self.packages)} "
