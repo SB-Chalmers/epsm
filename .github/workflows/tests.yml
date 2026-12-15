@@ -157,6 +157,11 @@ jobs:
       run: |
         ruff check src/epsm/__init__.py src/epsm/building.py src/epsm/archetypes.py src/epsm/results.py tests examples scripts
         ruff format --check src/epsm/__init__.py src/epsm/building.py src/epsm/archetypes.py src/epsm/results.py tests examples scripts
+    - name: Build the API reference and run docstring examples
+      run: |
+        python -m pip install "sphinx>=7"
+        python -m sphinx -b html -W --keep-going docs build/docs
+        python -m pytest -q --doctest-modules src/epsm/sample.py src/epsm/packages.py src/epsm/portfolio.py src/epsm/portfolio_results.py
     - name: Record the actual tested source revisions
       run: python scripts/record_compatibility.py --mode '${{ matrix.mode }}' --manifest "$PLATFORM_MANIFEST" --wheels .ci/wheels --energyplus-exe "$ENERGYPLUS_EXE" --output build/compatibility-receipt.json
     - name: Verify the installed logging cohort

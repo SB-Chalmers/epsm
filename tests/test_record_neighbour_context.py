@@ -134,9 +134,28 @@ def test_cleaned_neighbour_never_overlaps_target():
 
     from epsm._context import context_spec
 
-    target = Footprint(exterior=((-28.031, -0.996), (21.234, -20.487), (29.363, 0.271), (-22.72, 20.831)))
-    rows = [{"id": "n1", "height_m": 12.14, "geometry": 'MULTIPOLYGON (((-61.260 10.234, -43.518 67.449, -18.151 62.229, -18.220 61.957, -12.661 60.550, -17.269 42.345, -22.720 20.831, -28.031 -0.996, -61.260 10.234)))'}]
-    spec, _ = context_spec(rows, origin_xy=(0.0, 0.0), target_footprints=[target], min_height_m=2.0, radius_m=100.0)
+    target = Footprint(
+        exterior=(
+            (-28.031, -0.996),
+            (21.234, -20.487),
+            (29.363, 0.271),
+            (-22.72, 20.831),
+        )
+    )
+    rows = [
+        {
+            "id": "n1",
+            "height_m": 12.14,
+            "geometry": "MULTIPOLYGON (((-61.260 10.234, -43.518 67.449, -18.151 62.229, -18.220 61.957, -12.661 60.550, -17.269 42.345, -22.720 20.831, -28.031 -0.996, -61.260 10.234)))",
+        }
+    ]
+    spec, _ = context_spec(
+        rows,
+        origin_xy=(0.0, 0.0),
+        target_footprints=[target],
+        min_height_m=2.0,
+        radius_m=100.0,
+    )
     assert spec.buildings
     tp = Polygon(target.exterior)
     for building in spec.buildings:
@@ -154,7 +173,17 @@ def test_clipped_neighbour_has_no_short_edges():
 
     target = Polygon([(0, 0), (10, 0), (10, 10), (0, 10)])
     # The clearance cut leaves a 4 mm step next to the target corner.
-    neighbour = Polygon([(10.05, -1.0), (15.0, -1.0), (15.0, 11.0), (10.104, 11.0), (10.104, 10.104), (10.1, 10.1), (10.05, 5.0)])
+    neighbour = Polygon(
+        [
+            (10.05, -1.0),
+            (15.0, -1.0),
+            (15.0, 11.0),
+            (10.104, 11.0),
+            (10.104, 10.104),
+            (10.1, 10.1),
+            (10.05, 5.0),
+        ]
+    )
     clipped = _clip(neighbour, target)
     assert clipped is not None
     pts = list(clipped.exterior.coords)

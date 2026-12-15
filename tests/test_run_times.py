@@ -58,7 +58,9 @@ def test_evaluation_records_run_times_and_none_when_reused(tmp_path, weather, en
 
 
 def test_building_timeout_is_reported_and_not_part_of_energy_identity(
-    tmp_path, weather, monkeypatch  # noqa: F811
+    tmp_path,
+    weather,  # noqa: F811
+    monkeypatch,
 ):
     import epsm_core
 

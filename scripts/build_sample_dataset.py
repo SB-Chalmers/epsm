@@ -37,12 +37,25 @@ OVERPASS_URL = "https://overpass-api.de/api/interpreter"
 TARGET_CRS = "EPSG:3006"
 ZIP_TIME = (2026, 1, 1, 0, 0, 0)
 BUILDING_TAG_KEYS = (
-    "building", "building:levels", "building:min_level", "roof:levels", "height",
-    "building:height", "start_date", "building:use",
+    "building",
+    "building:levels",
+    "building:min_level",
+    "roof:levels",
+    "height",
+    "building:height",
+    "start_date",
+    "building:use",
 )
 REQUIRED_BUILDING_KEYS = (
-    "id", "name", "category", "bbox", "building_tags", "area_m2",
-    "assumed_construction_year", "assumed_storeys", "storey_height_m",
+    "id",
+    "name",
+    "category",
+    "bbox",
+    "building_tags",
+    "area_m2",
+    "assumed_construction_year",
+    "assumed_storeys",
+    "storey_height_m",
 )
 
 ODBL = {
@@ -60,7 +73,7 @@ SMHI = {
     "licence": "CC-BY-4.0",
     "licence_url": "https://creativecommons.org/licenses/by/4.0/",
     "attribution": "Swedish Meteorological and Hydrological Institute (SMHI), "
-                   "processed with smhi2epw",
+    "processed with smhi2epw",
     "url": "https://www.smhi.se/data/oppna-data/information-om-oppna-data/villkor-for-anvandning",
     "files": [],
 }
@@ -70,7 +83,7 @@ OPEN_METEO = {
     "licence": "CC-BY-4.0",
     "licence_url": "https://creativecommons.org/licenses/by/4.0/",
     "attribution": "Weather data by Open-Meteo.com; contains modified Copernicus "
-                   "Climate Change Service information",
+    "Climate Change Service information",
     "url": "https://open-meteo.com/en/license",
     "files": [],
 }
@@ -102,7 +115,9 @@ def load_config(path):
         ids.add(spec["id"])
         south, west, north, east = spec["bbox"]
         if not (south < north and west < east):
-            raise ValueError(f"{path}: building {spec['id']!r} bbox must be [S, W, N, E]")
+            raise ValueError(
+                f"{path}: building {spec['id']!r} bbox must be [S, W, N, E]"
+            )
     for key in ("station_id", "year", "city", "latitude", "longitude"):
         if key not in config["weather"]:
             raise ValueError(f"{path}: weather misses {key!r}")
@@ -122,8 +137,11 @@ def overpass_query(spec, osm_date):
 
 def fetch_overpass(query, url=OVERPASS_URL, timeout_s=90.0):
     """POST one query to the Overpass API and return the decoded JSON."""
-    request = Request(url, data=urlencode({"data": query}).encode(),
-                      headers={"User-Agent": "epsm-sample-dataset-build"})
+    request = Request(
+        url,
+        data=urlencode({"data": query}).encode(),
+        headers={"User-Agent": "epsm-sample-dataset-build"},
+    )
     with urlopen(request, timeout=timeout_s) as response:
         return json.load(response)
 
@@ -138,7 +156,9 @@ def select_way(data, spec):
         if way.get("type") != "way":
             continue
         try:
-            footprint = footprint_from_overpass(data, way_id=way["id"], target_crs=TARGET_CRS)
+            footprint = footprint_from_overpass(
+                data, way_id=way["id"], target_crs=TARGET_CRS
+            )
         except ValueError:
             continue
         if low <= footprint.area_m2 <= high:
@@ -169,7 +189,11 @@ def _levels(value):
 
 def building_feature(spec, way, data, footprint, catalogue, weather_path):
     """Return one RFC 7946 GeoJSON Feature with its archetype and evidence."""
-    nodes = {e["id"]: (e["lon"], e["lat"]) for e in data["elements"] if e.get("type") == "node"}
+    nodes = {
+        e["id"]: (e["lon"], e["lat"])
+        for e in data["elements"]
+        if e.get("type") == "node"
+    }
     ring = [list(nodes[n]) for n in way["nodes"]]
     tags = way.get("tags") or {}
     year = _year(tags.get("start_date"))
@@ -218,11 +242,18 @@ def compile_weather(weather, out_dir):
 
     name = f"{weather['city'].lower()}_{weather['station_id']}_{weather['year']}.epw"
     out = Path(out_dir) / name
-    compile_epw(EPWConfig(
-        year=weather["year"], output_path=str(out), station_id=weather["station_id"],
-        city=weather["city"], country="SWE", utc_offset=1.0,
-        latitude=weather["latitude"], longitude=weather["longitude"],
-    ))
+    compile_epw(
+        EPWConfig(
+            year=weather["year"],
+            output_path=str(out),
+            station_id=weather["station_id"],
+            city=weather["city"],
+            country="SWE",
+            utc_offset=1.0,
+            latitude=weather["latitude"],
+            longitude=weather["longitude"],
+        )
+    )
     return out, Path(f"{out}.json")
 
 
@@ -250,7 +281,10 @@ def _receipt_hosts(receipt_path):
         receipt = json.loads(Path(receipt_path).read_text(encoding="utf-8"))
     except (OSError, ValueError):
         return set()
-    return {urlparse(r.get("url", "")).hostname or "" for r in receipt.get("raw_responses", [])}
+    return {
+        urlparse(r.get("url", "")).hostname or ""
+        for r in receipt.get("raw_responses", [])
+    }
 
 
 def sha256(path):
@@ -297,8 +331,15 @@ def attribution_text(config, sources):
     return "\n".join(lines)
 
 
-def build(config, out_root, *, fetch=fetch_overpass, weather=compile_weather,
-          catalogue_export=export_catalogue, created=None):
+def build(
+    config,
+    out_root,
+    *,
+    fetch=fetch_overpass,
+    weather=compile_weather,
+    catalogue_export=export_catalogue,
+    created=None,
+):
     """Build the dataset directory and its zip; return the zip path."""
     from epsm_data import Catalogue
 
@@ -315,20 +356,31 @@ def build(config, out_root, *, fetch=fetch_overpass, weather=compile_weather,
     for spec in config["buildings"]:
         data = fetch(overpass_query(spec, config["osm_date"]))
         way, footprint = select_way(data, spec)
-        features.append(building_feature(spec, way, data, footprint, catalogue, epw_rel))
-    collection = {"type": "FeatureCollection", "name": config["dataset_id"],
-                  "attribution": ODBL["attribution"], "license": ODBL["licence"],
-                  "features": features}
+        features.append(
+            building_feature(spec, way, data, footprint, catalogue, epw_rel)
+        )
+    collection = {
+        "type": "FeatureCollection",
+        "name": config["dataset_id"],
+        "attribution": ODBL["attribution"],
+        "license": ODBL["licence"],
+        "features": features,
+    }
     (root / "buildings.geojson").write_text(
-        json.dumps(collection, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
+        json.dumps(collection, indent=2, ensure_ascii=False) + "\n", encoding="utf-8"
+    )
     catalogue_export(root / "catalogue.json")
 
-    weather_files = [epw_rel] + ([receipt.relative_to(root).as_posix()] if receipt.exists() else [])
+    weather_files = [epw_rel] + (
+        [receipt.relative_to(root).as_posix()] if receipt.exists() else []
+    )
     sources = [ODBL, {**SMHI, "files": weather_files}]
     if any("open-meteo" in host for host in _receipt_hosts(receipt)):
         sources.append({**OPEN_METEO, "files": weather_files})
     sources.append(EPSM_DATA)
-    (root / "ATTRIBUTION.md").write_text(attribution_text(config, sources), encoding="utf-8")
+    (root / "ATTRIBUTION.md").write_text(
+        attribution_text(config, sources), encoding="utf-8"
+    )
 
     files = sorted(p for p in root.rglob("*") if p.is_file())
     manifest = {
@@ -337,29 +389,48 @@ def build(config, out_root, *, fetch=fetch_overpass, weather=compile_weather,
         "dataset_id": config["dataset_id"],
         "version": config["version"],
         "title": config["title"],
-        "created": created or datetime.now(timezone.utc).replace(microsecond=0).isoformat(),
+        "created": created
+        or datetime.now(timezone.utc).replace(microsecond=0).isoformat(),
         "osm_date": config["osm_date"],
         "buildings": "buildings.geojson",
-        "weather": [{"path": epw_rel, "station_id": config["weather"]["station_id"],
-                     "year": config["weather"]["year"]}],
+        "weather": [
+            {
+                "path": epw_rel,
+                "station_id": config["weather"]["station_id"],
+                "year": config["weather"]["year"],
+            }
+        ],
         "catalogue": "catalogue.json",
         "sources": sources,
-        "tools": {pkg: _package_revision(pkg)
-                  for pkg in ("epsm", "epsm_core", "epsm_data", "smhi2epw")},
-        "files": [{"path": p.relative_to(root).as_posix(), "bytes": p.stat().st_size,
-                   "sha256": sha256(p)} for p in files],
+        "tools": {
+            pkg: _package_revision(pkg)
+            for pkg in ("epsm", "epsm_core", "epsm_data", "smhi2epw")
+        },
+        "files": [
+            {
+                "path": p.relative_to(root).as_posix(),
+                "bytes": p.stat().st_size,
+                "sha256": sha256(p),
+            }
+            for p in files
+        ],
     }
-    (root / "manifest.json").write_text(json.dumps(manifest, indent=2, ensure_ascii=False) + "\n",
-                                        encoding="utf-8")
+    (root / "manifest.json").write_text(
+        json.dumps(manifest, indent=2, ensure_ascii=False) + "\n", encoding="utf-8"
+    )
     check(root)
     archive = Path(out_root) / f"{name}.zip"
     with zipfile.ZipFile(archive, "w", zipfile.ZIP_DEFLATED) as bundle:
         for path in sorted(p for p in root.rglob("*") if p.is_file()):
-            info = zipfile.ZipInfo(f"{name}/{path.relative_to(root).as_posix()}", ZIP_TIME)
+            info = zipfile.ZipInfo(
+                f"{name}/{path.relative_to(root).as_posix()}", ZIP_TIME
+            )
             info.compress_type = zipfile.ZIP_DEFLATED
             info.external_attr = 0o644 << 16
             bundle.writestr(info, path.read_bytes())
-    Path(f"{archive}.sha256").write_text(f"{sha256(archive)}  {archive.name}\n", encoding="utf-8")
+    Path(f"{archive}.sha256").write_text(
+        f"{sha256(archive)}  {archive.name}\n", encoding="utf-8"
+    )
     return archive
 
 
@@ -370,32 +441,49 @@ def check(root):
 
     root = Path(root)
     manifest = json.loads((root / "manifest.json").read_text(encoding="utf-8"))
-    if (manifest.get("format"), manifest.get("format_version")) != (FORMAT, FORMAT_VERSION):
+    if (manifest.get("format"), manifest.get("format_version")) != (
+        FORMAT,
+        FORMAT_VERSION,
+    ):
         raise ValueError(f"{root}: not an {FORMAT} v{FORMAT_VERSION} manifest")
     listed = {entry["path"] for entry in manifest["files"]}
     present = {p.relative_to(root).as_posix() for p in root.rglob("*") if p.is_file()}
     extra = present - listed - {"manifest.json"}
     if extra or listed - present:
-        raise ValueError(f"{root}: unlisted {sorted(extra)}, missing {sorted(listed - present)}")
+        raise ValueError(
+            f"{root}: unlisted {sorted(extra)}, missing {sorted(listed - present)}"
+        )
     for entry in manifest["files"]:
         if sha256(root / entry["path"]) != entry["sha256"]:
             raise ValueError(f"{root}: checksum mismatch for {entry['path']}")
     licensed = {name for source in manifest["sources"] for name in source["files"]}
     if listed - licensed - {"ATTRIBUTION.md"}:
-        raise ValueError(f"{root}: no source or licence for {sorted(listed - licensed)}")
+        raise ValueError(
+            f"{root}: no source or licence for {sorted(listed - licensed)}"
+        )
 
     catalogue = Catalogue.load()
-    footprints = footprints_from_geojson(root / manifest["buildings"], target_crs=TARGET_CRS)
+    footprints = footprints_from_geojson(
+        root / manifest["buildings"], target_crs=TARGET_CRS
+    )
     summary = []
     for footprint in footprints:
         props = footprint.properties
-        geometry = footprint.geometry(storeys=props["storeys"],
-                                      storey_height_m=props["storey_height_m"])
+        geometry = footprint.geometry(
+            storeys=props["storeys"], storey_height_m=props["storey_height_m"]
+        )
         catalogue.get(props["archetype_id"], state=props["archetype_state"])
         if not (root / props["weather"]).is_file():
             raise ValueError(f"{root}: {props['building_id']} weather file is missing")
-        summary.append({"building_id": props["building_id"], "archetype_id": props["archetype_id"],
-                        "conditioned_floor_area_m2": round(geometry.conditioned_floor_area_m2, 1)})
+        summary.append(
+            {
+                "building_id": props["building_id"],
+                "archetype_id": props["archetype_id"],
+                "conditioned_floor_area_m2": round(
+                    geometry.conditioned_floor_area_m2, 1
+                ),
+            }
+        )
     for item in manifest["weather"]:
         _check_epw(root / item["path"], item["year"])
     return summary
@@ -417,8 +505,12 @@ def _check_epw(path, year):
 def main(argv=None):
     parser = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
     parser.add_argument("config", nargs="?", help="Pinned TOML configuration to build")
-    parser.add_argument("--out", default="dist/sample", help="Output folder (default dist/sample)")
-    parser.add_argument("--check", metavar="DIR", help="Verify a built dataset folder offline")
+    parser.add_argument(
+        "--out", default="dist/sample", help="Output folder (default dist/sample)"
+    )
+    parser.add_argument(
+        "--check", metavar="DIR", help="Verify a built dataset folder offline"
+    )
     args = parser.parse_args(argv)
     if bool(args.config) == bool(args.check):
         parser.error("give a configuration to build, or --check DIR")

@@ -20,7 +20,9 @@ def weather():
 
 def _assemble(weather, kind="multi_family", year=1930, **options):
     record = replace(_legacy_record(year), type=db.BuildingType(kind))
-    return lr.EPSMBuilding.from_record(record, weather=weather, preflight=False, **options)
+    return lr.EPSMBuilding.from_record(
+        record, weather=weather, preflight=False, **options
+    )
 
 
 def test_receipt_names_the_era_default_system_that_runs(weather):
@@ -112,11 +114,22 @@ def test_omitted_window_panes_are_noted_in_the_receipt():
     report = SimpleNamespace(
         data={
             "facades": [
-                {"surface": "a", "facade_id": "f1", "storey": 0, "window_area_m2": 1.2,
-                 "requested_window_area_m2": 1.2, "opening_suppression_reason": None},
-                {"surface": "b", "facade_id": "f2", "storey": 1, "window_area_m2": 0.9,
-                 "requested_window_area_m2": 0.9006,
-                 "opening_suppression_reason": "Opening of 5.70e-04 m2 omitted"},
+                {
+                    "surface": "a",
+                    "facade_id": "f1",
+                    "storey": 0,
+                    "window_area_m2": 1.2,
+                    "requested_window_area_m2": 1.2,
+                    "opening_suppression_reason": None,
+                },
+                {
+                    "surface": "b",
+                    "facade_id": "f2",
+                    "storey": 1,
+                    "window_area_m2": 0.9,
+                    "requested_window_area_m2": 0.9006,
+                    "opening_suppression_reason": "Opening of 5.70e-04 m2 omitted",
+                },
             ]
         }
     )
@@ -127,16 +140,14 @@ def test_omitted_window_panes_are_noted_in_the_receipt():
     lr._record_omitted_openings(SimpleNamespace(data={"facades": []}), clean)
     assert "omitted_openings" not in clean.identities and not clean.quality
 
+
 def test_record_weather_is_read_with_smhi2epw_not_the_database(weather, tmp_path):
     import shutil
     import subprocess
     import sys
     from types import SimpleNamespace
 
-    code = (
-        "import sys, epsm.record_assembly; "
-        "print('epsm_db.weather' in sys.modules)"
-    )
+    code = "import sys, epsm.record_assembly; print('epsm_db.weather' in sys.modules)"
     out = subprocess.run([sys.executable, "-c", code], capture_output=True, text=True)
     assert out.stdout.strip() == "False", out.stderr
     climate, identity = lr._record_weather(weather, 2023)
@@ -173,7 +184,9 @@ def test_large_atemp_gap_is_flagged_with_its_likely_cause(weather):
     record = replace(_legacy_record(1977), type=db.BuildingType("multi_family"))
     record.heights[0]["representative_height_m"] = 6
     record.heights[0]["eave_height_m"] = 6
-    observations = [o for o in record.observations if o["source_field"] != "EgenAntalPlan"]
+    observations = [
+        o for o in record.observations if o["source_field"] != "EgenAntalPlan"
+    ]
     record = replace(record, observations=tuple(observations))
     _, receipt = lr.EPSMBuilding.from_record(record, weather=weather, preflight=False)
     areas = receipt.identities["floor_area_reconciliation"]
@@ -206,7 +219,12 @@ def test_energy_intensities_use_the_reference_area():
     assert result.annual_delivered_energy_kwh_m2 == pytest.approx(110.0)
     assert result.summary()["floor_areas"]["model_m2"] == 100.0
     older = EnergyResult(
-        engine="test", scalars={}, hourly={}, units={}, diagnostics={}, artifacts={},
+        engine="test",
+        scalars={},
+        hourly={},
+        units={},
+        diagnostics={},
+        artifacts={},
         delivered_by_carrier={},
     )
     assert older.floor_areas is None and older.annual_delivered_energy_kwh_m2 is None
