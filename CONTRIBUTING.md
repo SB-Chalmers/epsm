@@ -13,6 +13,21 @@ EPSM follows the shared EPSM developer handbook. Read these before you start:
   and [engineering style](https://github.com/SB-Chalmers/epsm_development/blob/dev/docs/engineering-style.md)
 - [Branches and releases](https://github.com/SB-Chalmers/epsm_development/blob/dev/docs/branches-and-releases.md)
 
+## Issues first
+
+Every change starts with an issue, and every pull request fixes one or more issues.
+
+1. Open or find an issue, using a bug report or feature request template, and give
+   it a kind label from the shared EPSM label set.
+2. Add it to this package's roadmap issue (#117).
+3. Branch from `dev` with a descriptive name, such as `feature/<what-it-does>`.
+4. Open a pull request into `dev` and link each issue it resolves with `Closes #123`.
+5. After the merge into `dev`, close the issue by hand with a comment that names the
+   pull request. GitHub closes linked issues on its own only on `main`.
+
+The steps and the labels are in
+[issues, pull requests and labels](https://github.com/SB-Chalmers/epsm_development/blob/dev/docs/branches-and-releases.md#issues-pull-requests-and-labels).
+
 ## In this repository
 
 1. Open an issue that describes the change.
