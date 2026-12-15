@@ -44,6 +44,13 @@ def portfolio(weather):
     return Portfolio.from_archetypes([_house("house"), _house("twin")], weather=weather)
 
 
+def test_a_portfolio_lists_its_buildings_in_order(portfolio):
+    buildings = portfolio.buildings
+    assert [building.identifier for building in buildings] == ["house", "twin"]
+    assert all(isinstance(building, epsm.Building) for building in buildings)
+    assert buildings[1] is portfolio["twin"]
+
+
 @pytest.mark.parametrize(
     ("measures", "error", "message"),
     [
