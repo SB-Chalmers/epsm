@@ -68,7 +68,19 @@ The `assumptions` column lists what was assumed for the row:
   sized from the design heat load, and the exhaust fan or air handling unit its
   ventilation system implies. A heat-pump or ventilation stage then counts what
   it takes out in the end-of-life column. A fuel boiler is taken as an oil boiler.
-  Removal work is not priced.
+  Taking the old unit out is priced as labour from Data's cost model, with
+  assumed hours.
+- Replacement of what the building keeps. Existing windows, the heat generator
+  and the ventilation unit are bought again, like for like, each time their
+  service life ends (Data's service lives: 40 years for windows, 25 for a
+  district-heating substation or ventilation unit, 20 for a boiler or heat
+  pump). Their age is counted from the construction year, and a part older than
+  its life is taken to have been replaced on schedule. This is why a baseline has
+  replacement carbon (B4) and a replacement cost. Equipment prices come from
+  Data's cost model, where heat generators use Danish Energy Agency figures
+  converted to SEK; windows use the catalogue price of `replace_window.u_1_22`.
+  Walls, roofs and floors are not replaced. A building without a construction
+  year gets no such replacements, and its rows say so.
 - How factors and prices were supplied and that they were held constant.
 
 Buildings made from footprints and archetypes are typical buildings of their

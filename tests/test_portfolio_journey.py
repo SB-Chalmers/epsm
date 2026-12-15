@@ -210,12 +210,19 @@ def test_baseline_carbon_and_cost_follow_from_energy_by_hand(results):
     baseline = results.filter(building="block", package="Baseline")[0]
     heat = baseline["delivered_by_carrier"]["district_heat"]
     assert baseline["carbon_b6_kgco2e"] == pytest.approx(heat * 0.056 * 50)
-    assert baseline["carbon_total_kgco2e"] == pytest.approx(heat * 0.056 * 50)
+    # the baseline also replaces the windows and equipment it keeps
+    assert baseline["carbon_total_kgco2e"] == pytest.approx(
+        heat * 0.056 * 50 + baseline["carbon_b4_kgco2e"]
+    )
     assert baseline["energy_cost_per_year"] == pytest.approx(heat * 1.1)
     # Year-end payments discounted at the default 3 % real rate.
     annuity = sum(1.03**-year for year in range(1, 51))
     assert baseline["energy_present_value"] == pytest.approx(heat * 1.1 * annuity)
-    assert baseline["global_cost"] == pytest.approx(heat * 1.1 * annuity)
+    assert baseline["global_cost"] == pytest.approx(
+        heat * 1.1 * annuity
+        + baseline["replacement_present_value"]
+        - baseline["residual_value"]
+    )
     assert baseline["investment_present_value"] == 0
     assert baseline["delivered_kwh_m2"] == pytest.approx(
         heat / baseline["reference_area_m2"]
@@ -535,7 +542,11 @@ def test_cost_parts_add_up_to_the_global_cost_and_zero_rate_is_undiscounted(
         discount_rate=0,
         directory=tmp_path / "b",
     ).rows[0]
-    assert flat["global_cost"] == pytest.approx(flat["energy_cost_per_year"] * 50)
+    assert flat["global_cost"] == pytest.approx(
+        flat["energy_cost_per_year"] * 50
+        + flat["replacement_present_value"]
+        - flat["residual_value"]
+    )
     assert rows[0]["global_cost"] < flat["global_cost"]
 
 
@@ -643,3 +654,43 @@ def test_stages_count_the_existing_equipment_they_take_out(
     assert rows[0]["delivered_kwh_m2"] == pytest.approx(
         results.filter(building="block")[0]["delivered_kwh_m2"]
     )
+
+
+def test_baselines_replace_what_they_keep_and_stages_pay_for_removal(
+    portfolio, packages, results, tmp_path
+):
+    model = pytest.importorskip("epsm_data.renovation").load_cost_model()
+    if not getattr(model, "existing_equipment", None):
+        pytest.skip("Data's cost model has no existing equipment yet")
+    baseline, envelope, heat_pump, stage_1, stage_2 = results.filter(
+        building="block"
+    ).rows
+    # 1955 block: windows (40 years) and the substation (25 years) fall due again
+    assert baseline["carbon_b4_kgco2e"] > 0
+    assert baseline["replacement_present_value"] > 0
+    assert baseline["coverage"]["replacement_cost"] == "covered"
+    assert any("replaced like for like" in n for n in baseline["assumptions"])
+    # the heat-pump stage pays for taking the substation out
+    found = portfolio["block"]
+    one = Portfolio([found], weather=portfolio.weather)
+    plain = one.evaluate(
+        [packages[1]],
+        factors=FACTORS,
+        prices=PRICES,
+        replacements=False,
+        directory=tmp_path / "a",
+    ).rows[1]
+    assert plain["carbon_b4_kgco2e"] is None
+    assert not any("replaced like for like" in n for n in plain["assumptions"])
+    assert any("Taking out" in n for n in plain["assumptions"])
+    assert any("Taking out" in n for n in heat_pump["assumptions"])
+    # a building without a construction year says why nothing is replaced
+    undated = found.copy()
+    undated.construction_year = None
+    row = (
+        Portfolio([undated], weather=portfolio.weather)
+        .evaluate([], factors=FACTORS, prices=PRICES, directory=tmp_path / "b")
+        .rows[0]
+    )
+    assert row["carbon_b4_kgco2e"] == 0
+    assert any("no construction year" in n for n in row["assumptions"])

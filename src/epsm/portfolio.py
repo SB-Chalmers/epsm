@@ -160,6 +160,7 @@ def building_from_archetype(
         identifier=identifier,
         source_crs=source_crs,
     )
+    building.construction_year = int(construction_year)
     geometry = building.geometry
     if atemp_m2 is None:
         atemp_m2 = ATEMP_SHARE_OF_OUTLINE * geometry.conditioned_floor_area_m2
