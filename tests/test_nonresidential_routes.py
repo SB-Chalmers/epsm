@@ -107,7 +107,9 @@ def test_public_and_legacy_boundaries_agree(identifier, state, basement, weather
         elif basement == "heated":
             # Over a heated basement the floor is internal (epsm_core#158): it takes
             # the intermediate-floor role and construction, not a cellar ceiling.
-            floor = next(e for e in building.elements if e.identifier == "main.ground_floor")
+            floor = next(
+                e for e in building.elements if e.identifier == "main.ground_floor"
+            )
             assert floor.role == Role.INTERMEDIATE_FLOOR
             storey_floors = [
                 e.construction

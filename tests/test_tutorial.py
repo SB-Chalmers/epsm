@@ -24,8 +24,11 @@ BLOCK = re.compile(r"(<!-- not run[^>]*-->\n)?```python\n(.*?)```", re.S)
 
 def blocks():
     """The page's Python blocks that run, in order."""
-    return [code for skip, code in BLOCK.findall(PAGE.read_text(encoding="utf-8"))
-            if not skip]
+    return [
+        code
+        for skip, code in BLOCK.findall(PAGE.read_text(encoding="utf-8"))
+        if not skip
+    ]
 
 
 @pytest.fixture
@@ -65,7 +68,11 @@ def test_tutorial_runs_on_the_sample(sample_path, tmp_path, monkeypatch):
     assert namespace["report"].ready
     frame = namespace["frame"]
     assert set(frame["package"]) == {
-        "Baseline", "New windows", "Envelope", "Envelope, then heat pump"}
+        "Baseline",
+        "New windows",
+        "Envelope",
+        "Envelope, then heat pump",
+    }
     staged = frame[frame["package"] == "Envelope, then heat pump"]
     assert list(staged["year"].drop_duplicates()) == [2027, 2035]
     assert (frame["status"] == "complete").all(), results.table("trust")

@@ -511,6 +511,7 @@ def test_evaluate_runs_with_energyplus(portfolio, packages, tmp_path):
         )
         .rows
     )
+    assert all("one-year Kiva ground" in row["limits"] for row in rows)
     assert [row["engine"] for row in rows] == ["energyplus"] * 3
     assert (
         rows[0]["status"] == "complete"
@@ -694,3 +695,32 @@ def test_baselines_replace_what_they_keep_and_stages_pay_for_removal(
     )
     assert row["carbon_b4_kgco2e"] == 0
     assert any("no construction year" in n for n in row["assumptions"])
+
+
+def test_rows_and_tables_name_their_known_limits(results):
+    from epsm.portfolio_results import LIMITS
+
+    baseline, _, heat_pump, _, stage_2 = results.filter(building="block").rows
+    assert set(results.limits) <= set(LIMITS)
+    for row in results:
+        assert set(row["limits"]) <= set(LIMITS)
+        assert "one-year Kiva ground" not in row["limits"]  # an RC run
+    # only the pathways with a heat pump use its proxy climate factor
+    assert "proxy climate factors" not in baseline["limits"]
+    assert "proxy climate factors" in heat_pump["limits"]
+    assert "proxy climate factors" in stage_2["limits"]
+    model = pytest.importorskip("epsm_data.renovation").load_cost_model()
+    if model.fitted_to is None and stage_2["investment"]:
+        assert "uncalibrated costs" in stage_2["limits"]
+    summary = results.table()
+    assert "limits" in summary.columns and "limits" in results.table("trust").columns
+    text = repr(summary)
+    assert "Known limits (see docs/validation.md):" in text
+    assert "proxy climate factors: " in text
+    assert "docs/validation.md" in summary._repr_html_()
+    assert "proxy climate factors" in repr(results)
+    # a view shows only the limits that concern it
+    assert "uncalibrated costs" not in repr(results.table("carbon"))
+    assert "proxy climate factors" not in repr(results.table("cost"))
+    assert results.table("energy").notes == ()
+    assert "limits" in results.to_dataframe().columns
