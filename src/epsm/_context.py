@@ -29,7 +29,9 @@ CLEARANCE_M = 0.1
 MIN_EDGE_M = 0.1
 MIN_PART_AREA_M2 = 1.0
 TARGET_OVERLAP_M2 = 1e-6
-CORE_OVERLAP_M2 = 1e-9  # below EPSM Core's 1e-8 m2 tolerance for context against the target
+CORE_OVERLAP_M2 = (
+    1e-9  # below EPSM Core's 1e-8 m2 tolerance for context against the target
+)
 
 _SQL = """SELECT component_external_id AS id, representative_height_m AS height_m, ST_AsText(geom) AS wkt
           FROM gis.components
@@ -47,9 +49,17 @@ def lake_context_rows(record, radius_m):
 
     with Database(url)._read() as (connection, _):
         rows = connection.execute(
-            _SQL, {"geometry": record.geometry.wkt, "radius": float(radius_m), "building": record.building_id}
+            _SQL,
+            {
+                "geometry": record.geometry.wkt,
+                "radius": float(radius_m),
+                "building": record.building_id,
+            },
         ).fetchall()
-    return [{"id": r["id"], "height_m": float(r["height_m"]), "geometry": r["wkt"]} for r in rows]
+    return [
+        {"id": r["id"], "height_m": float(r["height_m"]), "geometry": r["wkt"]}
+        for r in rows
+    ]
 
 
 def _polygons(geometry):
@@ -78,17 +88,27 @@ def _clean(polygon):
     if len(points) < 3:
         return None
     cleaned = Polygon(points).buffer(0)
-    return cleaned if cleaned.geom_type == "Polygon" and cleaned.area > MIN_PART_AREA_M2 else None
+    return (
+        cleaned
+        if cleaned.geom_type == "Polygon" and cleaned.area > MIN_PART_AREA_M2
+        else None
+    )
 
 
 def _clip(polygon, target):
     """``polygon`` less the target and its clearance, or None when no usable polygon is left."""
     clipped = polygon.difference(target.buffer(CLEARANCE_M)).buffer(0)
-    pieces = [p for p in getattr(clipped, "geoms", [clipped]) if p.geom_type == "Polygon"]
+    pieces = [
+        p for p in getattr(clipped, "geoms", [clipped]) if p.geom_type == "Polygon"
+    ]
     if not pieces:
         return None
     best = _drop_short_edges(max(pieces, key=lambda p: p.area))
-    if best is None or best.area <= MIN_PART_AREA_M2 or best.intersection(target).area > CORE_OVERLAP_M2:
+    if (
+        best is None
+        or best.area <= MIN_PART_AREA_M2
+        or best.intersection(target).area > CORE_OVERLAP_M2
+    ):
         return None
     return best
 
@@ -136,23 +156,42 @@ def context_spec(rows, *, origin_xy, target_footprints, min_height_m, radius_m):
             continue
         kept = []
         for part in parts:
-            remainder = part.simplify(SIMPLIFY_M).difference(placed.buffer(CLEARANCE_M)).buffer(0)
+            remainder = (
+                part.simplify(SIMPLIFY_M)
+                .difference(placed.buffer(CLEARANCE_M))
+                .buffer(0)
+            )
             for piece in getattr(remainder, "geoms", [remainder]):
                 cleaned = _clean(piece) if piece.geom_type == "Polygon" else None
-                if cleaned is not None and cleaned.intersection(target).area > CORE_OVERLAP_M2:
+                if (
+                    cleaned is not None
+                    and cleaned.intersection(target).area > CORE_OVERLAP_M2
+                ):
                     # Simplifying can move a vertex back over the target; clip once more, unsimplified.
                     cleaned = _clip(cleaned, target)
-                if cleaned is not None and not any(cleaned.intersection(s).area > 1e-9 for s in shapes):
+                if cleaned is not None and not any(
+                    cleaned.intersection(s).area > 1e-9 for s in shapes
+                ):
                     kept.append(cleaned)
         if not kept:
             dropped["covered"] += 1
             continue
         placed = placed.union(unary_union(kept))
         shapes.extend(kept)
-        buildings.append(ContextBuilding(
-            identifier=str(row["id"])[:120],
-            footprints=tuple(Footprint(exterior=tuple(list(k.exterior.coords)[:-1])) for k in kept),
-            height_m=float(row["height_m"]),
-        ))
-    generation = {"source": "gis.components", "radius_m": radius_m, "min_height_m": min_height_m, "dropped": dropped}
+        buildings.append(
+            ContextBuilding(
+                identifier=str(row["id"])[:120],
+                footprints=tuple(
+                    Footprint(exterior=tuple(list(k.exterior.coords)[:-1]))
+                    for k in kept
+                ),
+                height_m=float(row["height_m"]),
+            )
+        )
+    generation = {
+        "source": "gis.components",
+        "radius_m": radius_m,
+        "min_height_m": min_height_m,
+        "dropped": dropped,
+    }
     return ContextSpec(buildings=tuple(buildings), generation=generation), dropped

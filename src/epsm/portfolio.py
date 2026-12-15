@@ -531,7 +531,7 @@ class Portfolio(Sequence):
         period=(2027, 2076),
         prices=None,
         factors=None,
-        discount_rate=0.0,
+        discount_rate=0.03,
         workers=1,
         replacements=True,
         design_outdoor_temperature_c=None,
@@ -566,7 +566,9 @@ class Portfolio(Sequence):
             Climate factor per carrier in kg CO2e/kWh, or the name of a Data
             scenario. Data's ``constant`` scenario by default.
         discount_rate : float, optional
-            Real annual rate for present values, such as 0.03. 0 by default.
+            Real annual rate for present values. 0.03 by default, the rate of the
+            EU cost-optimal method's macroeconomic calculation (Delegated
+            Regulation (EU) No 244/2012). Pass 0 for undiscounted costs.
         workers : int, optional
             Buildings evaluated in parallel processes on this machine. Large
             campaigns belong in Workflows.

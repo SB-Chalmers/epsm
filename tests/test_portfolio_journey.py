@@ -211,7 +211,11 @@ def test_baseline_carbon_and_cost_follow_from_energy_by_hand(results):
     assert baseline["carbon_b6_kgco2e"] == pytest.approx(heat * 0.056 * 50)
     assert baseline["carbon_total_kgco2e"] == pytest.approx(heat * 0.056 * 50)
     assert baseline["energy_cost_per_year"] == pytest.approx(heat * 1.1)
-    assert baseline["global_cost"] == pytest.approx(heat * 1.1 * 50)
+    # Year-end payments discounted at the default 3 % real rate.
+    annuity = sum(1.03**-year for year in range(1, 51))
+    assert baseline["energy_present_value"] == pytest.approx(heat * 1.1 * annuity)
+    assert baseline["global_cost"] == pytest.approx(heat * 1.1 * annuity)
+    assert baseline["investment_present_value"] == 0
     assert baseline["delivered_kwh_m2"] == pytest.approx(
         heat / baseline["reference_area_m2"]
     )
@@ -262,7 +266,7 @@ def test_every_row_carries_coverage_assumptions_and_provenance(results):
             "energy_cost",
             "replacement_cost",
         }
-        assert any("RC" in note for note in row["assumptions"])
+        assert any("rc" in note.lower() for note in row["assumptions"])
         assert any("Atemp" in note for note in row["assumptions"])
         assert len(row["provenance_id"]) == 16
         ids.add(row["provenance_id"])
@@ -486,3 +490,40 @@ def test_evaluate_runs_with_energyplus(portfolio, packages, tmp_path):
         and rows[2]["delivered_kwh"] < rows[0]["delivered_kwh"]
     )
     assert any("EnergyPlus" in note for note in rows[0]["assumptions"])
+
+
+def test_cost_parts_add_up_to_the_global_cost_and_zero_rate_is_undiscounted(
+    portfolio, packages, tmp_path
+):
+    one = Portfolio([portfolio["block"]], weather=portfolio.weather)
+    rows = one.evaluate(
+        [packages[0]], factors=FACTORS, prices=PRICES, directory=tmp_path / "a"
+    ).rows
+    for row in rows:
+        if row["global_cost"] is not None:
+            parts = (
+                row["investment_present_value"]
+                + row["energy_present_value"]
+                + row["replacement_present_value"]
+                - row["residual_value"]
+            )
+            assert row["global_cost"] == pytest.approx(parts)
+    flat = one.evaluate(
+        [packages[0]],
+        factors=FACTORS,
+        prices=PRICES,
+        discount_rate=0,
+        directory=tmp_path / "b",
+    ).rows[0]
+    assert flat["global_cost"] == pytest.approx(flat["energy_cost_per_year"] * 50)
+    assert rows[0]["global_cost"] < flat["global_cost"]
+
+
+def test_cost_plot_stacks_its_parts(results):
+    matplotlib = pytest.importorskip("matplotlib")
+    matplotlib.use("Agg")
+    figure = results.plot("cost")
+    labels = {
+        text.get_text() for legend in figure.legends for text in legend.get_texts()
+    }
+    assert "Energy" in labels

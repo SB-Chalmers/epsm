@@ -43,7 +43,11 @@ COLUMNS = {
     "carbon_payback_years": "Years until energy savings repay the renovation carbon",
     "investment": "Cost of the stages so far",
     "energy_cost_per_year": "Cost of delivered energy per year",
-    "global_cost": "Investment plus the present value of energy and replacements",
+    "investment_present_value": "Present value of the investment in the stages so far",
+    "energy_present_value": "Present value of delivered energy over the period",
+    "replacement_present_value": "Present value of replacements within the period",
+    "residual_value": "Value the work still has at the end of the period, as present value",
+    "global_cost": "Present value of investment, energy and replacements, less residual value",
     "cost_payback_years": "Years until energy cost savings repay the investment",
     "currency": "Currency of the cost columns",
     "coverage_energy": "covered, incomplete or excluded",
@@ -108,6 +112,10 @@ _VIEWS = {
         "year",
         "investment",
         "energy_cost_per_year",
+        "investment_present_value",
+        "energy_present_value",
+        "replacement_present_value",
+        "residual_value",
         "global_cost",
         "cost_payback_years",
         "currency",
@@ -134,6 +142,11 @@ _PARTS = (
     ("carbon_b4_kgco2e", "B4 replacements", "#CC79A7"),
     ("carbon_b6_kgco2e", "B6 operational energy", "#0072B2"),
     ("carbon_c_kgco2e", "C removal and waste", "#56B4E9"),
+)
+_COST_PARTS = (
+    ("investment_present_value", "Investment", "#E69F00"),
+    ("energy_present_value", "Energy", "#0072B2"),
+    ("replacement_present_value", "Replacements", "#009E73"),
 )
 _MISSING_COLOUR = "#6B7280"
 
@@ -451,7 +464,9 @@ class PortfolioResults(Sequence):
         ----------
         kind : {'carbon', 'cost', 'energy'}, optional
             ``'carbon'`` stacks climate impact over the period by life-cycle
-            part. ``'cost'`` shows global cost over the period. ``'energy'``
+            part. ``'cost'`` stacks the present value of investment, energy and
+            replacements, with residual value below zero and a line at the
+            global cost. ``'energy'``
             shows delivered energy per year. All three are per m² of each
             building's reference area, so buildings of different size compare.
         ax : matplotlib.axes.Axes, optional
@@ -509,9 +524,14 @@ class PortfolioResults(Sequence):
                 _PLOTS[kind].format(currency=self._settings.get("currency", "SEK"))
             )
             top = max(axis.dataLim.y1 for axis in axes)
-            axes[0].set_ylim(0, top * 1.2 if top > 0 else 1)
-            if kind == "carbon":
-                handles, labels = axes[0].get_legend_handles_labels()
+            bottom = min(0.0, *(axis.dataLim.y0 for axis in axes))
+            axes[0].set_ylim(bottom * 1.1, top * 1.2 if top > 0 else 1)
+            if kind in ("carbon", "cost"):
+                handles, labels = [], []
+                for axis in axes:
+                    found = axis.get_legend_handles_labels()
+                    handles += found[0]
+                    labels += found[1]
                 unique = dict(zip(labels, handles))
                 figure.legend(
                     unique.values(),
@@ -542,9 +562,12 @@ class PortfolioResults(Sequence):
         for x, row in zip(positions, rows):
             area = row["reference_area_m2"]
             top = 0.0
-            if kind == "carbon":
-                complete = row["carbon_total_kgco2e"] is not None
-                for column, label, colour in _PARTS:
+            if kind in ("carbon", "cost"):
+                total = "carbon_total_kgco2e" if kind == "carbon" else "global_cost"
+                complete = row[total] is not None
+                for column, label, colour in (
+                    _PARTS if kind == "carbon" else _COST_PARTS
+                ):
                     value = row[column]
                     if not value or not area:
                         continue
@@ -559,13 +582,28 @@ class PortfolioResults(Sequence):
                         edgecolor="white",
                     )
                     top += value / area
+                residual = row["residual_value"] if kind == "cost" else None
+                if residual and area:
+                    # Residual value lowers the global cost, so it hangs below zero.
+                    axis.bar(
+                        x,
+                        -residual / area,
+                        color="white",
+                        edgecolor=_MISSING_COLOUR,
+                        hatch="...",
+                        label="Residual value (subtracted)",
+                    )
+                if kind == "cost" and complete and area and row["stage"]:
+                    axis.plot(
+                        [x - 0.4, x + 0.4],
+                        [row["global_cost"] / area] * 2,
+                        color="black",
+                        linewidth=1.5,
+                        label="Global cost",
+                    )
                 note = None if complete and area else row["status"]
             else:
-                value = (
-                    row["global_cost"] if kind == "cost" else row["delivered_kwh_m2"]
-                )
-                if kind == "cost" and value is not None:
-                    value = value / area if area else None
+                value = row["delivered_kwh_m2"]
                 if value is not None:
                     axis.bar(
                         x, value, color="#0072B2" if row["stage"] else _MISSING_COLOUR
