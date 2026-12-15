@@ -2,6 +2,14 @@
 
 Changes on `dev` since 0.8.0rc1. Physical model inputs are unchanged unless a section says otherwise.
 
+## A period in years starts in 2027
+
+`evaluate(period=50)` now counts 50 years from 2027, the first year of the default period,
+and gives the same rows as `period=(2027, 2076)`. Before, a number of years ran without
+calendar years, so replacement carbon, the carbon total and the global cost were left empty.
+Workflows studies with a renovation section and Studio package studies pass a number of
+years, so they now give the same complete rows as `Portfolio.evaluate` (#219).
+
 ## One name per engine
 
 Write `engine="rc"` or `engine="energyplus"` everywhere. `Building.simulate`,

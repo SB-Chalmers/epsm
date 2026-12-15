@@ -86,7 +86,7 @@ and assesses climate impact and cost over the period.
 | Option | Default | Meaning |
 | --- | --- | --- |
 | `engine` | `"rc"` | `"rc"` or `"energyplus"`. EnergyPlus must be installed separately |
-| `period` | `(2027, 2076)` | First and last calendar year counted |
+| `period` | `(2027, 2076)` | First and last calendar year counted. A number of years starts in 2027: `30` is `(2027, 2056)` |
 | `factors` | none | Climate factor per carrier, kg CO2e/kWh. A number is held constant |
 | `prices` | none | Energy price per carrier and kWh. A number is held constant |
 | `discount_rate` | `0.03` | Real discount rate for present values, as in the EU cost-optimal method. Pass `0` for undiscounted costs |

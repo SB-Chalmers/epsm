@@ -216,8 +216,17 @@ def _carrier_prices(prices, currency, start_year, years):
     }, ()
 
 
+#: First and last calendar year counted when ``period`` is not given. A period given as
+#: a number of years starts in the same first year.
+DEFAULT_PERIOD = (2027, 2076)
+
+
 def _period(period):
-    """Return (start_year, years) from ``(first_year, last_year)`` or a year count."""
+    """Return (start_year, years) from ``(first_year, last_year)`` or a year count.
+
+    A year count starts in ``DEFAULT_PERIOD``'s first year, so ``50`` and the default
+    ``(2027, 2076)`` are the same period.
+    """
     if isinstance(period, (tuple, list)) and len(period) == 2:
         first, last = period
         if any(isinstance(y, bool) or not isinstance(y, int) for y in (first, last)):
@@ -228,7 +237,7 @@ def _period(period):
             raise ValueError(f"period ends ({last}) before it starts ({first})")
         return first, last - first + 1
     if isinstance(period, int) and not isinstance(period, bool) and period > 0:
-        return None, period
+        return DEFAULT_PERIOD[0], period
     raise ValueError(
         "period is (first_year, last_year), such as (2027, 2076), or a number of years"
     )
@@ -906,7 +915,7 @@ def evaluate(
     *,
     weather,
     engine="rc",
-    period=(2027, 2076),
+    period=DEFAULT_PERIOD,
     prices=None,
     factors=None,
     discount_rate=0.03,
@@ -958,10 +967,6 @@ def evaluate(
         for year, _ in package.stages:
             if year is None:
                 continue
-            if start_year is None:
-                raise ValueError(
-                    f"{package.name!r} has stage years: give period=(first_year, last_year)"
-                )
             if not start_year <= year < start_year + years:
                 raise ValueError(
                     f"{package.name!r}: stage year {year} is outside the period "
