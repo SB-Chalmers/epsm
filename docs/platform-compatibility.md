@@ -70,7 +70,7 @@ evidence and no longer selects the active logging matrix.
 The remote guard uses the repository-specific read-only deploy keys already
 configured in EPSM for Data, Core, RC, LCA, DB, Studies, Workflows and Viewer. Weather is
 public. It checks required key presence before cloning; it never publishes keys or
-grants access. Viewer is private and has a separate display handover; scientific
+grants access. Viewer has a separate display handover; scientific
 workers do not install it. Its `package.json`, tracked `VERSION` and Python
 distribution versions must agree. The developer handbook has no scientific distribution in
 this registry. Studio's application environment remains a separate consumer.
