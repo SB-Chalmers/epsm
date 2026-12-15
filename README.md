@@ -29,7 +29,8 @@ and each engine's scope.
 
 ## Getting started
 
-Requires Python 3.11+, Git and access to the EPSM dependency repositories.
+Requires Python 3.11+ and Git. The EPSM packages are installed from their public
+GitHub repositories. To try unreleased work, replace `@main` with `@dev` in every line.
 
 ```sh
 git clone https://github.com/SB-Chalmers/epsm.git
@@ -38,6 +39,7 @@ python3 -m venv .venv
 source .venv/bin/activate
 python -m pip install --upgrade pip
 python -m pip install \
+  "smhi2epw @ git+https://github.com/SB-Chalmers/smhi2epw.git@main" \
   "epsm_data @ git+https://github.com/SB-Chalmers/epsm_data.git@main" \
   "epsm_core @ git+https://github.com/SB-Chalmers/epsm_core.git@main" \
   "epsm_lca @ git+https://github.com/SB-Chalmers/epsm_lca.git@main" \

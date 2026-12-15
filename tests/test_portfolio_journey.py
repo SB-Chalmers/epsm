@@ -548,6 +548,16 @@ def test_cost_plot_stacks_its_parts(results):
     assert "Energy" in labels
 
 
+def test_table_marks_cells_cut_to_the_column_width():
+    from epsm.portfolio_results import Table
+
+    text = repr(
+        Table([{"coverage": "incomplete: " + "carbon_a1_a5, " * 5}], ["coverage"])
+    )
+    cell = text.splitlines()[2]
+    assert len(cell) == 40 and cell.endswith("…")
+
+
 def test_stock_records_can_become_detailed_record_models(weather, tmp_path):
     pytest.importorskip("epsm_db")
     from dataclasses import replace
