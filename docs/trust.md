@@ -60,8 +60,15 @@ The `assumptions` column lists what was assumed for the row:
   fans a renovation installs. Measured fan power can differ.
 - The engine and its modelling choices, such as the RC ground and airflow
   policies.
-- The design outdoor temperature used to size a heat pump, when it was derived
-  from the weather file.
+- The design outdoor temperature used to size heat pumps and the existing heat
+  generator, when it was derived from the weather file.
+- Existing equipment that could not be recorded, with the reason. `evaluate()`
+  gives each building the heat generator its heating carrier implies (a
+  district-heating substation, a boiler, an electric heater or a heat pump),
+  sized from the design heat load, and the exhaust fan or air handling unit its
+  ventilation system implies. A heat-pump or ventilation stage then counts what
+  it takes out in the end-of-life column. A fuel boiler is taken as an oil boiler.
+  Removal work is not priced.
 - How factors and prices were supplied and that they were held constant.
 
 Buildings made from footprints and archetypes are typical buildings of their

@@ -54,9 +54,8 @@ def test_building_defaults_and_new_physical_inputs_follow_core():
 def test_evaluation_supplies_energy_to_the_complete_renovation_path(
     tmp_path, weather, engine
 ):
+    from epsm_lca import AnnualEnergy, RenovationResult, assess_renovation
     from epsm_lca import AnnualEnergy as LCAEnergy
-
-    from epsm import AnnualEnergy, RenovationResult, assess_renovation
 
     assert AnnualEnergy is LCAEnergy
     baseline = reference()

@@ -5,7 +5,8 @@ from __future__ import annotations
 import math
 from copy import deepcopy
 
-from epsm_data import Catalogue, export_nominal_constructions
+from epsm_data import Catalogue
+from epsm_data.catalogue import export_nominal_constructions
 
 from epsm._logging import call_with_context
 

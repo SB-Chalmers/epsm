@@ -162,7 +162,11 @@ class EnergyResult(_FrozenJSON):
         )
 
     def __repr__(self):
-        return f"EnergyResult(engine={self.engine[:24]!r}, complete={self.complete}, annual={self.annual})"
+        hint = "try .summary()" if self.complete else "see .requirements"
+        return (
+            f"EnergyResult(engine={self.engine[:24]!r}, complete={self.complete}, "
+            f"annual={self.annual}; {hint})"
+        )
 
 
 class Evaluation(_FrozenJSON):
@@ -283,11 +287,75 @@ class Evaluation(_FrozenJSON):
         )
 
     def __repr__(self):
-        return f"Evaluation(engine={self.engine[:24]!r}, lca={self.lca.status[:24]!r}, id={self.id[:12]!r})"
+        return (
+            f"Evaluation(engine={self.engine[:24]!r}, lca={self.lca.status[:24]!r}, "
+            f"id={self.id[:12]!r}; try .summary() or .save_bundle(directory))"
+        )
+
+
+#: Columns of ``Results.to_dataframe()`` and ``Results.export()``, with their meaning.
+RESULT_COLUMNS = {
+    "evaluation": "Order of the evaluation on this building, starting at 1",
+    "evaluation_id": "Identity of the evaluation",
+    "state_id": "Identity of the building state that was evaluated",
+    "engine": "Energy engine: epsm_rc or energyplus",
+    "energy_boundary": "End uses the delivered energy covers",
+    "reference_area_m2": "Floor area the per-m² values use (Atemp where known)",
+    "delivered_energy_kwh": "Delivered energy per year, kWh",
+    "delivered_energy_kwh_per_m2": "Delivered energy per year and m² of reference area",
+    "space_heating_demand_kwh_per_m2": "Space-heating demand per year and m² of reference area",
+    "material_gwp_kgco2e": "Climate impact of materials",
+    "operational_gwp_kgco2e": "Climate impact of operational energy over the period",
+    "total_gwp_kgco2e": "Material plus operational impact; empty unless both are complete",
+    "coverage_energy": "covered or incomplete",
+    "coverage_gwp": "covered or incomplete; the reasons are in missing",
+    "missing": "Why a value is missing, one reason per entry",
+    "provenance_id": "Identity linking the row to its saved evaluation",
+}
+_SHORT_COLUMNS = (
+    "evaluation",
+    "engine",
+    "delivered_energy_kwh",
+    "delivered_energy_kwh_per_m2",
+    "total_gwp_kgco2e",
+    "coverage_energy",
+    "coverage_gwp",
+)
+_PLOTS = {
+    "energy": ("delivered_energy_kwh_per_m2", "Delivered energy, kWh/m² per year"),
+    "carbon": ("total_gwp_kgco2e", "Climate impact, kg CO2e"),
+}
+
+
+def _row(order, evaluation):
+    energy, lca = evaluation.energy, evaluation.lca
+    areas = energy.floor_areas or {}
+    return {
+        "evaluation": order,
+        "evaluation_id": evaluation.id,
+        "state_id": evaluation.state_id,
+        "engine": evaluation.engine,
+        "energy_boundary": energy.boundary,
+        "reference_area_m2": areas.get("reference_m2"),
+        "delivered_energy_kwh": energy.annual_delivered_energy_kwh,
+        "delivered_energy_kwh_per_m2": energy.annual_delivered_energy_kwh_m2,
+        "space_heating_demand_kwh_per_m2": energy.space_heating_demand_kwh_m2,
+        "material_gwp_kgco2e": lca.material_gwp_kgco2e,
+        "operational_gwp_kgco2e": lca.operational_gwp_kgco2e,
+        "total_gwp_kgco2e": lca.total_gwp_kgco2e,
+        "coverage_energy": "covered" if energy.complete else "incomplete",
+        "coverage_gwp": "covered" if lca.status == "complete" else "incomplete",
+        "missing": "; ".join((*energy.requirements, *lca.requirements)),
+        "provenance_id": evaluation.id,
+    }
 
 
 class Results(Sequence):
-    """Append-only evaluation collection; editing a Building never rewrites it."""
+    """Append-only evaluation collection; editing a Building never rewrites it.
+
+    ``table()``, ``to_dataframe()``, ``plot()`` and ``export()`` give one row
+    per evaluation, following the shared results shape of the EPSM packages.
+    """
 
     def __init__(self):
         self._entries = []
@@ -311,5 +379,126 @@ class Results(Sequence):
     def _append(self, result):
         self._entries.append(result)
 
+    def _rows(self):
+        return [_row(order, entry) for order, entry in enumerate(self, start=1)]
+
+    def table(self):
+        """Return the main columns, one row per evaluation, for reading.
+
+        Returns
+        -------
+        epsm.portfolio_results.Table
+            A list of dictionaries that prints as a table in a notebook or a
+            terminal. Missing values are None and print as a dash. No file is
+            read or written.
+        """
+        from .portfolio_results import Table
+
+        return Table(
+            [{name: row[name] for name in _SHORT_COLUMNS} for row in self._rows()],
+            _SHORT_COLUMNS,
+        )
+
+    def to_dataframe(self):
+        """Return every column as a pandas DataFrame, one row per evaluation.
+
+        The columns are those of ``RESULT_COLUMNS``. Missing values are NaN or
+        None, never zero. Needs pandas.
+        """
+        try:
+            import pandas
+        except ImportError as error:
+            raise ImportError(
+                "to_dataframe() needs pandas: pip install pandas. "
+                "table() and export() work without it."
+            ) from error
+        return pandas.DataFrame(self._rows(), columns=list(RESULT_COLUMNS))
+
+    def export(self, path, *, overwrite=False):
+        """Write every row to a CSV, Excel or JSON file.
+
+        Parameters
+        ----------
+        path : str or pathlib.Path
+            Destination ending in ``.csv``, ``.xlsx`` or ``.json``. Its folder
+            must exist.
+        overwrite : bool, optional
+            Replace an existing file. False by default: an existing file is
+            refused and left unchanged.
+
+        Returns
+        -------
+        pathlib.Path
+            The absolute path written. See ``epsm.io.write_table`` for the
+            file formats. Hourly values are not exported; save those with
+            ``Evaluation.save_bundle``.
+        """
+        from .io import write_table
+
+        return write_table(
+            path,
+            RESULT_COLUMNS,
+            self._rows(),
+            overwrite=overwrite,
+            document={"format": "epsm-building-results-1"},
+        )
+
+    def plot(self, kind="energy", *, ax=None):
+        """Draw one bar per evaluation.
+
+        Parameters
+        ----------
+        kind : {'energy', 'carbon'}, optional
+            ``'energy'`` shows delivered energy per m² of reference area and
+            year. ``'carbon'`` shows the total climate impact.
+        ax : matplotlib.axes.Axes, optional
+            Draw into this axis instead of a new figure.
+
+        Returns
+        -------
+        matplotlib.figure.Figure
+            The figure; nothing is shown or saved. An evaluation without the
+            value has no bar and is labelled ``incomplete``; it is never drawn
+            as zero. Needs Matplotlib.
+        """
+        if kind not in _PLOTS:
+            raise ValueError(f"kind is one of {', '.join(_PLOTS)}; got {kind!r}")
+        try:
+            from matplotlib.figure import Figure
+        except ImportError as error:
+            raise ImportError(
+                "plot() needs Matplotlib: pip install matplotlib"
+            ) from error
+        column, label = _PLOTS[kind]
+        rows = self._rows()
+        if ax is None:
+            figure = Figure(figsize=(max(3.0, 1.2 * len(rows) + 1.5), 3.2))
+            ax = figure.subplots()
+        else:
+            figure = ax.figure
+        names = [f"{row['evaluation']}: {row['engine']}" for row in rows]
+        for position, row in enumerate(rows):
+            value = row[column]
+            if value is None:
+                ax.text(
+                    position, 0, "incomplete", ha="center", va="bottom", rotation=90
+                )
+            else:
+                ax.bar(position, value, color="#4c78a8")
+        ax.set_xticks(range(len(rows)), names, rotation=30, ha="right")
+        ax.set_ylabel(label)
+        ax.set_xlim(-0.6, max(len(rows), 1) - 0.4)
+        figure.tight_layout()
+        return figure
+
     def __repr__(self):
-        return f"Results(evaluations={len(self)})"
+        if not self._entries:
+            return "Results(evaluations=0; run building.evaluate([...]) or building.simulate(weather=...))"
+        incomplete = sum(
+            not entry.energy.complete or entry.lca.status != "complete"
+            for entry in self
+        )
+        state = f", incomplete={incomplete}" if incomplete else ""
+        return (
+            f"Results(evaluations={len(self)}{state}; try .table() or .plot('energy'))"
+        )

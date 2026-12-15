@@ -9,7 +9,7 @@ shows a missing value as zero.
 
 from __future__ import annotations
 
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from functools import lru_cache
 from pathlib import Path
 
@@ -110,7 +110,7 @@ def design_temperature_from_weather(weather):
 
     Parameters
     ----------
-    weather : epsm.Weather
+    weather : epsm_core.Weather
         Inspected annual weather. Its EPW file is read; nothing is written.
     """
     temperatures = []
@@ -524,6 +524,15 @@ def evaluate_building(building, plan):
             for name, stage, stage_name, year in _labels(plan)
         ]
 
+    building, equipment_notes = _with_existing_equipment(building, renovations, plan)
+    if equipment_notes:
+        noted = dict(plan.building_assumptions)
+        noted[building.identifier] = (
+            *noted.get(building.identifier, ()),
+            *equipment_notes,
+        )
+        plan = replace(plan, building_assumptions=noted)
+
     def simulate(state):
         return state.simulate(
             engine=plan.engine,
@@ -642,6 +651,31 @@ def evaluate_building(building, plan):
     return rows
 
 
+def _with_existing_equipment(building, renovations, plan):
+    """The building with the heat generator and ventilation unit it already has.
+
+    A heat-pump or ventilation measure then records what it takes out, so the
+    removal is counted and priced, and the baseline counts the replacements of
+    the equipment it keeps. Equipment is inventory only; the simulated model is
+    the same. Returns the building and one sentence for each piece left out.
+    """
+    from epsm_core.measures import (
+        HEAT_GENERATOR_FAMILIES,
+        VENTILATION_FAMILIES,
+        existing_equipment,
+        with_existing_equipment,
+    )
+
+    families = {*HEAT_GENERATOR_FAMILIES, *VENTILATION_FAMILIES}
+    if building.stages or any(i.family in families for i in building.installations):
+        return building, ()  # the caller already recorded what the building has
+    options = dict(design_outdoor_temperature_c=plan.design_outdoor_temperature_c)
+    installations, notes = existing_equipment(building, renovations, **options)
+    if not installations:
+        return building, notes
+    return with_existing_equipment(building, renovations, **options), notes
+
+
 def _labels(plan):
     yield BASELINE, 0, "Existing building", plan.start_year
     for package in plan.packages:
@@ -736,13 +770,14 @@ def evaluate(
     for package in packages:
         package.check(renovations)
     shared = list(engine_assumptions)
-    if design_outdoor_temperature_c is None and _needs_design_temperature(
-        packages, renovations
-    ):
+    given_design = design_outdoor_temperature_c is not None
+    if design_outdoor_temperature_c is None:
         design_outdoor_temperature_c = design_temperature_from_weather(weather)
+    if design_outdoor_temperature_c is not None and not given_design:
         shared.append(
-            f"Design outdoor temperature {design_outdoor_temperature_c} °C for heat-pump "
-            "sizing: the lowest daily mean in the weather file, not the site's DVUT"
+            f"Design outdoor temperature {design_outdoor_temperature_c} °C for sizing "
+            "heat generators: the lowest daily mean in the weather file, not the "
+            "site's DVUT"
         )
     price_year, note = _price_year(price_year)
     if note:
@@ -825,16 +860,3 @@ def _price_year(price_year):
         "construction cost indices for multi-family buildings; energy prices are "
         "used as given"
     )
-
-
-def _needs_design_temperature(packages, renovations):
-    for package in packages:
-        for _, part in package.stages:
-            for step in part.measures:
-                for candidate_id in step if isinstance(step, tuple) else ():
-                    if (
-                        renovations.get(candidate_id).measure_type
-                        == "install_heat_pump"
-                    ):
-                        return True
-    return False

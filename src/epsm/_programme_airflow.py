@@ -1,6 +1,6 @@
 """Transfer normal-use outdoor-air rates without changing their timetable."""
 
-from epsm_core import AirflowSpec, ScheduleSpec
+from epsm_core.specs import AirflowSpec, ScheduleSpec
 
 
 def measured_air_change(profile, topology):

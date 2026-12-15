@@ -12,6 +12,21 @@ and wheel, checks them with twine and that the tag names the package version, an
 publishes them to PyPI by trusted publishing (GitHub environment `pypi`, no stored token).
 (#111)
 
+## Package evaluation counts the equipment a renovation takes out
+
+`evaluate()` now gives each building the heat generator and ventilation unit it
+already has, from its heating carrier and ventilation system
+(`epsm_core.measures.with_existing_equipment`, with Data's existing-equipment
+products). The generator is sized from the design heat load. A heat-pump stage then
+records the removed substation, boiler or heater, and a ventilation upgrade the removed
+fan or air handling unit, so their end-of-life carbon is in `carbon_c_kgco2e` and in
+the totals. On the sample dataset this adds 0.1 to 5 kg CO2e to those stages, and the
+rows stay complete. The design outdoor temperature is now always
+taken from the weather file when it is not passed, and listed as an assumption. If
+none is available the generator is left out and the row's assumptions say why.
+Energy results and investment are unchanged; removal work has no price in the cost
+model (#164, epsm_core#182).
+
 ## Stacked use zoning for mixed-use records (opt-in)
 
 `ModelPolicy(zoning="stacked")` gives a mixed-use record one zone per storey band with
@@ -115,10 +130,37 @@ unpriced. The `examples` extra now also installs pandas, openpyxl and
 | Old name | Replacement | Issue |
 | --- | --- | --- |
 | `epsm.legacy_records` | `epsm.record_assembly` | #103, #133 |
+| `epsm.Weather` | `epsm_core.Weather` | #146 |
+| `epsm.HVACSystem`, `epsm.OperationProfile` | `epsm_core.building.HVACSystem`, `epsm_core.building.OperationProfile` | #146 |
+| `epsm.AssessmentSettings`, `epsm.AnnualEnergy`, `epsm.RenovationResult`, `epsm.assess_renovation` | `epsm_lca.<name>` | #146 |
+| `epsm.StageResult` | `epsm_lca.renovation_result.StageResult` | #146 |
+| `epsm.EnvironmentalFactor`, `epsm.Material`, `epsm.Layer`, `epsm.Component`, `epsm.Element`, `epsm.ConstructionSet`, `epsm.Archetype` | `epsm_data.<name>` | #146 |
+| `epsm.EnergyResult`, `epsm.Evaluation`, `epsm.Results` | `epsm.results.<name>` | #146 |
+| `epsm.EvaluationCache` | `epsm.cache.EvaluationCache` | #146 |
+| `epsm.evaluation_identity` | `epsm.provenance.evaluation_identity` | #146 |
+| `epsm.load_bundle_metadata` | `epsm.io.load_bundle_metadata` | #146 |
+| `epsm.preflight`, `epsm.validate_outputs`, `epsm.output_requirements`, `epsm.output_capabilities` | `epsm.requirements.<name>` | #146 |
+| `epsm.ArchetypeApplicationReport` | `epsm.archetypes.ArchetypeApplicationReport` | #146 |
 
 The module that turns Database records into models is the supported path, so it has a
 descriptive name and module documentation. The old name is gone, with no deprecated
 alias: change `epsm.legacy_records` to `epsm.record_assembly` in imports.
+
+The top level of `epsm` is now the agreed short list: `Building`, `Portfolio`,
+`RenovationPackage`, `StagedPackage` and `sample`, plus `configure_logging` and
+`reset_logging`. Every other name is imported from the module or package that owns
+it, as in the table, for example `from epsm_core import Weather` and
+`from epsm.results import Evaluation`. The objects are the same; only the import
+line changes (#146).
+
+## Tables, plots and exports for one building's evaluations
+
+`building.results` now has the same four methods as the portfolio results:
+`.table()` for reading, `.to_dataframe()` for pandas, `.plot("energy")` or
+`.plot("carbon")`, and `.export("results.xlsx")` (also `.csv` and `.json`). There is
+one row per evaluation. A value that could not be calculated is empty, never zero,
+and the `missing` column says why. Printing `building.results`, an `Evaluation`, an
+`EnergyResult` or an `EvaluationCache` now ends with a suggested next step (#147).
 
 ## Heating system override for records
 

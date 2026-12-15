@@ -41,7 +41,7 @@ class Sample:
     buildings : tuple of epsm.Building
         Simulation-ready buildings. Each one lists what was assumed in
         ``building.assumptions``.
-    weather : epsm.Weather
+    weather : epsm_core.Weather
         The dataset's annual weather file.
     path : pathlib.Path
         Folder the dataset was read from.

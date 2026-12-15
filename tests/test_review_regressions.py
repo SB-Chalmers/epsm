@@ -8,7 +8,8 @@ from pathlib import Path
 import pytest
 from test_platform import engine, reference, weather  # noqa: F401
 
-from epsm import Building, EvaluationCache
+from epsm import Building
+from epsm.cache import EvaluationCache
 from epsm.results import EnergyResult, Evaluation
 
 
@@ -117,10 +118,9 @@ def test_evaluation_preserves_weather_quality_and_material_history(
 ):
     from dataclasses import replace
 
-    from epsm_core import Equipment
+    from epsm_core import Weather
+    from epsm_core.building import Equipment
     from test_platform import assessment, replacement
-
-    from epsm import Weather
 
     receipt = {
         "epw_sha256": weather.sha256,

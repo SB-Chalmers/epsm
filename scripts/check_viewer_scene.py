@@ -142,7 +142,9 @@ def run_handover(args):
         name: installed_package(name, expected, mode=args.mode)
         for name, expected in selected.items()
     }
-    from epsm_core import Footprint, GeometrySpec, scene_schema
+    from epsm_core import Footprint
+    from epsm_core.scene import scene_schema
+    from epsm_core.specs import GeometrySpec
     from epsm_viewer import write_scene
     from jsonschema import Draft202012Validator
 

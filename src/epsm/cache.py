@@ -46,6 +46,13 @@ class EvaluationCache:
         self.directory = Path(directory).resolve() if directory is not None else None
         self._memory = {}
 
+    def __repr__(self):
+        where = "memory" if self.directory is None else "directory"
+        return (
+            f"EvaluationCache({where}, entries={len(self._memory)}; "
+            "pass as cache= to building.simulate())"
+        )
+
     def get(self, kind, key):
         if kind not in {"energy", "lca"}:
             raise ValueError("Cache kind must be energy or lca")

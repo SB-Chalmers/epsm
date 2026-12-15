@@ -97,9 +97,8 @@ def test_older_collaborator_signature_and_internal_typeerror():
 def test_verbosity_does_not_change_energy_or_physical_identity(tmp_path, monkeypatch):
     from importlib.resources import files
 
+    from epsm_core import Weather
     from epsm_rc import simulate_building
-
-    from epsm import Weather
 
     monkeypatch.syspath_prepend(str(EXAMPLES))
     from renovation_case import make_case, rc_settings

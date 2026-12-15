@@ -11,6 +11,7 @@ from importlib.resources import files
 import pytest
 
 pytest.importorskip("epsm_rc")
+from epsm_core import Weather
 from shapely.geometry import box
 
 import epsm
@@ -23,7 +24,7 @@ PRICES = {"district_heat": 1.1, "electricity": 1.8}
 
 @pytest.fixture(scope="module")
 def weather():
-    return epsm.Weather.from_epw(files("epsm_rc") / "data/epw/goteborg.epw")
+    return Weather.from_epw(files("epsm_rc") / "data/epw/goteborg.epw")
 
 
 def _items():
@@ -615,3 +616,30 @@ def test_cost_estimates_are_moved_to_one_price_year(
     for bad in (1900, latest + 1, 2020.5, True):
         with pytest.raises(ValueError, match="price_year"):
             one.evaluate([packages[0]], price_year=bad, directory=tmp_path)
+
+
+def test_stages_count_the_existing_equipment_they_take_out(
+    portfolio, packages, results, tmp_path, monkeypatch
+):
+    pytest.importorskip("epsm_core.measures").with_existing_equipment
+    _, _, _, stage_1, stage_2 = results.filter(building="block").rows
+    assert stage_2["coverage"]["carbon_c"] == "covered"
+    # the heat-pump stage removes the district-heating substation
+    assert stage_2["carbon_c_kgco2e"] > stage_1["carbon_c_kgco2e"]
+    assert not any("No heat generator" in n for n in stage_2["assumptions"])
+
+    # without a design temperature the generator cannot be sized, and the rows say so
+    monkeypatch.setattr(
+        "epsm.evaluate.design_temperature_from_weather", lambda weather: None
+    )
+    one = Portfolio([portfolio["block"]], weather=portfolio.weather)
+    rows = one.evaluate(
+        [packages[0]], factors=FACTORS, prices=PRICES, directory=tmp_path
+    ).rows
+    assert all(
+        any(n.startswith("No heat generator recorded") for n in row["assumptions"])
+        for row in rows
+    )
+    assert rows[0]["delivered_kwh_m2"] == pytest.approx(
+        results.filter(building="block")[0]["delivered_kwh_m2"]
+    )

@@ -57,9 +57,8 @@ def intended_calendar():
 
 def build_study(energyplus):
     """Author the common teaching case through public package interfaces."""
+    from epsm_core import Weather
     from epsm_studies import Study
-
-    from epsm import Weather
 
     fixture = runpy.run_path(str(ROOT / "examples/renovation_case.py"))
     case = fixture["make_case"]()

@@ -43,7 +43,8 @@ def test_receipt_requires_workflows_and_exact_source_revisions(checker, tmp_path
 
 @pytest.fixture
 def retained_rows():
-    from epsm import Building, EnergyResult, Evaluation
+    from epsm import Building
+    from epsm.results import EnergyResult, Evaluation
 
     building = Building(preset="illustrative-reference")
     state = building.snapshot()
