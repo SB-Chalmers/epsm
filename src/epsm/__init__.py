@@ -1,4 +1,24 @@
-"""EPSM platform entry point; importing it performs no catalogue or file I/O."""
+"""EPSM: building energy, climate impact and cost of renovation, for one building or many.
+
+First steps::
+
+    import epsm
+
+    sample = epsm.sample()                      # three buildings and a weather file
+    portfolio = epsm.Portfolio(sample.buildings, weather=sample.weather)
+    portfolio.check()                           # is every building ready to run?
+    package = epsm.RenovationPackage.standard("envelope")
+    results = portfolio.evaluate([package])     # energy, climate impact and cost
+    results.table()                             # also .plot("carbon"), .export("results.xlsx")
+
+Printing any of these objects names the next step. The ready-made packages are
+``"envelope"``, ``"windows_ftx"``, ``"deep"`` and ``"heat_pump"``.
+``epsm.StagedPackage`` applies packages in given years. The default engine needs no
+further install; ``engine="energyplus"`` needs EnergyPlus 24.2 on this machine.
+
+The tutorial is at https://github.com/SB-Chalmers/epsm/blob/main/docs/tutorial.md.
+Importing ``epsm`` reads no catalogue and no files.
+"""
 
 import logging as _stdlib_logging
 from importlib.metadata import PackageNotFoundError as _PackageNotFoundError

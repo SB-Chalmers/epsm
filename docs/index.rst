@@ -25,13 +25,21 @@ Renovation packages
 -------------------
 
 .. autoclass:: epsm.RenovationPackage
-   :members: check, apply
+   :members: standard, check, apply
 
 .. autoclass:: epsm.StagedPackage
    :members: check
 
-Results
--------
+Portfolio results
+-----------------
+
+``Portfolio.evaluate`` returns these: one row per building, package and stage.
+
+.. autoclass:: epsm.portfolio_results.PortfolioResults
+   :members: table, plot, export, to_dataframe, filter, limits
+
+Results of one building
+-----------------------
 
 .. autoclass:: epsm.results.Results
    :members: latest, for_engine, for_current_state
