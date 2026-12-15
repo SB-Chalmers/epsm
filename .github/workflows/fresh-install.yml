@@ -1,0 +1,74 @@
+name: Fresh install from PyPI
+# Started by hand after the blanket release has published every package.
+# Installs epsm[all] from the package index on three operating systems, then
+# runs scripts/check_fresh_install.py outside any source checkout.
+'on':
+  workflow_dispatch:
+    inputs:
+      version:
+        description: EPSM version to install (empty = latest)
+        type: string
+        default: ''
+      index:
+        description: Package index to install from
+        type: choice
+        options:
+        - pypi
+        - testpypi
+        default: pypi
+      sample:
+        description: Also run the README example on epsm.sample() (needs the published sample dataset)
+        type: boolean
+        default: true
+permissions:
+  contents: read
+concurrency:
+  group: fresh-install-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  install:
+    name: ${{ matrix.os }}, Python ${{ matrix.python }}
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, macos-latest, windows-latest]
+        python: ['3.11', '3.13']
+    steps:
+    - uses: actions/checkout@v4
+      with:
+        persist-credentials: false
+        sparse-checkout: scripts/check_fresh_install.py
+        sparse-checkout-cone-mode: false
+    - uses: actions/setup-python@v5
+      with:
+        python-version: ${{ matrix.python }}
+    - name: Install epsm[all] from the package index
+      shell: bash
+      env:
+        EPSM_VERSION: ${{ inputs.version }}
+        EPSM_INDEX: ${{ inputs.index }}
+      run: |
+        requirement="epsm[all]"
+        if [ -n "$EPSM_VERSION" ]; then requirement="epsm[all]==$EPSM_VERSION"; fi
+        index=()
+        if [ "$EPSM_INDEX" = testpypi ]; then
+          index=(--index-url https://test.pypi.org/simple/ --extra-index-url https://pypi.org/simple/)
+        fi
+        python -m pip install --upgrade pip
+        python -m pip install "${index[@]}" "$requirement"
+        python -m pip check
+    - name: Run the researcher journey on the installed packages
+      shell: bash
+      working-directory: ${{ runner.temp }}
+      env:
+        SCRIPT: ${{ github.workspace }}/scripts/check_fresh_install.py
+        SAMPLE: ${{ inputs.sample && '--sample' || '' }}
+      run: python -I "$SCRIPT" --directory fresh-install $SAMPLE
+    - uses: actions/upload-artifact@v4
+      if: always()
+      with:
+        name: fresh-install-${{ matrix.os }}-${{ matrix.python }}
+        path: ${{ runner.temp }}/fresh-install/fresh-install-receipt.json
+        if-no-files-found: ignore

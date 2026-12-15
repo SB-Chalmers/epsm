@@ -127,6 +127,18 @@ attaches the wheels of packages whose repositories are public to the GitHub
 release together with `compatibility.json` and `SHA256SUMS`. Consumers and
 users install from that release instead of rebuilding the cohort from source.
 
+After the packages are published, the `Fresh install from PyPI` workflow
+(started by hand) installs `epsm[all]` from PyPI, or TestPyPI, on Linux, macOS
+and Windows and runs `scripts/check_fresh_install.py` from outside the source
+checkout. The script refuses packages imported from a checkout, evaluates a
+ready-made package on two archetype buildings with RC, and with `--sample` runs
+the README example. To try it on your own installation:
+
+```sh
+python -m pip install "epsm[all]"
+python -I scripts/check_fresh_install.py --directory build/fresh-install
+```
+
 ## Consumer interface
 
 Each consumer checks out EPSM main read-only into `.ci/platform`, captures that
