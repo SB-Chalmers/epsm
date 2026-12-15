@@ -171,7 +171,7 @@ def _from_scenario(quantity, scenario, start_year, years, wrap):
 def _carrier_factors(factors, start_year, years):
     """B6 climate factors by carrier from a mapping, a scenario name or Data's default."""
     from epsm_data import EnvironmentalFactor
-    from epsm_lca import FactorTrajectory
+    from epsm_lca.profiles import FactorTrajectory
 
     def wrap(series, source):
         if len(set(series)) == 1:
@@ -194,7 +194,7 @@ def _carrier_factors(factors, start_year, years):
 
 def _carrier_prices(prices, currency, start_year, years):
     """Energy prices by carrier from a mapping, a scenario name or Data's default."""
-    from epsm_lca import FactorProfile, FactorTrajectory
+    from epsm_lca.profiles import FactorProfile, FactorTrajectory
 
     unit = f"{currency}/kWh"
 

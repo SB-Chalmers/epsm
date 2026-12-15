@@ -36,7 +36,8 @@ is complete. The `examples` extra now also installs pandas, openpyxl and
 | `epsm.legacy_records` | `epsm.record_assembly` | #103, #133 |
 | `epsm.Weather` | `epsm_core.Weather` | #146 |
 | `epsm.HVACSystem`, `epsm.OperationProfile` | `epsm_core.building.HVACSystem`, `epsm_core.building.OperationProfile` | #146 |
-| `epsm.AssessmentSettings`, `epsm.AnnualEnergy`, `epsm.RenovationResult`, `epsm.StageResult`, `epsm.assess_renovation` | `epsm_lca.<name>` | #146 |
+| `epsm.AssessmentSettings`, `epsm.AnnualEnergy`, `epsm.RenovationResult`, `epsm.assess_renovation` | `epsm_lca.<name>` | #146 |
+| `epsm.StageResult` | `epsm_lca.renovation_result.StageResult` | #146 |
 | `epsm.EnvironmentalFactor`, `epsm.Material`, `epsm.Layer`, `epsm.Component`, `epsm.Element`, `epsm.ConstructionSet`, `epsm.Archetype` | `epsm_data.<name>` | #146 |
 | `epsm.EnergyResult`, `epsm.Evaluation`, `epsm.Results` | `epsm.results.<name>` | #146 |
 | `epsm.EvaluationCache` | `epsm.cache.EvaluationCache` | #146 |

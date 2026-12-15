@@ -80,14 +80,9 @@ def _apply_parameter(building, values):
 def _run_plan(
     directory, baseline, samples, *, engine, weather, settings, energyplus, design=None
 ):
-    from epsm_workflows import (
-        analyse_sensitivity,
-        integration,
-        parametric_cases,
-        prepare,
-        read_results,
-        run_local,
-    )
+    from epsm_workflows import integration, prepare
+    from epsm_workflows.design import analyse_sensitivity, parametric_cases
+    from epsm_workflows.execution import read_results, run_local
 
     from epsm import Building
     from epsm.results import Evaluation
@@ -215,7 +210,7 @@ def _run_plan(
 def run_cases(directory, energyplus):
     """Run two grid rows and six Jansen rows for each engine using fixed teaching inputs."""
     from epsm_core import CompilerSettings, HourlyOutputRequest, Weather
-    from epsm_workflows import Parameter, grid, sensitivity_design
+    from epsm_workflows.design import Parameter, grid, sensitivity_design
 
     # This checkout's example fixture imports only installed scientific packages.
     sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "examples"))
