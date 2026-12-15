@@ -100,10 +100,21 @@ def test_public_and_legacy_boundaries_agree(identifier, state, basement, weather
             next(e for e in building.elements if e.identifier == soil_id).role
             == Role.BASEMENT_FLOOR
         )
-        if basement != "absent":
+        if basement == "unheated":
             assert physics(spec.envelope.basement_ceiling) == physics(
                 native["envelope"].basement_ceiling
             )
+        elif basement == "heated":
+            # Over a heated basement the floor is internal (epsm_core#158): it takes
+            # the intermediate-floor role and construction, not a cellar ceiling.
+            floor = next(e for e in building.elements if e.identifier == "main.ground_floor")
+            assert floor.role == Role.INTERMEDIATE_FLOOR
+            storey_floors = [
+                e.construction
+                for e in building.elements
+                if e.role == Role.INTERMEDIATE_FLOOR and e is not floor
+            ]
+            assert storey_floors and all(c == floor.construction for c in storey_floors)
             assert physics(spec.envelope.ground) != physics(
                 spec.envelope.basement_ceiling
             )
