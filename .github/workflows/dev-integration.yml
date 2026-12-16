@@ -38,8 +38,10 @@ jobs:
         EPSM_ENERGYPLUS_ARCHIVE: https://github.com/NatLabRockies/EnergyPlus/releases/download/v24.2.0a/EnergyPlus-24.2.0-94a887817b-Linux-Ubuntu24.04-x86_64.tar.gz
       run: |
         mkdir -p "$RUNNER_TEMP/energyplus"
-        curl --fail --location --retry 3 "$EPSM_ENERGYPLUS_ARCHIVE" | tar -xz -C "$RUNNER_TEMP/energyplus"
-        echo "ENERGYPLUS_EXE=$(find "$RUNNER_TEMP/energyplus" -name energyplus -type f -perm -u+x | head -1)" >> "$GITHUB_ENV"
+        curl --fail --location --retry 3 "$EPSM_ENERGYPLUS_ARCHIVE" -o "$RUNNER_TEMP/energyplus.tar.gz"
+        tar -xzf "$RUNNER_TEMP/energyplus.tar.gz" -C "$RUNNER_TEMP/energyplus" --strip-components=1
+        "$RUNNER_TEMP/energyplus/energyplus" --version | grep -F "24.2.0-94a887817b"
+        echo "ENERGYPLUS_EXE=$RUNNER_TEMP/energyplus/energyplus" >> "$GITHUB_ENV"
     - name: Run every package's tests against the other dev heads
       env:
         PACKAGES: ${{ inputs.packages }}
