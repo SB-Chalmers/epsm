@@ -12,6 +12,11 @@ a row to follow by hand and the limits of the check. The check found that facade
 was missing its render; Data now counts it, which raises the envelope package's carbon total
 by 4 to 5 % on the sample and lowers its carbon saving (#243).
 
+The bundled Boverket database is identical to a fresh download of version 02.07.000. A
+comparison with a published study of four renovated multi-family buildings in Borlänge
+reproduces its operating carbon within 1 %, and shows that `evaluate()`'s carbon payback,
+which leaves replacements out, is 20 to 40 % shorter than a payback that counts them (#245).
+
 ## Measured effect of each assumption
 
 `scripts/assumption_sensitivity.py` changes one assumption at a time and reruns RC on three

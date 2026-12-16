@@ -12,6 +12,8 @@
 | Every carbon and cost column of `evaluate()` | A separate recomputation from Data's raw source files | Equal to rounding on the three sample buildings and three packages |
 | Boverket's A4 and A5.1 factors | Boverket's own transport legs and waste factors | Reproduced for all 203 resources, within the rounding of the published values |
 | Production and end-of-life modules | LCAx, an open LCA calculation engine | Equal per module |
+| The bundled Boverket database | A fresh download from Boverket | Identical, version 02.07.000 |
+| Operating carbon and carbon payback | A published study of four renovated Swedish multi-family buildings | Operating carbon within 1 %; payback agrees once replacements are counted the same way |
 | End of life, biogenic carbon, module D | A hand calculation on the sample house | Equal |
 | The facade insulation inventory | Its own price and service-life source | A gap: the render was missing. Fixed in Data |
 
@@ -82,9 +84,9 @@ and A5.1 as the waste share of A1–A3 (conservative) plus A4. All 203 resources
 with an A4 value agree with the published figures to their three significant
 digits.
 
-Boverket's interface for fetching the database again was not reachable from where
-this check ran, so the bundled file (version 02.07.000) was not compared with a
-fresh download.
+The bundled file was also compared with a fresh download from Boverket's
+interface on 16 December 2026. The two are identical: version 02.07.000,
+published 21 January 2026, 230 resources.
 
 ## Another tool
 
@@ -92,6 +94,55 @@ fresh download.
 The envelope package of the sample house, entered as LCAx products with the same
 factors, gives the same A1–A3, A4, A5, C2, C3 and C4. LCAx does not schedule
 replacements itself, so B4 was checked against the EN 15978 formula only.
+
+## A published case
+
+Khadra, Akander and Myhren (2024), *Greenhouse Gas Payback Time of Different HVAC
+Systems in the Renovation of Nordic District-Heated Multifamily Buildings*,
+Buildings 14(2), 413, [doi:10.3390/buildings14020413](https://doi.org/10.3390/buildings14020413),
+follows four buildings from 1969 to 1971 in Borlänge, 3 879 m² heated floor area
+each. All four got attic and wall insulation, new windows and a new heating
+distribution system, and each got a different ventilation system. The study uses
+measured energy, One Click LCA with product declarations, a 50-year period, and
+the same carrier factors as `evaluate()`'s defaults: 56 g CO2e/kWh for district
+heating and 37 g CO2e/kWh for electricity.
+
+The paper gives its energy use and results in figures, so the values below were
+read off the charts and carry about ±2 % reading error. The comparison is a hand
+calculation with EPSM's rules. It does not run a building model.
+
+| Renovation | Energy after, district heating + electricity (kWh/m², year) | Operating carbon over 50 years (kg CO2e/m²): EPSM's rule / paper | Payback in years: without replacements / with replacements / paper |
+| --- | --- | --- | --- |
+| Exhaust ventilation | 124 + 5.5 | 357 / 357 | 16.5 / 20.6 / 17 to 18 |
+| Heat recovery ventilation | 100 + 9 | 297 / 298 | 12.0 / 19.6 / 17 to 18 |
+| Exhaust air heat pump | 41 + 24.5 | 160 / 160 | 5.3 / 7.6 / 7 |
+| Exhaust air heat pump and solar panels | 70 + 8 | 211 / 212 | 7.6 / 11.4 / 11 |
+
+Before the renovation the buildings used 154 + 6 kWh/m².
+
+What this shows:
+
+- **Operating carbon agrees.** Energy use × carrier factor × 50 years gives the
+  paper's B6 bars to within the reading error.
+- **The payback rule differs, and it matters.** The paper divides all embodied
+  carbon, replacements included, by the yearly saving. `evaluate()`'s carbon
+  payback leaves replacements out. With the paper's own embodied figures the
+  paper's rule gives 7.6 and 11.4 years for the two heat-pump buildings, against
+  7 and 11 in the paper. EPSM's rule gives 5.3 and 7.6 years. Equipment with a
+  20-year life is replaced twice in 50 years, so for equipment-heavy packages
+  EPSM's payback is 20 to 40 % shorter than a payback that counts replacements.
+  The totals are not affected: they include B4.
+- **The paper is not fully consistent with itself for the first two buildings.**
+  Its cumulative chart ends the unrenovated line about 5 % above what its energy
+  chart gives, which is why 20.6 and 19.6 years here stand against 17 to 18 there.
+- **Embodied carbon can only be compared in order of magnitude.** The paper
+  reports 28 to 36 kg CO2e/m² for A1–A3 and does not publish its product
+  factors. The parts of its inventory that Boverket's database covers
+  (insulation, plasterboard, brick facing, radiators as steel, and windows at an
+  assumed 1.5 m² each) come to 13 kg CO2e/m² with Boverket's typical values and
+  17 with the conservative ones. The rest is equipment that Boverket has no
+  record for: the district heating substation, pipes, ducts, fans, the air
+  handling unit and the heat pump.
 
 ## What the check found
 
@@ -118,8 +169,9 @@ is unchanged: the cost model already priced the render.
   values are generic, and the conservative column (typical × 1.25) is used.
 - Whether the quantities and the energy are right. See
   [How the results were checked](validation.md) for the energy engines.
-- A comparison with a published renovation case study. None with a full
-  inventory could be reached for this check.
+- Embodied carbon against a published renovation case, line by line. The case
+  above states quantities but not its product factors, and no study that
+  publishes both was found.
 - Choices of method. The recomputation follows the same rules as `epsm_lca`:
   existing parts are taken to have been replaced on schedule since construction,
   a replacement two years before the period ends counts in full for carbon, and

@@ -182,8 +182,9 @@ and a total is shown only when all its parts are known. See
 - Domestic hot water, latent cooling and heating systems beyond the shared
   delivery step.
 - Costs against a price book (see [Costs](#costs)).
-- The climate and cost results against a published renovation case study with
-  a full inventory (see [How the climate and cost numbers were checked](lca-verification.md)).
+- Embodied carbon against a published renovation case, line by line. Operating
+  carbon and carbon payback were compared with one published Swedish case (see
+  [How the climate and cost numbers were checked](lca-verification.md)).
 - The real-stock RC comparison since the slab-edge ground and the ground
   timing work in epsm_rc#180.
 - EnergyPlus's ground start-up. Core runs EnergyPlus for one year, and Kiva's
