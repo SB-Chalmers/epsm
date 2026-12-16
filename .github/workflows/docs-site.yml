@@ -1,0 +1,68 @@
+name: Documentation site
+# Builds every package's API reference at the versions in a compatibility
+# manifest and publishes them together on GitHub Pages
+# (scripts/build_docs_site.py). Started by hand at release time only: no
+# schedule and no pull request trigger, to keep Actions minutes low.
+'on':
+  workflow_dispatch:
+    inputs:
+      manifest:
+        description: Manifest that names the package versions
+        type: choice
+        options:
+        - compatibility.json
+        - compatibility-candidate.json
+        default: compatibility.json
+      name:
+        description: Platform version name (empty uses the manifest's)
+        required: false
+        default: ''
+      publish:
+        description: Publish to GitHub Pages (off only builds and keeps the site as an artifact)
+        type: boolean
+        default: true
+permissions:
+  contents: read
+concurrency:
+  group: docs-site
+  cancel-in-progress: false
+jobs:
+  build:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    steps:
+    - uses: actions/checkout@v4
+    - uses: actions/setup-python@v5
+      with:
+        python-version: '3.13'
+    - uses: astral-sh/setup-uv@v6
+    - uses: actions/setup-node@v4
+      with:
+        node-version: '22'
+    - name: Install pandoc for the smhi2epw notebook pages
+      run: sudo apt-get update && sudo apt-get install -y pandoc
+    - name: Build every package's reference with warnings as errors
+      env:
+        MANIFEST: ${{ inputs.manifest }}
+        PLATFORM_NAME: ${{ inputs.name }}
+      run: |
+        python scripts/build_docs_site.py --manifest "$MANIFEST" \
+          --work "$RUNNER_TEMP/docs-site" --out "$RUNNER_TEMP/site" \
+          ${PLATFORM_NAME:+--name "$PLATFORM_NAME"}
+    - uses: actions/upload-pages-artifact@v3
+      with:
+        path: ${{ runner.temp }}/site
+        retention-days: 7
+  deploy:
+    if: inputs.publish
+    needs: build
+    runs-on: ubuntu-24.04
+    permissions:
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+    - id: deployment
+      uses: actions/deploy-pages@v4

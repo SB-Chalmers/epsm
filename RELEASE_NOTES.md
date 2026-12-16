@@ -2,6 +2,16 @@
 
 Changes on `dev` since 0.8.0rc1. Physical model inputs are unchanged unless a section says otherwise.
 
+## One documentation site for all packages
+
+The API reference of every EPSM package now goes on one site,
+<https://sb-chalmers.github.io/epsm/>, with a landing page and each package under its own
+path (`/epsm/`, `/core/`, `/data/`, `/rc/`, `/lca/`, `/db/`, `/workflows/`, `/studies/`,
+`/smhi2epw/`, `/viewer/`). Each reference is built from the revision named in
+`compatibility.json`, with warnings as errors. `scripts/build_docs_site.py` builds it
+locally; the **Documentation site** workflow publishes it, by hand at release time only
+([continuous integration](docs/ci.md#documentation-site)). (#105)
+
 ## Carbon payback counts replacements
 
 **Changed result: `carbon_payback_years`.** Carbon payback used to compare the energy

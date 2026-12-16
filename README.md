@@ -84,6 +84,10 @@ your machine. EnergyPlus simulations need EnergyPlus 24.2, installed separately
 
 ## Documentation
 
+**[API reference for every EPSM package](https://sb-chalmers.github.io/epsm/)**: one site
+with the reference of each package at the versions tested together, published at each
+platform release.
+
 - [Tutorial: from buildings to a renovation decision](docs/tutorial.md) (start here)
 - [Detailed guide and shared development environment](docs/guide.md)
 - [Buildings, packages and results](docs/portfolio.md)
