@@ -199,6 +199,7 @@ build 94a887817b), which fixes two bugs in the original 24.2.0. Every EPSM
 package and Studio's workers are tested with that build; `energyplus --version`
 shows which one you have. The sample buildings give the same delivered energy on
 both builds.
+
 [How the results were checked](validation.md) collects the evidence behind
 both engines, the weather, the archetypes and the costs.
 
