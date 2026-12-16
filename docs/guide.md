@@ -196,13 +196,13 @@ shading inputs unless a policy is chosen.
 `epsm.record_assembly.record_building_differences(model, weather)` lists every value
 where `building.to_spec(weather)` differs from `model.spec`, leaving out layer names,
 the last floating-point digit and envelope slots no surface uses. It is empty for
-flat-roof buildings. Known differences:
+flat-roof buildings and for heated basements (both routes give the floor above a
+heated basement the intermediate floor, epsm_core#158). One known difference:
 
 - **Cold attic gables:** Core builds the attic's gable walls from the external wall;
-  the record model uses the roof's weather shell. The Building needs
+  the record model uses the roof's weather shell. This is kept on purpose, because a
+  gable is usually built like the facade below it. The Building needs
   `Catalogue.weather_shell` from epsm_data (#115) for any cold attic.
-- **Heated basements:** Core gives the floor at ground level the ground-floor
-  construction; the record model uses the intermediate floor (epsm_core#158).
 
 ## Install and examples
 

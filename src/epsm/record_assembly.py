@@ -2450,8 +2450,6 @@ class EPSMBuilding:
           builds them; ``spec`` gives them the weather shell. This is a real
           difference in the attic's heat loss, kept because a gable is usually built
           like the facade below it.
-        - Over a heated basement, Core gives the floor at ground level the ground-floor
-          construction until epsm_core#158; ``spec`` uses the intermediate floor.
         - Envelope slots that no surface uses (such as the basement ceiling of a
           building without a basement) can hold other constructions.
         - Layer conductivities can differ in the last floating-point digit.
