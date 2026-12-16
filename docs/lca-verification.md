@@ -254,10 +254,38 @@ render counted):
 
 The payback moves both ways. On the single-family house the facade is renewed
 after 40 years, the savings so far do not cover that, and the package is repaid
-for good only after 42.6 years. On the 1950s block the baseline would have had
-to renew its old windows in 2035. A package that renews them in 2027 saves that
-replacement, so it is repaid in year 8. The paybacks in the render table above
-were computed with the old rule.
+for good only after 42.6 years. The paybacks in the render table above were
+computed with the old rule.
+
+The 1950s block shows the other direction. Its windows have a 40-year life
+and are taken to have been renewed in 1995, so the baseline renews them again
+in 2035 and 2075:
+
+| New windows on the 1950s block | kg CO2e |
+| --- | --- |
+| New windows in 2027, with removal of the old ones | 45 010 |
+| Energy saving per year, (833 808 − 754 052) ÷ 50 | 1 595 |
+| Simple payback, 45 010 ÷ 1 595 | 28.2 years |
+| Saved by 2035, 8 × 1 595 | 12 760 |
+| Window renewal the baseline makes in 2035 and the package does not | about 45 000 |
+| Carbon payback as reported | 8.0 years |
+
+The simple payback asks when the energy savings alone repay the new windows. The
+reported payback asks when the building with the package has emitted less than
+the building without it, and stays so. From 2035 it has, because the building
+without the package has by then bought windows too. The package's own renewal
+in 2067 is covered by the savings up to then.
+
+This follows two sources. EN 15978 counts the replacement of components whose
+service life ends within the study period as module B4, for the building as it
+is and for the renovated one alike. IEA EBC Annex 56, *Methodology for
+Cost-Effective Energy and Carbon Emissions Optimization in Building Renovation*,
+compares a renovation with an "anyway renovation": the work the building would
+need in any case to stay in use, without better energy performance. Only what
+the package adds to that counts against it. Sanjay confirmed this rule on 16
+December 2026. For a payback on the package's own carbon alone, divide
+`carbon_a1_a5_kgco2e + carbon_c_kgco2e` by the yearly difference in
+`carbon_b6_kgco2e`, or pass `payback_with_replacements=False` to `epsm_lca`.
 
 ## What the check cannot show
 
