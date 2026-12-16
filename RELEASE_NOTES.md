@@ -2,6 +2,16 @@
 
 Changes on `dev` since 0.8.0rc1. Physical model inputs are unchanged unless a section says otherwise.
 
+## Climate and cost numbers checked independently
+
+A recomputation that shares no code with `epsm_lca` now runs as a test next to `evaluate()`.
+It works from Data's raw source files and agrees with every carbon and cost column on the
+sample buildings, for a window swap, the envelope package and a staged package.
+[How the climate and cost numbers were checked](docs/lca-verification.md) gives the method,
+a row to follow by hand and the limits of the check. The check found that facade insulation
+was missing its render; Data now counts it, which raises the envelope package's carbon total
+by 4 to 5 % on the sample and lowers its carbon saving (#243).
+
 ## Measured effect of each assumption
 
 `scripts/assumption_sensitivity.py` changes one assumption at a time and reruns RC on three

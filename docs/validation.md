@@ -20,6 +20,7 @@ behind them.
 | Weather | Multi-year SMHI records and OneBuilding's TMYx | A Gothenburg typical year is within 1.5 % of the record's mean heating degree days |
 | Archetype catalogue | Measured heating in energy performance certificates | A cohort test with stated targets. Fabric is never fitted to measured energy |
 | Climate factors and service lives | Public sources, named per value | Sourced where a public table exists. The rest are marked as assumptions |
+| Climate and cost arithmetic | A recomputation from the raw source files that shares no code with `epsm_lca` | Every carbon and cost column agrees to rounding on the sample ([details](lca-verification.md)) |
 | Costs | Public example costs and an assumption-based cost model | Not yet calibrated against a price book. Use costs to compare packages, not as quotes |
 
 ## Energy: RC and EnergyPlus
@@ -181,6 +182,8 @@ and a total is shown only when all its parts are known. See
 - Domestic hot water, latent cooling and heating systems beyond the shared
   delivery step.
 - Costs against a price book (see [Costs](#costs)).
+- The climate and cost results against a published renovation case study with
+  a full inventory (see [How the climate and cost numbers were checked](lca-verification.md)).
 - The real-stock RC comparison since the slab-edge ground and the ground
   timing work in epsm_rc#180.
 - EnergyPlus's ground start-up. Core runs EnergyPlus for one year, and Kiva's

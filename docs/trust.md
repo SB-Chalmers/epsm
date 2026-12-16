@@ -66,6 +66,8 @@ names the ones that apply, and `results.table()` lists them under the table:
 
 `results.limits` gives the same texts as a dictionary. The evidence for each is in
 [How the results were checked](validation.md).
+[How the climate and cost numbers were checked](lca-verification.md) shows that the
+carbon and cost columns equal an independent recomputation.
 
 ## Assumptions
 
@@ -140,8 +142,8 @@ building. Rerun the script after a change to Data or the engines.
 
 | Assumption | Alternative | Energy per m² | Carbon total | Global cost | Shown in |
 | --- | --- | --- | --- | --- | --- |
-| Ventilation system from the era default | FTX instead of the default | −27 to −18 % | −27 to −6 % | −12 to −5 % | Row |
-| FTX heat recovery for units before 2022 | 0.80 instead of 0.60–0.75 | up to −15 % | up to −14 % | up to −7 % | Row |
+| Ventilation system from the era default | FTX instead of the default | −27 to −18 % | −25 to −6 % | −12 to −5 % | Row |
+| FTX heat recovery for units before 2022 | 0.80 instead of 0.60–0.75 | up to −15 % | up to −13 % | up to −7 % | Row |
 | Heat pump seasonal COP (Data's field average) | COP × 0.8 / × 1.2 | +25 / −17 % | up to +13 / −8 % | up to +18 / −12 % | Row |
 | Fuel boiler efficiency | 0.75 / 0.95 | +20 / −5 % | (no fuel factor) | up to +14 / −4 % | Row |
 | Sveby occupant solar shading (0.71 houses, 1.0 multi-family) | the other value | up to ±12 % | up to ±10 % | up to ±9 % | Row |
@@ -185,6 +187,7 @@ from other checks:
 | FTX duct layout (terminal density, duct lengths, unit size) | Page; the unpriced part is in Missing | FTX material quantities; ducts and terminals have no public price, so FTX cost is incomplete |
 | Unknown non-residential use run with the generic screening profile | Row (operation from the archetype) | Internal gains and schedules, so heating, for buildings whose use is not resolved |
 | Ground: RC's 0.3 m wall at grade in ISO 13370; Core's default Kiva foundation | Row | Under 0.2 % on the 1990 block for 0.2 or 0.4 m |
+| Facade insulation rendered with 20 mm lime-cement render; steel mesh and fixings not counted | Page | Production and replacement impact of exterior wall insulation; about 40 % of that measure's A1-A5 |
 | Removal by hand (C1 = 0) and 50 km to waste handling (C2) | Page | End-of-life C1 and C2, a small share of the C modules |
 | End-of-life proxies: wood-aluminium window for all-wood windows, cellulose for wood fibre insulation | Page | C3 and C4 of those materials |
 | Glazed share 0.75 of a window's area for its mass | Page | Window production impact |
