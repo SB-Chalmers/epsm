@@ -15,6 +15,7 @@
 | The bundled Boverket database | A fresh download from Boverket | Identical, version 02.07.000 |
 | Operating carbon and carbon payback | A published study of four renovated Swedish multi-family buildings | Operating carbon within 1 %; the paper's payback counts replacements, and EPSM's now does too |
 | Totals and carbon payback | A published office retrofit with every scenario tabulated | Operating carbon, totals and payback reproduced for all four retrofit scenarios |
+| Window production carbon and window payback | Swedish product declarations and two Swedish studies | Inside the range of 14 declarations, 18 % above their mean; simple payback 26 to 28 years against 30 in the Umeå case |
 | Material factors | A published house renovation with embodied carbon per measure | Within a factor of 1.7, higher for windows and lower for roof insulation and the heat pump |
 | End of life, biogenic carbon, module D | A hand calculation on the sample house | Equal |
 | The facade insulation inventory | Its own price and service-life source | A gap: the render was missing. Fixed in Data |
@@ -203,15 +204,85 @@ roof insulation and the heat pump, each within a factor of 1.7. That is the
 spread to expect between generic data and product declarations, and it is why
 the conservative column is used. It does not point to an error on either side.
 
+### Swedish studies of window replacement
+
+New windows are the one measure with several Swedish sources that state their
+inputs. Two were used:
+
+- Rosenkvist (2022), *Climate impact of energy retrofitting measures: an
+  analysis of energy and carbon payback times for replacing windows*, degree
+  project, University of Gävle. It collects A1–A3 values from 14 Swedish
+  product declarations and reports the case of Nydahl et al. (2019), a
+  residential building in Umeå on district heating.
+- Sällström Eriksson and Lidelöw (2025), *Maintaining or replacing a building's
+  windows: a comparative life cycle study*, International Journal of Building
+  Pathology and Adaptation 43(4), 766–786. A 5 298 m² building in Luleå, with
+  quantities and factors in its supplementary table.
+
+Production of a triple-glazed window, A1–A3:
+
+| Source | kg CO2e per m² of window | kg CO2e per kg of window |
+| --- | --- | --- |
+| EPSM: Boverket's wooden window, conservative | 95.5 | 2.5 |
+| Boverket's wooden window, typical | 76.4 | 2.0 |
+| 14 Swedish product declarations (Rosenkvist) | 62.1 to 106.9, mean 81.0 | |
+| Nydahl et al. (2019), aluminium-clad wood, as reported by Rosenkvist | 110 | |
+| Luleå case, wooden window declaration | | 1.4 |
+| Luleå case, aluminium-clad (Boverket typical 2.3, conservative 2.88) | | 1.74 |
+| Luleå case, PVC (Boverket typical 2.1, conservative 2.63) | | 2.4 |
+
+EPSM's value is inside the range of the Swedish declarations and 18 % above
+their mean. Boverket's typical value is 6 % below the mean. Product declarations
+for a specific window can be 30 to 45 % lower than Boverket's generic value,
+as in Luleå.
+
+Carbon payback of new windows on district heating:
+
+| Case | Production (kg CO2e per m² of window) | Heat saved (kWh per m² of window, year) | Heat factor (kg CO2e/kWh) | Simple payback (years) |
+| --- | --- | --- | --- | --- |
+| Nydahl et al. (2019), Umeå | 110 | 92 | 0.040 | 30 |
+| Rosenkvist's formula, mean declaration, Swedish district heating mix | 81.0 | 92 | 0.0537 | 16 |
+| EPSM, single-family house 1970s | 98.6 | 64 | 0.056 | 27.4 |
+| EPSM, multi-family block 1950s | 98.6 | 62 | 0.056 | 28.2 |
+| EPSM, multi-family block 1970 | 98.6 | 69 | 0.056 | 25.7 |
+
+EPSM's production figure here includes transport and the removal of the old
+windows. Rosenkvist's formula, production ÷ (heat saved × factor), gives EPSM's
+simple payback when it is fed EPSM's numbers. EPSM's heat saving of 62 to 69 kWh
+per m² of window is at the low end of the studies, which range from 70 to 145
+for Stockholm (Karlsson and Roos 2004, cited by Rosenkvist) depending on how
+poor the old window was. EPSM's simple paybacks of 26 to 28 years sit beside
+Nydahl's 30. Rosenkvist finds 1.4 to 66 years across all her combinations for
+the Swedish district heating mix, so a payback for windows is only as good as
+the three inputs behind it. The reported `carbon_payback_years` can be shorter
+than the simple payback, for the reason given under
+[Carbon payback now counts replacements](#carbon-payback-now-counts-replacements).
+
+The Luleå study concludes that new windows never repay their carbon there: 3.3
+kWh per m² of floor area saved each year at 25 g CO2e/kWh is 4.8 kg CO2e/m² over
+60 years (3.3 × 0.025 × 60 = 4.95 before the paper's rounding), against 7.3 to
+43.8 for the windows. EPSM's rule gives the same answer on those numbers.
+
+The Luleå inventory also shows a gap in EPSM's. Besides 15 193 kg of windows it
+lists casing, sills, insulation and 469 kg of sealant, which add 28 % to the
+production carbon of the windows themselves. EPSM counts the window product
+only. [How far can I trust this?](trust.md) states this.
+
 ### Papers that could not be used
 
 - Ramírez-Villegas, Eriksson and Olofsson (2019), Energies 12(3), 344, and
   (2020), Energies 13(1), 80: the same Borlänge building with a full inventory,
   but results only as charts and percentages, and no product factors.
-- Farsäter, Wahlström and Johansson (2021), SN Applied Sciences; Sällström
-  Eriksson and Lidelöw (2025), International Journal of Building Pathology and
-  Adaptation; and several Swedish degree projects on window replacement and
-  added insulation: not reachable from where this check ran.
+- Farsäter, Wahlström and Johansson (2021), *Uncertainty analysis of climate
+  change potential assessments of five building energy renovation measures in
+  Sweden*, SN Applied Sciences 3, 863: results are quartile ranges per m² of
+  floor area with production and operation combined, and the floor area is not
+  given. Its window weight, 39.2 kg/m², matches Boverket's. It assumes a
+  30-year life for windows where EPSM uses 40.
+- Persson (2022), degree project, KTH: embodied against operational carbon of
+  the envelope of a new building, not a renovation.
+- Halawi (2024), degree project, KTH: a calculator for a district in Kista built
+  on factors from other literature, with no case inventory of its own.
 
 ## What the check found
 
@@ -293,9 +364,9 @@ December 2026. For a payback on the package's own carbon alone, divide
   values are generic, and the conservative column (typical × 1.25) is used.
 - Whether the quantities and the energy are right. See
   [How the results were checked](validation.md) for the energy engines.
-- Embodied carbon of a Swedish renovation against a published case, line by
-  line. The Swedish cases state quantities but not their product factors. The
-  one case with both is a Dutch house, compared above measure by measure.
+- Embodied carbon of a whole Swedish renovation against a published case, line
+  by line. Windows are the one measure where Swedish sources state both
+  quantities and factors. For the rest, the one case with both is a Dutch house.
 - Choices of method. The recomputation follows the same rules as `epsm_lca`:
   existing parts are taken to have been replaced on schedule since construction,
   a replacement two years before the period ends counts in full for carbon, and
