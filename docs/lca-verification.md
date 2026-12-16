@@ -13,7 +13,7 @@
 | Boverket's A4 and A5.1 factors | Boverket's own transport legs and waste factors | Reproduced for all 203 resources, within the rounding of the published values |
 | Production and end-of-life modules | LCAx, an open LCA calculation engine | Equal per module |
 | The bundled Boverket database | A fresh download from Boverket | Identical, version 02.07.000 |
-| Operating carbon and carbon payback | A published study of four renovated Swedish multi-family buildings | Operating carbon within 1 %; payback agrees once replacements are counted the same way |
+| Operating carbon and carbon payback | A published study of four renovated Swedish multi-family buildings | Operating carbon within 1 %; the paper's payback counts replacements, and EPSM's now does too |
 | End of life, biogenic carbon, module D | A hand calculation on the sample house | Equal |
 | The facade insulation inventory | Its own price and service-life source | A gap: the render was missing. Fixed in Data |
 
@@ -72,8 +72,12 @@ window (resource 6000000104) weighs 38.2 kg per m².
 | Total | | 48 716.5 |
 
 `evaluate()` reports 48 716.5 kg CO2e for this row. The baseline is 50 532.2, so
-the saving is 1 815.7 kg CO2e, and the carbon payback is 2 206.8 ÷ ((48 250.7 −
-44 228.2) ÷ 50) = 27.4 years.
+the saving is 1 815.7 kg CO2e. The work itself costs 2 183.8 + 23.1 = 2 206.8 kg
+CO2e and saves (48 250.7 − 44 228.2) ÷ 50 = 80.5 kg CO2e a year, so it is repaid
+after 27.4 years. Carbon payback also counts replacements in their years, less
+what the baseline would have replaced. Here the baseline renews its old windows
+in 2055, year 28, and the package renews its new ones in 2067, year 40. By then
+the savings cover both, so the payback stays 27.4 years.
 
 ## Factors against their source
 
@@ -124,14 +128,15 @@ What this shows:
 
 - **Operating carbon agrees.** Energy use × carrier factor × 50 years gives the
   paper's B6 bars to within the reading error.
-- **The payback rule differs, and it matters.** The paper divides all embodied
-  carbon, replacements included, by the yearly saving. `evaluate()`'s carbon
-  payback leaves replacements out. With the paper's own embodied figures the
-  paper's rule gives 7.6 and 11.4 years for the two heat-pump buildings, against
-  7 and 11 in the paper. EPSM's rule gives 5.3 and 7.6 years. Equipment with a
-  20-year life is replaced twice in 50 years, so for equipment-heavy packages
-  EPSM's payback is 20 to 40 % shorter than a payback that counts replacements.
-  The totals are not affected: they include B4.
+- **The payback rule differed, and it mattered.** The paper divides all embodied
+  carbon, replacements included, by the yearly saving. When this comparison was
+  made, `evaluate()`'s carbon payback left replacements out. With the paper's
+  own embodied figures the paper's rule gives 7.6 and 11.4 years for the two
+  heat-pump buildings, against 7 and 11 in the paper, and the old EPSM rule gave
+  5.3 and 7.6 years. Equipment with a 20-year life is replaced twice in 50
+  years, so the old payback was 20 to 40 % shorter on equipment-heavy packages.
+  Carbon payback now counts replacements; see the next section. The totals were
+  never affected: they include B4.
 - **The paper is not fully consistent with itself for the first two buildings.**
   Its cumulative chart ends the unrenovated line about 5 % above what its energy
   chart gives, which is why 20.6 and 19.6 years here stand against 17 to 18 there.
@@ -163,6 +168,33 @@ Totals rise by 4 to 5 %. Savings fall more, because the render is counted when
 it is installed and again when the facade is renewed after 40 years. Investment
 is unchanged: the cost model already priced the render.
 
+### Carbon payback now counts replacements
+
+After the comparison with the published case, carbon payback was changed to
+count replacements
+([epsm#248](https://github.com/SB-Chalmers/epsm/issues/248)). Each replacement
+is carbon spent in its year. A replacement the baseline would also have made is
+not an extra outlay, and one the package makes unnecessary counts as saved. The
+payback is the time from which the savings cover everything spent so far, for
+the rest of the period. The paper's rule is simpler: it puts every replacement
+at the start and does not look at the baseline's.
+
+No other column changed. On the sample (2027–2076, constant factors, with the
+render counted):
+
+| Building | New windows | Envelope | Envelope, then heat pump in 2035 |
+| --- | --- | --- | --- |
+| Single-family house, 1970s | 27.4 → 27.4 years | 27.6 → 42.6 years | 14.2 → 14.2 years |
+| Multi-family block, 1950s | 28.2 → 8.0 years | 16.0 → 8.0 years | 12.9 → 9.5 years |
+| Multi-family block, 1970 | 25.7 → 23.0 years | 20.8 → 20.8 years | 14.7 → 14.7 years |
+
+The payback moves both ways. On the single-family house the facade is renewed
+after 40 years, the savings so far do not cover that, and the package is repaid
+for good only after 42.6 years. On the 1950s block the baseline would have had
+to renew its old windows in 2035. A package that renews them in 2027 saves that
+replacement, so it is repaid in year 8. The paybacks in the render table above
+were computed with the old rule.
+
 ## What the check cannot show
 
 - Whether the factors are right for the product that is installed. Boverket's
@@ -175,5 +207,5 @@ is unchanged: the cost model already priced the render.
 - Choices of method. The recomputation follows the same rules as `epsm_lca`:
   existing parts are taken to have been replaced on schedule since construction,
   a replacement two years before the period ends counts in full for carbon, and
-  carbon payback leaves replacements out. [How far can I trust this?](trust.md)
+  carbon payback counts replacements net of the baseline's. [How far can I trust this?](trust.md)
   lists these.
