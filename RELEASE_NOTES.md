@@ -11,7 +11,9 @@ from which the savings cover everything spent so far for the rest of the period.
 sample the envelope package on the single-family house goes from 27.6 to 42.6 years, because
 its facade is renewed after 40 years, and new windows on the 1950s block go from 28.2 to 8.0
 years, because the baseline would have had to renew its old windows in 2035. Totals, savings
-and costs do not change. Needs epsm_lca with epsm_lca#133. (#248)
+and costs do not change. Needs epsm_lca with epsm_lca#133. (#248) The verification page works
+through the window example with the simple payback alongside and gives the sources for the
+rule, EN 15978 and IEA EBC Annex 56. (#253)
 
 ## Climate and cost numbers checked independently
 
