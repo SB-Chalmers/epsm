@@ -60,7 +60,11 @@ reproduces its operating carbon within 1 %, and showed that `evaluate()`'s carbo
 which then left replacements out, was 20 to 40 % shorter than a payback that counts them (#245).
 Two more published cases were added: an office retrofit whose operating carbon, totals and
 payback are reproduced for every scenario, and a house renovation whose embodied carbon per
-measure is within a factor of 1.7 of Boverket's values (#250).
+measure is within a factor of 1.7 of Boverket's values (#250). Swedish window studies were
+added too: EPSM's window production value lies inside the range of 14 Swedish product
+declarations, 18 % above their mean, and its simple payback of 26 to 28 years on the sample sits
+beside 30 years in a published Umeå case. The trust page now says that the casing, sills and
+sealant around new windows are not counted (#258).
 
 ## Measured effect of each assumption
 
