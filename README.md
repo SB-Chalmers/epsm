@@ -7,8 +7,8 @@
 </picture>
 
 Welcome to EPSM, a research platform for exploring buildings and renovation
-choices. Build a physical model, choose an energy engine and compare energy use
-and climate impact through one Python interface. Each evaluation keeps its
+choices. Build a physical model, choose an energy engine and compare energy use,
+climate impact and life-cycle cost through one Python interface. Each evaluation keeps its
 inputs, assumptions and results available for inspection.
 
 **[Explore the EPSM platform →](docs/platform.md)**
