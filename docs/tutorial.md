@@ -220,7 +220,9 @@ when the package's own emissions are repaid by lower operational emissions.
 The cost view gives investment, the present values of energy and replacements,
 the residual value of components with service life left in 2076, and
 `global_cost`, their sum (EN 15459). A lower global cost than the baseline means
-the package pays for itself over the period.
+the package pays for itself over the period. `cost_payback_years` says when the
+discounted energy cost savings have repaid the investment. It is blank when they
+do not within the period, which is common for envelope work on its own.
 
 To see one building, or one package across all buildings, filter first:
 
