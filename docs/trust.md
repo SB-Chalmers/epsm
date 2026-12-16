@@ -121,54 +121,70 @@ Do not read them as predictions for the real address.
 ## Every assumption, by how much it moves results
 
 This list collects the values that EPSM Data, Core, RC and LCA mark as an
-assumption, a fallback or a proxy, and says where a result shows each one. The
-size is how much a reasonable alternative value changes the number it feeds:
+assumption, a fallback or a proxy, and says where a result shows each one.
+"Row" means the `assumptions` column, "Limit" the `limits` column, "Missing" the
+`missing` column, "Settings" the result's `settings` (the export's settings sheet),
+and "Page" means this page only.
 
-- **Large**: more than 10 %, or enough to change which package ranks first.
-- **Medium**: about 2 to 10 %.
-- **Small**: under 2 %, or only one module of one measure.
+### Measured effects
 
-Sizes marked *measured* come from RC runs on the sample multi-family block (built
-1990, Gothenburg weather). The others are EPSM's estimate from how the value enters
-the calculation. "Row" means the `assumptions` column, "Limit" the `limits` column,
-"Missing" the `missing` column, "Settings" the result's `settings` (the export's
-settings sheet), and "Page" means this page only.
+`scripts/assumption_sensitivity.py` changes one assumption at a time and reruns RC
+for three archetype buildings in Gothenburg weather (a 1975 house, a 1955 block and
+a 1990 block), each with the Envelope, Windows and FTX, and Heat pump packages over
+2027–2056. The ranges are the change against the reference run across buildings
+(energy, baseline) and across buildings and packages (carbon and cost). In none of
+the 25 changes did the package with the lowest global cost change for any
+building. Rerun the script after a change to Data or the engines.
 
-### Large
+**Large** (more than 10 % on at least one result):
+
+| Assumption | Alternative | Energy per m² | Carbon total | Global cost | Shown in |
+| --- | --- | --- | --- | --- | --- |
+| Ventilation system from the era default | FTX instead of the default | −27 to −18 % | −27 to −6 % | −12 to −5 % | Row |
+| FTX heat recovery for units before 2022 | 0.80 instead of 0.60–0.75 | up to −15 % | up to −14 % | up to −7 % | Row |
+| Heat pump seasonal COP (Data's field average) | COP × 0.8 / × 1.2 | +25 / −17 % | up to +13 / −8 % | up to +18 / −12 % | Row |
+| Fuel boiler efficiency | 0.75 / 0.95 | +20 / −5 % | (no fuel factor) | up to +14 / −4 % | Row |
+| Sveby occupant solar shading (0.71 houses, 1.0 multi-family) | the other value | up to ±12 % | up to ±10 % | up to ±9 % | Row |
+| Climate factors held constant (Boverket) | Energimyndigheten scenarios | – | −38 to −13 % | – | Settings |
+| Energy prices held constant | × 0.75 / × 1.25 | – | – | −24 to −7 % / +7 to +24 % | Settings; price year in Row |
+| Discount rate 3 % real | 0 % / 5 % | – | – | +4 to +52 % / −22 to −3 % | Settings |
+| Cost model not calibrated | all prices ±30 % | – | – | ±8 to 14 % (baseline), ±16 to 24 % (packages) | Limit `uncalibrated costs` |
+
+**Medium** (2 to 10 %):
+
+| Assumption | Alternative | Energy per m² | Carbon total | Global cost | Shown in |
+| --- | --- | --- | --- | --- | --- |
+| Atemp as 88 % of the outline floor area | 80 % / 95 % | +4 to +6 % / −4 to −3 % | −5 to −2 % / +2 to +4 % | −4 to −2 % / +1 to +3 % | Row |
+| Window share of the facade (archetype or EPSM assumption) | ±0.05 | −2 to +3 % | −8 to +8 % | −9 to +9 % (window prices scale with area) | Row |
+| Design outdoor temperature from the weather file (−11.9 °C) | −8 / −16 °C | – | up to ∓4 % (heat pump package) | up to ∓3 % | Row |
+| Ventilation F where the default is S | F | 0 to +2 % | −4 to +3 % | 0 to +3 % | Row |
+
+**Small** (under 1 % here):
+
+| Assumption | Alternative | Energy per m² | Carbon total | Global cost | Shown in |
+| --- | --- | --- | --- | --- | --- |
+| Fan power at Boverket's advised ceiling | × 0.7 / × 1.3 | ±1 % | ±1 % | ±1 % | Row |
+
+The fuel rows have no carbon total because Data has no constant climate factor for
+fuel; pass one with `factors=`.
+
+### Not yet measured
+
+These are EPSM's estimates from how each value enters the calculation, or come
+from other checks:
 
 | Assumption | Shown in | Effect |
 | --- | --- | --- |
-| Ventilation system from the era default when none is observed | Row | *Measured*: the block uses 67 kWh/m² with F and 49 with FTX at 0.6. Pass `ventilation=` when you know the system |
-| FTX heat recovery 0.6 or 0.75 for units before 2022 | Row | *Measured*: 0.60 → 0.75 lowers delivered energy by 11 %, 0.80 by 15 % |
-| Atemp as 88 % of the outline floor area | Row | Every per-m² value scales with it. 80 % or 95 % moves kWh/m² by about ±9 %; totals do not change |
-| Heat pump seasonal COP (Data's field average) and fuel boiler efficiency | Row | Delivered energy for heating scales with 1 / COP or 1 / efficiency |
-| Constructions of the archetype's existing state; no renovations since construction | Row | A building renovated since it was built uses less than its archetype. The catalogue's cohort checks give the spread ([validation](validation.md#buildings-the-archetype-catalogue)) |
-| Cost model not calibrated (prices, hours and plant as rounded assumptions, factors 1.0) | Limit `uncalibrated costs` | Investment and replacement costs can be off by tens of percent; compare packages, do not read quotes |
-| Discount rate 3 % real for present values | Settings | Global cost and cost payback; a higher rate favours cheap packages |
-| Climate factors and energy prices, held constant over the period unless you pass a scenario | Settings; the price year in Row | B6 carbon and energy cost scale with them; dated scenarios are in Data |
-
-### Medium
-
-| Assumption | Shown in | Effect |
-| --- | --- | --- |
-| Fan power at Boverket's advised ceiling, not measured | Row | Fan electricity is about 3 % of the F block's delivered energy and more with FTX; real fans can be higher or lower |
-| Sveby occupant solar shading (0.71 for houses, 1.0 for multi-family after calibration) | Row | Heating changes by a few percent; the multi-family value was confirmed on 2,920 held-out buildings |
-| One-year EnergyPlus run with Kiva ground | Limit `one-year Kiva ground` | EnergyPlus heating 0 to 7 % high, 3 % on average |
+| Constructions of the archetype's existing state; no renovations since construction | Row | A building renovated since it was built uses less than its archetype; the catalogue's cohort checks give the spread ([validation](validation.md#buildings-the-archetype-catalogue)) |
 | RC instead of EnergyPlus | Row (engine and policies) | Within 1 % before renovation, up to 7 % lower after ([Engines](#engines)) |
-| Design outdoor temperature from the weather file instead of the site's DVUT | Row | Sizes heat pumps and the existing heat generator, so their production impact and price |
-| Service lives with no public table: ventilation units, sealing, PV, basement insulation | Page | How often B4 replacements happen within the period |
+| One-year EnergyPlus run with Kiva ground | Limit `one-year Kiva ground` | EnergyPlus heating 0 to 7 % high, 3 % on average |
 | Existing equipment counted from the construction year and replaced on schedule | Row | B4 carbon and replacement cost of the baseline and of every package |
+| Service lives with no public table: ventilation units, sealing, PV, basement insulation | Page | How often B4 replacements happen within the period |
 | Heat pump unit at 15 kg per kW, assessed as galvanised steel | Limit `proxy climate factors` | Production impact (A1-A5) of heat pump measures |
 | Heat-generator prices from the Danish Energy Agency, converted to SEK | Row | Replacement cost of existing heat generators |
 | FTX duct layout (terminal density, duct lengths, unit size) | Page; the unpriced part is in Missing | FTX material quantities; ducts and terminals have no public price, so FTX cost is incomplete |
-| Office and school window shares, and the orientation split for every type | Row | Heating and solar gain; on the block, ±0.05 window share moves delivered energy by under 1 % (*measured*), more in glazed offices |
 | Unknown non-residential use run with the generic screening profile | Row (operation from the archetype) | Internal gains and schedules, so heating, for buildings whose use is not resolved |
-
-### Small
-
-| Assumption | Shown in | Effect |
-| --- | --- | --- |
-| Ground: RC's 0.3 m wall at grade in ISO 13370; Core's default Kiva foundation | Row | *Measured*: 0.2 or 0.4 m changes the block's delivered energy by under 0.2 % |
+| Ground: RC's 0.3 m wall at grade in ISO 13370; Core's default Kiva foundation | Row | Under 0.2 % on the 1990 block for 0.2 or 0.4 m |
 | Removal by hand (C1 = 0) and 50 km to waste handling (C2) | Page | End-of-life C1 and C2, a small share of the C modules |
 | End-of-life proxies: wood-aluminium window for all-wood windows, cellulose for wood fibre insulation | Page | C3 and C4 of those materials |
 | Glazed share 0.75 of a window's area for its mass | Page | Window production impact |
