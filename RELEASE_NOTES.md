@@ -25,8 +25,11 @@ by 4 to 5 % on the sample and lowers its carbon saving (#243).
 
 The bundled Boverket database is identical to a fresh download of version 02.07.000. A
 comparison with a published study of four renovated multi-family buildings in Borlänge
-reproduces its operating carbon within 1 %, and shows that `evaluate()`'s carbon payback,
-which leaves replacements out, is 20 to 40 % shorter than a payback that counts them (#245).
+reproduces its operating carbon within 1 %, and showed that `evaluate()`'s carbon payback,
+which then left replacements out, was 20 to 40 % shorter than a payback that counts them (#245).
+Two more published cases were added: an office retrofit whose operating carbon, totals and
+payback are reproduced for every scenario, and a house renovation whose embodied carbon per
+measure is within a factor of 1.7 of Boverket's values (#250).
 
 ## Measured effect of each assumption
 

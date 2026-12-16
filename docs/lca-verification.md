@@ -14,6 +14,8 @@
 | Production and end-of-life modules | LCAx, an open LCA calculation engine | Equal per module |
 | The bundled Boverket database | A fresh download from Boverket | Identical, version 02.07.000 |
 | Operating carbon and carbon payback | A published study of four renovated Swedish multi-family buildings | Operating carbon within 1 %; the paper's payback counts replacements, and EPSM's now does too |
+| Totals and carbon payback | A published office retrofit with every scenario tabulated | Operating carbon, totals and payback reproduced for all four retrofit scenarios |
+| Material factors | A published house renovation with embodied carbon per measure | Within a factor of 1.7, higher for windows and lower for roof insulation and the heat pump |
 | End of life, biogenic carbon, module D | A hand calculation on the sample house | Equal |
 | The facade insulation inventory | Its own price and service-life source | A gap: the render was missing. Fixed in Data |
 
@@ -99,7 +101,9 @@ The envelope package of the sample house, entered as LCAx products with the same
 factors, gives the same A1–A3, A4, A5, C2, C3 and C4. LCAx does not schedule
 replacements itself, so B4 was checked against the EN 15978 formula only.
 
-## A published case
+## Published cases
+
+### Four multi-family buildings in Borlänge
 
 Khadra, Akander and Myhren (2024), *Greenhouse Gas Payback Time of Different HVAC
 Systems in the Renovation of Nordic District-Heated Multifamily Buildings*,
@@ -148,6 +152,66 @@ What this shows:
   17 with the conservative ones. The rest is equipment that Boverket has no
   record for: the district heating substation, pipes, ducts, fans, the air
   handling unit and the heat pump.
+
+### An office retrofit with every scenario tabulated
+
+Bassorizzi, Maltese, Bolognesi, Branca and Guante Henriquez (2026), *Operational
+Decision Support via BIM-Integrated LCA Workflows*, Buildings 16(20), 3980,
+[doi:10.3390/buildings16203980](https://doi.org/10.3390/buildings16203980),
+compares envelope retrofits of a 2 093 m² office in Lugano over 60 years. It is
+not a Swedish house, but it is the only case found that tabulates everything a
+recalculation needs: energy demand per scenario, the carrier factors (gas 0.230
+and electricity 0.125 kg CO2e/kWh), the carbon spent in year 0, the later
+replacements, the totals and the payback. The numbers below come from its
+tables, with no chart reading. Operating carbon is demand × factor × area × 60
+years, and payback is `epsm_lca`'s own payback function on the paper's inputs.
+
+| Scenario | Operating carbon, recalculated / paper (kg CO2e) | Total, recalculated / paper (kg CO2e) | Payback, recalculated / paper (years) |
+| --- | --- | --- | --- |
+| Wall insulation | 3 694 852 / 3 694 852 | 4 372 365 / 4 372 366 | 5.68 / 6 |
+| Windows | 4 621 413 / 4 621 413 | 5 152 070 / 5 152 071 | 9.43 / 10 |
+| Wall insulation and windows | 3 546 109 / 3 546 109 | 4 265 601 / 4 265 601 | 6.03 / 7 |
+| Walls, windows and roof | 3 089 438 / 3 089 438 | 3 846 196 / 3 846 195 | 5.50 / 6 |
+
+The paper reports payback in whole years, rounded up, so every row agrees. Its
+payback looks at the carbon spent in year 0 and notes that the later
+replacements fall after the crossing. `epsm_lca`'s rule, which also counts those
+replacements in their years, gives the same paybacks here because the savings by
+then are several times larger than the replacements.
+
+### A house renovation with an inventory per measure
+
+Seddiki and Bennadji (2025), *A Life Cycle Carbon Assessment and Multi-Criteria
+Decision-Making Framework for Building Renovation Within the Circular Economy
+Context: A Case Study*, Buildings 15(11), 1894,
+[doi:10.3390/buildings15111894](https://doi.org/10.3390/buildings15111894),
+lists quantities, service lives and embodied carbon over 60 years for each
+measure on a 148 m² house from 1930 in Groningen, calculated with One Click LCA.
+It leaves out transport to site. This allows a comparison of factors, measure by
+measure, with what EPSM takes from Boverket:
+
+| Measure in the paper | Paper | Boverket typical | Boverket conservative, as EPSM uses |
+| --- | --- | --- | --- |
+| Triple-glazed wooden windows, 28.6 m², 40-year life, kg CO2e per m² of window over 60 years | 118 | 153 | 191 |
+| Roof: 140 mm stone wool on 51 m² and 12.5 mm plasterboard on 62 m², kg CO2e | 698 | 390 | 488 |
+| Air-to-water heat pump, 10 kW, 22-year life, kg CO2e per kW and unit | 337 | | 255 (EPSM's proxy) |
+
+The Boverket columns are A1–A3 only, with the window bought twice in 60 years
+as EPSM's replacement rule has it. The heat pump figure assumes the paper counts
+three units in 60 years. EPSM is higher than the paper for windows and lower for
+roof insulation and the heat pump, each within a factor of 1.7. That is the
+spread to expect between generic data and product declarations, and it is why
+the conservative column is used. It does not point to an error on either side.
+
+### Papers that could not be used
+
+- Ramírez-Villegas, Eriksson and Olofsson (2019), Energies 12(3), 344, and
+  (2020), Energies 13(1), 80: the same Borlänge building with a full inventory,
+  but results only as charts and percentages, and no product factors.
+- Farsäter, Wahlström and Johansson (2021), SN Applied Sciences; Sällström
+  Eriksson and Lidelöw (2025), International Journal of Building Pathology and
+  Adaptation; and several Swedish degree projects on window replacement and
+  added insulation: not reachable from where this check ran.
 
 ## What the check found
 
@@ -201,9 +265,9 @@ were computed with the old rule.
   values are generic, and the conservative column (typical × 1.25) is used.
 - Whether the quantities and the energy are right. See
   [How the results were checked](validation.md) for the energy engines.
-- Embodied carbon against a published renovation case, line by line. The case
-  above states quantities but not its product factors, and no study that
-  publishes both was found.
+- Embodied carbon of a Swedish renovation against a published case, line by
+  line. The Swedish cases state quantities but not their product factors. The
+  one case with both is a Dutch house, compared above measure by measure.
 - Choices of method. The recomputation follows the same rules as `epsm_lca`:
   existing parts are taken to have been replaced on schedule since construction,
   a replacement two years before the period ends counts in full for carbon, and
