@@ -2,6 +2,12 @@
 
 Changes on `dev` since 0.8.0rc1. Physical model inputs are unchanged unless a section says otherwise.
 
+## Measured effect of each assumption
+
+`scripts/assumption_sensitivity.py` changes one assumption at a time and reruns RC on three
+archetype buildings with three packages. The trust page now gives the measured change in
+energy, carbon and global cost for each large and medium assumption, and says which ones
+are not measured yet. The cheapest package did not change in any of the 25 runs (#240).
 ## One EnergyPlus build
 
 The platform is tested with the official re-release of EnergyPlus 24.2.0 (tag v24.2.0a, build
