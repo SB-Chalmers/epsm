@@ -255,6 +255,7 @@ unpriced. The `examples` extra now also installs pandas, openpyxl and
 | `epsm.load_bundle_metadata` | `epsm.io.load_bundle_metadata` | #146 |
 | `epsm.preflight`, `epsm.validate_outputs`, `epsm.output_requirements`, `epsm.output_capabilities` | `epsm.requirements.<name>` | #146 |
 | `epsm.ArchetypeApplicationReport` | `epsm.archetypes.ArchetypeApplicationReport` | #146 |
+| `configure_logging(package_levels={"epsm_db": ...})` also set the retired `sweden_ubem` logger; `"sweden_ubem"` as a key | Removed: `epsm_db` covers only `epsm_db` loggers, and `"sweden_ubem"` is refused as outside the managed packages | #231 |
 
 The module that turns Database records into models is the supported path, so it has a
 descriptive name and module documentation. The old name is gone, with no deprecated

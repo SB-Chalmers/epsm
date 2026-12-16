@@ -133,7 +133,7 @@ class Building(CoreBuilding):
 
         if weather is not None and not isinstance(weather, Weather):
             weather = Weather.from_epw(weather)
-        return self.readiness(engine=engine_name(engine), weather=weather)
+        return self.readiness(engine=engine_name(engine))
 
     def evaluate(self, packages, *, weather, **options):
         """Run energy, climate impact and cost for this building and each package.
@@ -255,7 +255,7 @@ class Building(CoreBuilding):
             raise ValueError("preparation_cache applies to the RC engine only")
         if not isinstance(weather, Weather):
             weather = Weather.from_epw(weather)
-        self.readiness(engine=engine, weather=weather).require()
+        self.readiness(engine=engine).require()
         snapshot = self.snapshot()
         application_records = [
             report.to_dict() for report in self.archetype_applications
