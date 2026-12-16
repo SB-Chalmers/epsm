@@ -75,6 +75,7 @@ def platform(tmp_path):
     }
     policy = {
         "format": 1,
+        "platform": "EPSM 2026.12",
         "python": ["3.11", "3.13"],
         "packages": {
             "epsm": {"version": "1.0.0", "revision": "self"},
@@ -263,6 +264,16 @@ def test_invalid_supported_policy_fails_before_reading_metadata(platform, field,
     report = check(platform)
     assert report["status"] == "failed" and "policy_invalid" in codes(report)
     assert not report["packages"]
+
+
+@pytest.mark.parametrize("value", [None, "", "2026.12", "EPSM 2026.13", 2026.12])
+def test_supported_platform_needs_a_year_month_name(platform, value):
+    if value is None:
+        del platform[3]["platform"]
+    else:
+        platform[3]["platform"] = value
+    report = check(platform)
+    assert report["status"] == "failed" and "policy_invalid" in codes(report)
 
 
 def test_supported_version_must_match_committed_metadata(platform):

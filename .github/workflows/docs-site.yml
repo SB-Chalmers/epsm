@@ -13,10 +13,6 @@ name: Documentation site
         - compatibility.json
         - compatibility-candidate.json
         default: compatibility.json
-      name:
-        description: Platform version name (empty uses the manifest's)
-        required: false
-        default: ''
       publish:
         description: Publish to GitHub Pages (off only builds and keeps the site as an artifact)
         type: boolean
@@ -44,11 +40,9 @@ jobs:
     - name: Build every package's reference with warnings as errors
       env:
         MANIFEST: ${{ inputs.manifest }}
-        PLATFORM_NAME: ${{ inputs.name }}
       run: |
         python scripts/build_docs_site.py --manifest "$MANIFEST" \
-          --work "$RUNNER_TEMP/docs-site" --out "$RUNNER_TEMP/site" \
-          ${PLATFORM_NAME:+--name "$PLATFORM_NAME"}
+          --work "$RUNNER_TEMP/docs-site" --out "$RUNNER_TEMP/site"
     - uses: actions/upload-pages-artifact@v3
       with:
         path: ${{ runner.temp }}/site
