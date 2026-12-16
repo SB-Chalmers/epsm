@@ -2,6 +2,15 @@
 
 Changes on `dev` since 0.8.0rc1. Physical model inputs are unchanged unless a section says otherwise.
 
+## Every assumption behind a number
+
+[How far can I trust this?](docs/trust.md) now lists every value that Data, Core, RC and
+LCA mark as an assumption, a fallback or a proxy, grouped by how much it moves results,
+and says where each one shows: in the row, in its limits, in the settings or only on that
+page. Rows built from archetypes now also say where the ventilation system comes from (the
+era default or the system you gave) and, for FTX, that heat recovery for units older than
+2022 is an EPSM assumption: the two values that move delivered energy most (#229).
+
 ## A period in years starts in 2027
 
 `evaluate(period=50)` now counts 50 years from 2027, the first year of the default period,
