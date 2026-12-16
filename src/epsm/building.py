@@ -225,7 +225,7 @@ class Building(CoreBuilding):
         and lists them in ``evaluation.diagnostics["engine_assumptions"]``; pass
         ``settings=RCSettings(...)`` to choose airflow and ground yourself. These are
         energy model choices, separate from ``building.assessment``. A missing
-        epsm_rc raises ImportError naming ``pip install 'epsm[rc]'`` and
+        epsm_rc raises ImportError naming ``pip install epsm_rc`` and
         ``engine="energyplus"``. The automatic
         LCA is one reached state's cumulative material and energy result. Use
         ``assess_renovation`` with each evaluation's ``annual_energy()`` to compare

@@ -38,7 +38,7 @@ The steps and the labels are in
    pins the sibling versions tested for a release.
 
    ```sh
-   python -m pip install -e ".[dev,rc,database]" \
+   python -m pip install -e ".[dev,database]" \
      "smhi2epw @ git+https://github.com/SB-Chalmers/smhi2epw.git@dev" \
      "epsm_data @ git+https://github.com/SB-Chalmers/epsm_data.git@dev" \
      "epsm_core @ git+https://github.com/SB-Chalmers/epsm_core.git@dev" \

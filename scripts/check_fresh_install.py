@@ -7,7 +7,8 @@ Run it from outside a source checkout, after ``pip install "epsm[all]"``. It
 builds two archetype buildings, evaluates a ready-made renovation package with
 the RC engine and the weather file bundled with epsm_rc, and checks that every
 row has energy, carbon and cost. It also simulates one building with no engine
-named, which must run RC with its default settings. With ``--sample`` it also
+named, which must run RC with its default settings, and that epsm requires
+epsm_rc without an extra. With ``--sample`` it also
 runs the README example on ``epsm.sample()``, which downloads the published
 sample dataset.
 No EnergyPlus installation is needed.
@@ -147,6 +148,15 @@ def default_engine_run(directory):
         ],
         weather=weather,
     )
+    required = [
+        r
+        for r in metadata.requires("epsm") or []
+        if "extra==" not in r.replace(" ", "")
+    ]
+    if not any(r.replace("-", "_").startswith("epsm_rc") for r in required):
+        raise SystemExit(
+            "epsm does not require epsm_rc; plain `pip install epsm` lacks RC"
+        )
     evaluation = portfolio.buildings[0].simulate(weather=weather, directory=directory)
     if evaluation.energy.engine != "epsm_rc":
         raise SystemExit(f"Default engine is {evaluation.energy.engine}, not RC")

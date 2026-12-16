@@ -15,10 +15,10 @@ current release. For a shorter tour, see the
 
 ## Before you start
 
-Install EPSM with the RC engine and the plotting and spreadsheet extras:
+Install EPSM, which includes the RC engine, with the plotting and spreadsheet extras:
 
 ```text
-pip install "epsm[rc,examples]"
+pip install "epsm[examples]"
 ```
 
 Then download `epsm-sample-gothenburg-2026.12.zip` from the EPSM releases. Pass

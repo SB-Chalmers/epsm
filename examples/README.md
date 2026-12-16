@@ -16,7 +16,7 @@ Install the sibling packages first with the command in the
 [README](../README.md#getting-started), then this checkout:
 
 ```sh
-python -m pip install '.[rc,examples,workflows]'
+python -m pip install '.[examples,workflows]'
 python scripts/run_examples.py --integration
 python scripts/run_examples.py --quickstart   # needs the sample dataset and EnergyPlus
 ```

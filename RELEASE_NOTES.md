@@ -2,6 +2,12 @@
 
 Changes on `dev` since 0.8.0rc1. Physical model inputs are unchanged unless a section says otherwise.
 
+## RC is installed with epsm
+
+`epsm_rc` is now a required dependency, so a plain `pip install epsm` can run the
+default engine without extras. The `rc` extra stays, empty, so `pip install "epsm[rc]"`
+and `epsm[rc,...]` commands still work; `epsm[all]` no longer lists RC separately (#256).
+
 ## RC is the default engine everywhere
 
 `Building.simulate()`, `epsm.requirements.preflight()` and
@@ -11,7 +17,7 @@ gives the same numbers whichever call you use. EnergyPlus is one argument away:
 `engine="energyplus"`. Without `settings=`, RC uses the same default `RCSettings` as
 `evaluate()` and lists them in `evaluation.diagnostics["engine_assumptions"]` (and in
 `preflight`'s `assumptions`), instead of refusing to run. Without epsm_rc installed
-the error says `pip install "epsm[rc]"` and names `engine="energyplus"`. Core's
+the error says `pip install epsm_rc` and names `engine="energyplus"`. Core's
 `Building.run()` changed the same way (epsm_core#233). Code that relied on the old
 EnergyPlus default must now pass `engine="energyplus"` (#247).
 
