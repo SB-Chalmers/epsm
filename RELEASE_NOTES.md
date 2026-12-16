@@ -8,6 +8,11 @@ Changes on `dev` since 0.8.0rc1. Physical model inputs are unchanged unless a se
 archetype buildings with three packages. The trust page now gives the measured change in
 energy, carbon and global cost for each large and medium assumption, and says which ones
 are not measured yet. The cheapest package did not change in any of the 25 runs (#240).
+## One EnergyPlus build
+
+The platform is tested with the official re-release of EnergyPlus 24.2.0 (tag v24.2.0a, build
+94a887817b) in every package and in Studio's workers. Before, smhi2epw used the re-release and
+the others the original 24.2.0. The sample buildings give the same results on both (#225).
 
 ## Every assumption behind a number
 
@@ -256,6 +261,7 @@ unpriced. The `examples` extra now also installs pandas, openpyxl and
 | `epsm.load_bundle_metadata` | `epsm.io.load_bundle_metadata` | #146 |
 | `epsm.preflight`, `epsm.validate_outputs`, `epsm.output_requirements`, `epsm.output_capabilities` | `epsm.requirements.<name>` | #146 |
 | `epsm.ArchetypeApplicationReport` | `epsm.archetypes.ArchetypeApplicationReport` | #146 |
+| `configure_logging(package_levels={"epsm_db": ...})` also set the retired `sweden_ubem` logger; `"sweden_ubem"` as a key | Removed: `epsm_db` covers only `epsm_db` loggers, and `"sweden_ubem"` is refused as outside the managed packages | #231 |
 
 The module that turns Database records into models is the supported path, so it has a
 descriptive name and module documentation. The old name is gone, with no deprecated

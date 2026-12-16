@@ -699,7 +699,7 @@ def evaluate_building(building, plan):
     weather = _weather(plan)
     renovations = plan.renovations or _catalogues()[1]
     directory = Path(plan.directory) if plan.directory else None
-    readiness = building.readiness(engine=plan.engine, weather=weather)
+    readiness = building.readiness(engine=plan.engine)
     if not readiness.ready:
         reasons = tuple(
             [f"Missing input: {m}" for m in readiness.missing]

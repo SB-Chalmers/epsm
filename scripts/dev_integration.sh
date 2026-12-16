@@ -50,9 +50,9 @@ declare -A extras=(
 )
 
 # Tests a package gates behind markers that need more than the packages. smhi2epw's
-# own check leaves these out: `fwg` needs two FWG JARs and Java, `energyplus` needs
-# its own pinned EnergyPlus build (24.2.0-94a887817b, not the build the other
-# packages use) and `network` needs live SMHI and Open-Meteo.
+# own check leaves these out: `fwg` needs two FWG JARs and Java, `energyplus` runs
+# its own lesson model and refuses any EnergyPlus build but 24.2.0-94a887817b, and
+# `network` needs live SMHI and Open-Meteo.
 declare -A markers=(
   [smhi2epw]="not network and not energyplus and not fwg"
 )

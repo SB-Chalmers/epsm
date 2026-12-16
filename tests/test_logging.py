@@ -144,10 +144,15 @@ def test_invalid_file_does_not_replace_working_setup(tmp_path, capsys):
     assert "Prepared building" in capsys.readouterr().err
 
 
-def test_database_alias_and_console_off_override(capsys):
+def test_database_override_and_console_off_override(capsys):
     configure_logging(console_level="WARNING", package_levels={"epsm_db": "DEBUG"})
-    logging.getLogger("sweden_ubem.stock").debug("Hydrated database page")
+    logging.getLogger("epsm_db.stock").debug("Hydrated database page")
     assert "Hydrated database page" in capsys.readouterr().err
     configure_logging(console_level="OFF", package_levels={"epsm_db": "DEBUG"})
-    logging.getLogger("sweden_ubem.stock").debug("Must stay quiet")
+    logging.getLogger("epsm_db.stock").debug("Must stay quiet")
     assert not capsys.readouterr().err
+
+
+def test_retired_sweden_ubem_logger_is_not_managed():
+    with pytest.raises(ValueError, match="outside managed packages"):
+        configure_logging(package_levels={"sweden_ubem": "DEBUG"})

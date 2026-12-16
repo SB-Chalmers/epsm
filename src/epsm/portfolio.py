@@ -602,7 +602,7 @@ class Portfolio(Sequence):
         key = engine_name(engine)
         rows = []
         for building in self._buildings:
-            readiness = building.readiness(engine=key, weather=self.weather)
+            readiness = building.readiness(engine=key)
             rows.append(
                 dict(
                     building=building.identifier,

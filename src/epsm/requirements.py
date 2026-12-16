@@ -263,7 +263,7 @@ def preflight(
                 f"Public RC preflight is unavailable: {error}",
             )
     else:
-        report = building.readiness(engine=engine, weather=weather)
+        report = building.readiness(engine=engine)
         for name in report.missing:
             _issue(
                 diagnostics, "missing_input", name, f"Required input is missing: {name}"

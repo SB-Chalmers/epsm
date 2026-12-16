@@ -22,7 +22,6 @@ _ROOTS = (
     "epsm_core",
     "epsm_data",
     "epsm_db",
-    "sweden_ubem",
     "epsm_rc",
     "epsm_lca",
     "smhi2epw",
@@ -165,8 +164,7 @@ def configure_logging(
 ):
     """Choose EPSM output; create ``directory/logs/study.jsonl`` only if supplied.
 
-    Console overrides use package/module names; ``epsm_db`` also covers the
-    legacy ``sweden_ubem`` namespace. ``enabled=False`` silences both outputs;
+    Console overrides use package/module names. ``enabled=False`` silences both outputs;
     console OFF retains a configured file. Existing foreign handlers cause a
     ValueError before settings change. Reconfiguration closes displaced files.
     """
@@ -178,8 +176,6 @@ def configure_logging(
         if not _included(name):
             raise ValueError(f"Logger outside managed packages: {name}")
         overrides[name] = _level(level)
-        if name == "epsm_db" or name.startswith("epsm_db."):
-            overrides[name.replace("epsm_db", "sweden_ubem", 1)] = _level(level)
     with _lock:
         conflicts = []
         for name, candidate in logging.Logger.manager.loggerDict.copy().items():
