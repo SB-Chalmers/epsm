@@ -14,7 +14,7 @@ from __future__ import annotations
 import math
 from subprocess import SubprocessError
 
-from ._engines import ENGINES
+from ._engines import ENGINES, resolve_engine_options
 
 DEFAULT_OUTPUTS = (
     {
@@ -87,9 +87,7 @@ def _issue(diagnostics, code, field, message, required=True):
     )
 
 
-def output_capabilities(
-    building=None, *, weather=None, engine="energyplus", settings=None
-):
+def output_capabilities(building=None, *, weather=None, engine="rc", settings=None):
     """Discover engine-owned outputs plus common delivery/assessment boundaries.
 
     Parameters
@@ -98,10 +96,12 @@ def output_capabilities(
         Already loaded authoring inputs; conditional systems remain explicit.
     weather : epsm_core.Weather, optional
         Captured climate metadata for exact Core native-zone key resolution.
-    engine : {'energyplus', 'epsm_rc'}
-        Owner catalogue to query. No simulation is started.
+    engine : {'rc', 'energyplus'}
+        Owner catalogue to query; ``'rc'`` by default. ``'epsm_rc'``, the name
+        results store, is accepted too. No simulation is started.
     settings : owner settings or dict, optional
-        Explicit engine settings; no reduction approximation is selected here.
+        Explicit engine settings. Without them, RC is asked about the same
+        default ``RCSettings`` that ``Building.simulate`` and ``evaluate`` use.
 
     Returns
     -------
@@ -110,12 +110,16 @@ def output_capabilities(
         resolution, level, unit, availability and any missing prerequisite.
         Free-text EnergyPlus requests remain unverified by their owner.
     """
+    engine = ENGINES.get(engine, engine) if isinstance(engine, str) else engine
     if engine == "energyplus":
         from epsm_core.outputs import output_capabilities as owner_outputs
 
         catalogue = owner_outputs(building, weather=weather, settings=settings)
     elif engine == "epsm_rc":
         from epsm_rc import output_capabilities as owner_outputs
+
+        if settings is None:
+            settings = resolve_engine_options(engine, {})[0]["settings"]
 
         catalogue = owner_outputs(building, settings=settings)
     else:
@@ -196,7 +200,7 @@ def _check_output_contract(requirements, catalogue, diagnostics):
 def preflight(
     building,
     weather=None,
-    engine="energyplus",
+    engine="rc",
     settings=None,
     outputs=None,
     energyplus=None,
@@ -209,10 +213,13 @@ def preflight(
         Physical authoring state; never changed.
     weather : epsm_core.Weather or path-like, optional
         Selected EPW. Its content identity and complete calendar are checked.
-    engine : {'energyplus', 'epsm_rc'}
-        Engine whose owning package supplies capability checks.
+    engine : {'rc', 'energyplus'}
+        Engine whose owning package supplies capability checks; ``'rc'`` by
+        default. ``'epsm_rc'``, the name results store, is accepted too.
     settings : owner settings or dict, optional
-        CompilerSettings for EnergyPlus; explicit RCSettings for RC.
+        CompilerSettings for EnergyPlus; RCSettings for RC. Without them, RC is
+        checked with the same default ``RCSettings`` that ``Building.simulate``
+        and ``evaluate`` use, and the report's ``assumptions`` list them.
     outputs : sequence of dict or str, optional
         Output names, resolution, required flag, level and optional unit.
     energyplus : str or pathlib.Path, optional
@@ -223,8 +230,9 @@ def preflight(
     Returns
     -------
     dict
-        ``ready`` and structured diagnostics, normalized output requirements
-        and effective owner settings where available. LCA input diagnostics do
+        ``ready`` and structured diagnostics, normalized output requirements,
+        effective owner settings where available and ``assumptions``: the
+        default engine settings chosen for the caller, empty when none were. LCA input diagnostics do
         not assert that an assessment has already been calculated.
     """
     from epsm_core import Building, Weather
@@ -233,6 +241,7 @@ def preflight(
     requirements = output_requirements(outputs)
     diagnostics = []
     effective = None
+    assumptions = ()
     engine = ENGINES.get(engine, engine) if isinstance(engine, str) else engine
     if engine not in {"energyplus", "epsm_rc"}:
         _issue(
@@ -252,6 +261,9 @@ def preflight(
         try:
             from epsm_rc import preflight as rc_preflight
 
+            if settings is None:
+                chosen, assumptions = resolve_engine_options(engine, {})
+                settings = chosen["settings"]
             report = rc_preflight(building, weather=weather, settings=settings)
             diagnostics.extend(report["diagnostics"])
             effective = report.get("settings")
@@ -353,6 +365,7 @@ def preflight(
         engine=engine,
         diagnostics=diagnostics,
         settings=effective,
+        assumptions=list(assumptions),
         outputs=requirements,
     )
 

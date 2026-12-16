@@ -14,7 +14,7 @@ from functools import lru_cache
 from pathlib import Path
 
 from ._defaults import DEFAULT_PERIOD
-from ._engines import ENGINES, engine_name
+from ._engines import ENGINES, engine_name, resolve_engine_options
 from ._logging import context_logger
 from .packages import RenovationPackage, StagedPackage
 from .provenance import implementation_identity
@@ -32,62 +32,6 @@ _SCENARIO_CARRIERS = {
     "fuel": "fuel",
 }
 BASELINE = "Baseline"
-
-
-def _core_engine(engine, options):
-    """Core's engine object for these options, or None where it is not available."""
-    try:
-        from epsm_core import engine as core_engine
-
-        chosen = (
-            {"settings": options["settings"]}
-            if options.get("settings") is not None
-            else {}
-        )
-        return core_engine(engine, **chosen)
-    except (ImportError, LookupError, TypeError, ValueError):
-        return None
-
-
-def _engine_options(engine, options):
-    """Engine keywords and the assumptions they carry.
-
-    The engine describes its own assumptions through Core's engine interface.
-    RC needs explicit reduction settings: its registered defaults are used when
-    none are given. With an RC release that does not register an engine yet, the
-    settings of the EPSM examples are selected and listed instead.
-    """
-    options = dict(options or {})
-    if engine == "epsm_rc":
-        try:
-            import epsm_rc
-        except ImportError as error:
-            raise ImportError(
-                "engine='rc' needs the RC package: pip install 'epsm[rc]'. "
-                "Use engine='energyplus' for an installed EnergyPlus."
-            ) from error
-    described = _core_engine(engine, options)
-    if engine != "epsm_rc":
-        return options, tuple(getattr(described, "assumptions", ()))
-    if (
-        options.get("settings") is None
-        and getattr(described, "settings", None) is not None
-    ):
-        options["settings"] = described.settings
-    if options.get("settings") is not None:
-        return options, tuple(
-            getattr(described, "assumptions", None)
-            or ("RC reduction settings supplied by the caller",)
-        )
-    options["settings"] = epsm_rc.RCSettings(
-        airflow_policy="sensible_only_unlimited_supply",
-        ground_policy="conductance_multiplier",
-    )
-    return options, (
-        "RC default settings: ISO 52016-1 hourly model, sensible heat recovery "
-        "without a supply-temperature limit, ground heat transfer by a "
-        "conductance multiplier",
-    )
 
 
 def design_temperature_from_weather(weather):
@@ -968,7 +912,7 @@ def evaluate(
                     f"{start_year}-{start_year + years - 1}"
                 )
     key = engine_name(engine)
-    options, engine_assumptions = _engine_options(key, engine_options)
+    options, engine_assumptions = resolve_engine_options(key, engine_options)
     if not isinstance(weather, Weather):
         weather = Weather.from_epw(weather)
     if renovations is None:

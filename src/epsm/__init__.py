@@ -13,8 +13,9 @@ First steps::
 
 Printing any of these objects names the next step. The ready-made packages are
 ``"envelope"``, ``"windows_ftx"``, ``"deep"`` and ``"heat_pump"``.
-``epsm.StagedPackage`` applies packages in given years. The default engine needs no
-further install; ``engine="energyplus"`` needs EnergyPlus 24.2 on this machine.
+``epsm.StagedPackage`` applies packages in given years. RC is the default engine
+everywhere (``pip install "epsm[rc]"``); ``engine="energyplus"`` needs EnergyPlus
+24.2 on this machine.
 
 The tutorial is at https://github.com/SB-Chalmers/epsm/blob/main/docs/tutorial.md.
 Importing ``epsm`` reads no catalogue and no files.

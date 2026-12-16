@@ -22,14 +22,17 @@ outputs = [
     {"name": "lca", "resolution": "assessment",
      "required": False, "level": "building"},
 ]
-report = preflight(building, weather, "epsm_rc", settings, outputs)
+report = preflight(building, weather, outputs=outputs)  # RC, the default engine
 assert report["ready"], report["diagnostics"]
 coverage = validate_outputs(evaluation, outputs)
 assert coverage["ready"], coverage["diagnostics"]
 ```
 
-The example requires an authored Building, inspected Weather, explicit RCSettings
-and an already calculated evaluation. Missing delivery/assessment settings stay
+The example requires an authored Building, inspected Weather and an already
+calculated evaluation. `preflight` and `output_capabilities` check RC unless you
+pass `engine="energyplus"`. Without `settings`, RC is checked with the same
+default `RCSettings` that `Building.simulate` and `evaluate` use, and
+`report["assumptions"]` lists them. Missing delivery/assessment settings stay
 actionable diagnostics. Ready preflight means the stated input/capability checks
 passed; it does not guarantee later engine acceptance or empirical accuracy.
 

@@ -24,8 +24,9 @@ pip install "epsm[rc,examples]"
 Then download `epsm-sample-gothenburg-2026.12.zip` from the EPSM releases. Pass
 its path to `epsm.sample()`, or set `EPSM_SAMPLE` to it. The
 [sample dataset page](sample-dataset.md) says what is inside and where the data
-comes from. EnergyPlus is optional: this tutorial uses the RC engine, and the
-last section shows the one-word change that runs EnergyPlus instead.
+comes from. EnergyPlus is optional: RC is the default engine for `check()`,
+`evaluate()` and `Building.simulate()`, and the last section shows the one-word
+change that runs EnergyPlus instead.
 
 ## 1. Choose the buildings
 
