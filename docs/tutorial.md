@@ -216,7 +216,8 @@ The climate view splits the total into life-cycle modules (EN 15978):
 The baseline has replacements too: its existing windows, heat generator and
 ventilation unit are replaced when their service lives end. A package that
 renews them early saves those later replacements. `carbon_payback_years` says
-when the package's own emissions are repaid by lower operational emissions.
+from when lower operational emissions have repaid the package's own emissions,
+its replacements included and the baseline's replacements taken off.
 
 The cost view gives investment, the present values of energy and replacements,
 the residual value of components with service life left in 2076, and

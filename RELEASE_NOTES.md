@@ -15,6 +15,17 @@ the error says `pip install "epsm[rc]"` and names `engine="energyplus"`. Core's
 `Building.run()` changed the same way (epsm_core#233). Code that relied on the old
 EnergyPlus default must now pass `engine="energyplus"` (#247).
 
+## Carbon payback counts replacements
+
+**Changed result: `carbon_payback_years`.** Carbon payback used to compare the energy
+savings with the carbon of the renovation work alone. It now also counts every replacement
+in its year, less the replacements the baseline would have made by then, and gives the time
+from which the savings cover everything spent so far for the rest of the period. On the
+sample the envelope package on the single-family house goes from 27.6 to 42.6 years, because
+its facade is renewed after 40 years, and new windows on the 1950s block go from 28.2 to 8.0
+years, because the baseline would have had to renew its old windows in 2035. Totals, savings
+and costs do not change. Needs epsm_lca with epsm_lca#133. (#248)
+
 ## Climate and cost numbers checked independently
 
 A recomputation that shares no code with `epsm_lca` now runs as a test next to `evaluate()`.
@@ -27,8 +38,11 @@ by 4 to 5 % on the sample and lowers its carbon saving (#243).
 
 The bundled Boverket database is identical to a fresh download of version 02.07.000. A
 comparison with a published study of four renovated multi-family buildings in Borlänge
-reproduces its operating carbon within 1 %, and shows that `evaluate()`'s carbon payback,
-which leaves replacements out, is 20 to 40 % shorter than a payback that counts them (#245).
+reproduces its operating carbon within 1 %, and showed that `evaluate()`'s carbon payback,
+which then left replacements out, was 20 to 40 % shorter than a payback that counts them (#245).
+Two more published cases were added: an office retrofit whose operating carbon, totals and
+payback are reproduced for every scenario, and a house renovation whose embodied carbon per
+measure is within a factor of 1.7 of Boverket's values (#250).
 
 ## Measured effect of each assumption
 
