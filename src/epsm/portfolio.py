@@ -41,6 +41,24 @@ def _sector(azimuth_deg):
     )
 
 
+def _ventilation_assumption(airflow, given):
+    """Where the ventilation system and its heat recovery come from, in one sentence."""
+    origin = (
+        "the archetype's era default, because no ventilation system is given"
+        if given is None
+        else "as given"
+    )
+    text = f"Ventilation {airflow.topology}: {origin}"
+    recovery = airflow.sensible_recovery_effectiveness
+    if airflow.topology == "FTX" and recovery:
+        text += (
+            f"; heat recovery {recovery:g} from Data's ventilation templates, sourced "
+            "for the rated 0.8 of new units and the in-use 0.6 from 2022, an EPSM "
+            "assumption for older units"
+        )
+    return text
+
+
 def _delivery(heating, ventilation, year, assumptions):
     from epsm_core.specs import DeliverySpec, HeatingDeliverySpec
     from epsm_data.templates import ventilation_fan_power
@@ -224,6 +242,7 @@ def building_from_archetype(
             f"{identifier}: archetype {assignment['archetype_id']} gives no ventilation "
             "system; " + "; ".join(report.requirements)
         )
+    assumptions.append(_ventilation_assumption(building.hvac.airflow, ventilation))
     building.hvac = building.hvac.with_changes(
         delivery=_delivery(
             heating, building.hvac.airflow.topology, int(construction_year), assumptions

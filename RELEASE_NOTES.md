@@ -8,6 +8,15 @@ The platform is tested with the official re-release of EnergyPlus 24.2.0 (tag v2
 94a887817b) in every package and in Studio's workers. Before, smhi2epw used the re-release and
 the others the original 24.2.0. The sample buildings give the same results on both (#225).
 
+## Every assumption behind a number
+
+[How far can I trust this?](docs/trust.md) now lists every value that Data, Core, RC and
+LCA mark as an assumption, a fallback or a proxy, grouped by how much it moves results,
+and says where each one shows: in the row, in its limits, in the settings or only on that
+page. Rows built from archetypes now also say where the ventilation system comes from (the
+era default or the system you gave) and, for FTX, that heat recovery for units older than
+2022 is an EPSM assumption: the two values that move delivered energy most (#229).
+
 ## A period in years starts in 2027
 
 `evaluate(period=50)` now counts 50 years from 2027, the first year of the default period,

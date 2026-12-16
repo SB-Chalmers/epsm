@@ -74,6 +74,11 @@ The `assumptions` column lists what was assumed for the row:
 - Building inputs the source did not state, such as Atemp taken as 88 % of the
   gross floor area, the storey height, the archetype's window share and the
   heating supply.
+- The ventilation system and its heat recovery. Without an observed system, a
+  building gets its archetype era's most common system (Boverket's BETSI survey
+  for homes built up to 2005, an EPSM assumption for premises and from 2006). An
+  FTX system's heat recovery is 0.8 for new units and 0.6 in use from 2022, both
+  sourced, and 0.6 or 0.75 for older units, an EPSM assumption.
 - The fan power of mechanical ventilation. It is Boverket's advised ceiling for
   new systems (BBR section 9:6, general advice): 0.6, 1.5 and 2.0 W per l/s for
   F, FT and FTX fans from before 2021, and 0.5, 1.1 and 1.5 from 2021 and for
@@ -112,6 +117,72 @@ The `assumptions` column lists what was assumed for the row:
 Buildings made from footprints and archetypes are typical buildings of their
 type and age. Use their results to compare packages and to learn the workflow.
 Do not read them as predictions for the real address.
+
+## Every assumption, by how much it moves results
+
+This list collects the values that EPSM Data, Core, RC and LCA mark as an
+assumption, a fallback or a proxy, and says where a result shows each one. The
+size is how much a reasonable alternative value changes the number it feeds:
+
+- **Large**: more than 10 %, or enough to change which package ranks first.
+- **Medium**: about 2 to 10 %.
+- **Small**: under 2 %, or only one module of one measure.
+
+Sizes marked *measured* come from RC runs on the sample multi-family block (built
+1990, Gothenburg weather). The others are EPSM's estimate from how the value enters
+the calculation. "Row" means the `assumptions` column, "Limit" the `limits` column,
+"Missing" the `missing` column, "Settings" the result's `settings` (the export's
+settings sheet), and "Page" means this page only.
+
+### Large
+
+| Assumption | Shown in | Effect |
+| --- | --- | --- |
+| Ventilation system from the era default when none is observed | Row | *Measured*: the block uses 67 kWh/m² with F and 49 with FTX at 0.6. Pass `ventilation=` when you know the system |
+| FTX heat recovery 0.6 or 0.75 for units before 2022 | Row | *Measured*: 0.60 → 0.75 lowers delivered energy by 11 %, 0.80 by 15 % |
+| Atemp as 88 % of the outline floor area | Row | Every per-m² value scales with it. 80 % or 95 % moves kWh/m² by about ±9 %; totals do not change |
+| Heat pump seasonal COP (Data's field average) and fuel boiler efficiency | Row | Delivered energy for heating scales with 1 / COP or 1 / efficiency |
+| Constructions of the archetype's existing state; no renovations since construction | Row | A building renovated since it was built uses less than its archetype. The catalogue's cohort checks give the spread ([validation](validation.md#buildings-the-archetype-catalogue)) |
+| Cost model not calibrated (prices, hours and plant as rounded assumptions, factors 1.0) | Limit `uncalibrated costs` | Investment and replacement costs can be off by tens of percent; compare packages, do not read quotes |
+| Discount rate 3 % real for present values | Settings | Global cost and cost payback; a higher rate favours cheap packages |
+| Climate factors and energy prices, held constant over the period unless you pass a scenario | Settings; the price year in Row | B6 carbon and energy cost scale with them; dated scenarios are in Data |
+
+### Medium
+
+| Assumption | Shown in | Effect |
+| --- | --- | --- |
+| Fan power at Boverket's advised ceiling, not measured | Row | Fan electricity is about 3 % of the F block's delivered energy and more with FTX; real fans can be higher or lower |
+| Sveby occupant solar shading (0.71 for houses, 1.0 for multi-family after calibration) | Row | Heating changes by a few percent; the multi-family value was confirmed on 2,920 held-out buildings |
+| One-year EnergyPlus run with Kiva ground | Limit `one-year Kiva ground` | EnergyPlus heating 0 to 7 % high, 3 % on average |
+| RC instead of EnergyPlus | Row (engine and policies) | Within 1 % before renovation, up to 7 % lower after ([Engines](#engines)) |
+| Design outdoor temperature from the weather file instead of the site's DVUT | Row | Sizes heat pumps and the existing heat generator, so their production impact and price |
+| Service lives with no public table: ventilation units, sealing, PV, basement insulation | Page | How often B4 replacements happen within the period |
+| Existing equipment counted from the construction year and replaced on schedule | Row | B4 carbon and replacement cost of the baseline and of every package |
+| Heat pump unit at 15 kg per kW, assessed as galvanised steel | Limit `proxy climate factors` | Production impact (A1-A5) of heat pump measures |
+| Heat-generator prices from the Danish Energy Agency, converted to SEK | Row | Replacement cost of existing heat generators |
+| FTX duct layout (terminal density, duct lengths, unit size) | Page; the unpriced part is in Missing | FTX material quantities; ducts and terminals have no public price, so FTX cost is incomplete |
+| Office and school window shares, and the orientation split for every type | Row | Heating and solar gain; on the block, ±0.05 window share moves delivered energy by under 1 % (*measured*), more in glazed offices |
+| Unknown non-residential use run with the generic screening profile | Row (operation from the archetype) | Internal gains and schedules, so heating, for buildings whose use is not resolved |
+
+### Small
+
+| Assumption | Shown in | Effect |
+| --- | --- | --- |
+| Ground: RC's 0.3 m wall at grade in ISO 13370; Core's default Kiva foundation | Row | *Measured*: 0.2 or 0.4 m changes the block's delivered energy by under 0.2 % |
+| Removal by hand (C1 = 0) and 50 km to waste handling (C2) | Page | End-of-life C1 and C2, a small share of the C modules |
+| End-of-life proxies: wood-aluminium window for all-wood windows, cellulose for wood fibre insulation | Page | C3 and C4 of those materials |
+| Glazed share 0.75 of a window's area for its mass | Page | Window production impact |
+| Air handling unit and existing heat generators assessed as galvanised steel at assumed kg per kW | Limit `proxy climate factors` | Production and end-of-life impact of those units |
+| Public fallback factors for loose glass wool and low-flow fittings | Limit `fallback climate factors` | Until you fetch the EPD values |
+| Low-flow fittings price escalated by an assumed 45 % from 2009 | Page | Investment for that one measure |
+| Airtightness reached by window and wall work at no extra product or cost | Page | Sealing measure's impact and cost |
+| Removal of an old heat generator or ventilation unit priced from assumed hours | Row | Removal labour cost |
+| Window frames give no solar gain | Page | Solar gain through windows |
+| Hot water heated by the space-heating system in the energy class | Class `assumptions` | The energy performance number and possibly the class |
+
+A value you can pass yourself (ventilation, Atemp, heating, factors, prices,
+discount rate, your own catalogue or prices) replaces the assumption, and the row
+then says what you gave.
 
 ## Engines
 

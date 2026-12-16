@@ -380,22 +380,31 @@ def test_a_building_that_is_not_ready_does_not_stop_the_others(
     assert out.filter(building="house")[0]["delivered_kwh"] > 0
 
 
-def test_a_period_in_years_is_the_default_period(portfolio, packages, results, tmp_path):
+def test_a_period_in_years_is_the_default_period(
+    portfolio, packages, results, tmp_path
+):
     import inspect
 
     from epsm.evaluate import DEFAULT_PERIOD, evaluate
 
     assert DEFAULT_PERIOD == (2027, 2076)
     for function in (evaluate, Portfolio.evaluate):
-        assert inspect.signature(function).parameters["period"].default == DEFAULT_PERIOD
+        assert (
+            inspect.signature(function).parameters["period"].default == DEFAULT_PERIOD
+        )
     counted = portfolio.evaluate(
         packages, period=50, factors=FACTORS, prices=PRICES, directory=tmp_path
     )
     for mine, theirs in zip(counted, results, strict=True):
         for name in theirs:
-            if isinstance(theirs[name], (int, float)) or name in ("coverage", "missing"):
+            if isinstance(theirs[name], (int, float)) or name in (
+                "coverage",
+                "missing",
+            ):
                 assert mine[name] == theirs[name], (theirs["package"], name)
-    totals = [row["carbon_total_kgco2e"] for row in counted if row["status"] == "complete"]
+    totals = [
+        row["carbon_total_kgco2e"] for row in counted if row["status"] == "complete"
+    ]
     assert totals and all(value is not None for value in totals)
 
 
@@ -816,3 +825,23 @@ def test_every_entry_point_takes_the_same_engine_names(portfolio, weather):
         evaluation_identity(engine="foo", weather=weather)
     report = preflight(building, engine="rc", weather=weather)
     assert not any(d["code"] == "unsupported_engine" for d in report["diagnostics"])
+
+
+def test_archetype_buildings_say_where_their_ventilation_comes_from():
+    from epsm_core import Footprint
+
+    from epsm.portfolio import building_from_archetype
+
+    common = dict(
+        footprint=Footprint.rectangle(30, 12),
+        category="multi_family",
+        construction_year=1990,
+        storeys=3,
+        storey_height_m=2.8,
+    )
+    _, notes = building_from_archetype(**common)
+    assert "Ventilation F: the archetype's era default" in "\n".join(notes)
+    _, notes = building_from_archetype(**common, ventilation="FTX")
+    text = next(note for note in notes if note.startswith("Ventilation FTX"))
+    assert "as given" in text and "heat recovery 0.6" in text
+    assert "EPSM assumption for older units" in text
