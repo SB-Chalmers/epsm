@@ -20,6 +20,27 @@ EPSM development checks cover compatibility metadata and acceptance-harness
 contracts. Simulation identity and installed scientific handovers remain in the
 full release suite, which installs their required packages.
 
+## Documentation site
+
+The **Documentation site** workflow (`.github/workflows/docs-site.yml`) publishes
+<https://sb-chalmers.github.io/epsm/>: a landing page and every package's Sphinx reference
+under its own path. It runs only when started by hand, once per platform release, after
+`compatibility.json` names the released revisions. It checks out each package at its
+pinned revision, installs them together, builds each reference with `-W` and deploys the
+result to GitHub Pages. Choose `compatibility-candidate.json` and turn off *publish* to try
+the dev heads without changing the live site.
+
+Build the same site locally (needs Git, `uv`, Node.js, a Rust toolchain and pandoc):
+
+```sh
+python scripts/build_docs_site.py --out build/site                 # revisions in compatibility.json
+python scripts/build_docs_site.py --clones .. --out build/site     # your clones as they are
+```
+
+The script uses each package's own `docs/conf.py`; fix a failing reference in its
+package. The repository's Pages source must be set to **GitHub Actions** once
+(Settings → Pages).
+
 ## Agent and session artefact check
 
 The `artefacts` job calls the handbook's shared

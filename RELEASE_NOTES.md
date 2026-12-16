@@ -15,6 +15,16 @@ the error says `pip install "epsm[rc]"` and names `engine="energyplus"`. Core's
 `Building.run()` changed the same way (epsm_core#233). Code that relied on the old
 EnergyPlus default must now pass `engine="energyplus"` (#247).
 
+## One documentation site for all packages
+
+The API reference of every EPSM package now goes on one site,
+<https://sb-chalmers.github.io/epsm/>, with a landing page and each package under its own
+path (`/epsm/`, `/core/`, `/data/`, `/rc/`, `/lca/`, `/db/`, `/workflows/`, `/studies/`,
+`/smhi2epw/`, `/viewer/`). Each reference is built from the revision named in
+`compatibility.json`, with warnings as errors. `scripts/build_docs_site.py` builds it
+locally; the **Documentation site** workflow publishes it, by hand at release time only
+([continuous integration](docs/ci.md#documentation-site)). (#105)
+
 ## Carbon payback counts replacements
 
 **Changed result: `carbon_payback_years`.** Carbon payback used to compare the energy
@@ -24,7 +34,9 @@ from which the savings cover everything spent so far for the rest of the period.
 sample the envelope package on the single-family house goes from 27.6 to 42.6 years, because
 its facade is renewed after 40 years, and new windows on the 1950s block go from 28.2 to 8.0
 years, because the baseline would have had to renew its old windows in 2035. Totals, savings
-and costs do not change. Needs epsm_lca with epsm_lca#133. (#248)
+and costs do not change. Needs epsm_lca with epsm_lca#133. (#248) The verification page works
+through the window example with the simple payback alongside and gives the sources for the
+rule, EN 15978 and IEA EBC Annex 56. (#253)
 
 ## Climate and cost numbers checked independently
 
