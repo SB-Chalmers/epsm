@@ -59,7 +59,7 @@ python -m pip install \
   "epsm_core @ git+https://github.com/SB-Chalmers/epsm_core.git@main" \
   "epsm_lca @ git+https://github.com/SB-Chalmers/epsm_lca.git@main" \
   "epsm_rc @ git+https://github.com/SB-Chalmers/epsm_rc.git@main" \
-  -e '.[rc,examples]'
+  -e '.[examples]'
 ```
 
 ```python
@@ -79,7 +79,8 @@ climate impact and cost, and every row states its coverage and assumptions. The
 [quickstart notebook](examples/00_quickstart.ipynb) walks through it with both
 engines, and the [tutorial](docs/tutorial.md) explains each step and how to read
 the results. `epsm.sample()` needs the [sample dataset](docs/sample-dataset.md) on
-your machine. Every call uses the RC engine unless you pass `engine="energyplus"`.
+your machine. Every call uses the RC engine, which is installed with epsm, unless you
+pass `engine="energyplus"`.
 EnergyPlus simulations need EnergyPlus 24.2, installed separately
 ([which build](https://github.com/SB-Chalmers/epsm_core#getting-started)).
 

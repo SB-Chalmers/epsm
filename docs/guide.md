@@ -252,9 +252,10 @@ requires re-running the setup script. Python source changes are available
 immediately through the editable installs. The script needs write access to
 each sibling checkout to migrate its old `.venv`.
 
-For a package-index installation, plain `pip install epsm` retains only the
-base Core, Data, and LCA dependencies. `pip install 'epsm[all]'` also requests
-RC, DB, Workflows, Studies, and `smhi2epw`; private distributions must be
+For a package-index installation, plain `pip install epsm` installs Core, Data,
+LCA and RC, so the default RC engine works without extras. `pip install 'epsm[all]'`
+also requests DB, Workflows, Studies, and `smhi2epw`; the `rc` extra is kept, empty,
+so older `epsm[rc]` commands still work; private distributions must be
 available through a configured package index. Neither command looks for local
 sibling checkouts.
 

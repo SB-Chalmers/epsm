@@ -64,8 +64,9 @@ def resolve_engine_options(engine, options):
     Raises
     ------
     ImportError
-        RC was chosen and epsm_rc is not installed; the message names
-        ``pip install 'epsm[rc]'`` and ``engine='energyplus'``.
+        RC was chosen and epsm_rc, a dependency of epsm, is missing from the
+        environment; the message names ``pip install epsm_rc`` and
+        ``engine='energyplus'``.
     """
     options = dict(options or {})
     if engine == "epsm_rc":
@@ -73,7 +74,8 @@ def resolve_engine_options(engine, options):
             import epsm_rc
         except ImportError as error:
             raise ImportError(
-                "engine='rc' needs the RC package: pip install 'epsm[rc]'. "
+                "engine='rc' needs epsm_rc, a dependency of epsm that is missing "
+                "here: pip install epsm_rc. "
                 "Use engine='energyplus' for an installed EnergyPlus."
             ) from error
     described = _core_engine(engine, options)

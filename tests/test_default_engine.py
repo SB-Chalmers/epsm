@@ -34,7 +34,7 @@ def test_simulate_without_rc_names_the_install_and_energyplus(
     monkeypatch, tmp_path, epw
 ):
     monkeypatch.setitem(sys.modules, "epsm_rc", None)
-    with pytest.raises(ImportError, match="epsm\\[rc\\].*engine='energyplus'"):
+    with pytest.raises(ImportError, match="pip install epsm_rc.*engine='energyplus'"):
         reference().simulate(weather=epw, directory=tmp_path)
 
 
