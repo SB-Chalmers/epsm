@@ -347,7 +347,7 @@ can choose its own logging output.
 Each evaluation records how long its energy calculation took, in seconds:
 
 ```python
-result = building.simulate(weather=weather, timeout_seconds=900)
+result = building.simulate(engine="energyplus", weather=weather, timeout_seconds=900)
 print(result.diagnostics["run_times"])
 # {'wall_seconds': 41.2, 'compile_seconds': 1.8, 'simulation_seconds': 38.9}
 ```
