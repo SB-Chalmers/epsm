@@ -193,6 +193,13 @@ delivered energy is within 1 % of EnergyPlus before renovation. After
 renovation RC comes out up to 7 % lower, most after envelope insulation on the
 multifamily blocks. Both engines rank the packages in the same order. To see
 the difference for your buildings, run both and compare.
+
+EnergyPlus here means version 24.2.0 in its official re-release (tag v24.2.0a,
+build 94a887817b), which fixes two bugs in the original 24.2.0. Every EPSM
+package and Studio's workers are tested with that build; `energyplus --version`
+shows which one you have. The sample buildings give the same delivered energy on
+both builds.
+
 [How the results were checked](validation.md) collects the evidence behind
 both engines, the weather, the archetypes and the costs.
 
