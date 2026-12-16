@@ -2,6 +2,13 @@
 
 Changes on `dev` since 0.8.0rc1. Physical model inputs are unchanged unless a section says otherwise.
 
+## The platform release is named EPSM 2026.12
+
+`compatibility.json` has a top-level `platform` field, `"EPSM 2026.12"`, the name of
+this tested package combination (D9). The metadata guard requires it, in the form
+`EPSM YYYY.MM`. The README and `CITATION.cff` ask you to cite it, and the documentation
+site workflow takes the name from the manifest instead of a workflow input (#106).
+
 ## RC is installed with epsm
 
 `epsm_rc` is now a required dependency, so a plain `pip install epsm` can run the

@@ -1,5 +1,6 @@
 {
   "format": 1,
+  "platform": "EPSM 2026.12",
   "python": [
     "3.11",
     "3.13"

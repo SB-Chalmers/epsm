@@ -155,6 +155,13 @@ def _policy(root):
             raise ValueError(f"Unsupported {label} format or missing package mapping")
         if not document["packages"]:
             raise ValueError(f"{label} package mapping cannot be empty")
+    platform_name = supported.get("platform")
+    if not isinstance(platform_name, str) or not re.fullmatch(
+        r"EPSM \d{4}\.(0[1-9]|1[0-2])", platform_name
+    ):
+        raise ValueError(
+            'Supported platform must be named like "EPSM 2026.12" (year.month)'
+        )
     python = supported.get("python")
     if (
         not isinstance(python, list)

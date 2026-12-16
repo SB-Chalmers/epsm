@@ -1,5 +1,5 @@
 cff-version: 1.2.0
-message: "If you use EPSM in your research, please cite it as below, with the version you used."
+message: "If you use EPSM in your research, please cite it as below, with the version you used and the platform release (for example EPSM 2026.12), which names the tested package combination in compatibility.json."
 title: "EPSM: build, simulate and compare buildings and renovation options"
 type: software
 authors:
@@ -13,7 +13,7 @@ authors:
     affiliation: Chalmers University of Technology
 repository-code: "https://github.com/SB-Chalmers/epsm"
 license: MIT
-abstract: "The researcher-facing Python interface of the EPSM platform: build buildings, run energy simulations and compare renovation options with energy and climate results."
+abstract: "The researcher-facing Python interface of the EPSM platform: build buildings, run energy simulations and compare renovation options with energy and climate results. Released as part of the EPSM 2026.12 platform release."
 keywords:
   - urban building energy modelling
   - UBEM

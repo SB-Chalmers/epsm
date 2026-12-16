@@ -115,8 +115,9 @@ Researcher guides in the other packages:
 
 ### Tested package combination
 
-[compatibility.json](compatibility.json) records the reviewed versions and exact
-commits. See the [detailed guide](docs/guide.md#tested-package-combination) for scope.
+This combination is the **EPSM 2026.12** platform release.
+[compatibility.json](compatibility.json) records its name (`platform`), the reviewed
+versions and exact commits. See the [detailed guide](docs/guide.md#tested-package-combination) for scope.
 
 <!-- compatibility-table:start -->
 | Package | Version | Tested commit |
@@ -137,8 +138,10 @@ commits. See the [detailed guide](docs/guide.md#tested-package-combination) for 
 
 ## How to cite
 
-If you use EPSM in research, please cite the version you used. GitHub's
-"Cite this repository" button gives the reference from [CITATION.cff](CITATION.cff).
+If you use EPSM in research, please cite the version you used, and name the
+platform release, for example "EPSM 2026.12", so readers can find the tested
+package combination. GitHub's "Cite this repository" button gives the reference
+from [CITATION.cff](CITATION.cff).
 
 See [CONTRIBUTING.md](CONTRIBUTING.md) for how to make a change. Researchers outside
 the core team who want to contribute: see
