@@ -16,7 +16,7 @@ from epsm_lca import AssessmentSettings, LCAResult, assess
 from epsm._logging import bind_context, call_with_context, context_logger
 from epsm._logging import operation as logged_operation
 
-from ._engines import engine_name
+from ._engines import engine_name, resolve_engine_options
 from .cache import EvaluationCache
 from .energy import cached_energy_matches, normalize_energy, run_times, timeout_from
 from .provenance import evaluation_identity, implementation_identity
@@ -207,7 +207,7 @@ class Building(CoreBuilding):
     def simulate(
         self,
         *,
-        engine="energyplus",
+        engine="rc",
         weather,
         directory=None,
         cache=None,
@@ -220,8 +220,13 @@ class Building(CoreBuilding):
         separate energy/LCA calculations, so changing factors reuses energy.
         Each call still appends a distinct evaluation. Artifacts are retained in
         a unique evaluation subdirectory below the supplied directory, or ``outputs/epsm``.
-        RC requires explicit ``settings=RCSettings(...)`` with airflow and ground choices. These are
-        energy model choices, separate from ``building.assessment``. The automatic
+        ``engine`` is ``"rc"`` (the default, as in ``evaluate``) or ``"energyplus"``.
+        Without ``settings=``, RC uses the same default ``RCSettings`` as ``evaluate``
+        and lists them in ``evaluation.diagnostics["engine_assumptions"]``; pass
+        ``settings=RCSettings(...)`` to choose airflow and ground yourself. These are
+        energy model choices, separate from ``building.assessment``. A missing
+        epsm_rc raises ImportError naming ``pip install 'epsm[rc]'`` and
+        ``engine="energyplus"``. The automatic
         LCA is one reached state's cumulative material and energy result. Use
         ``assess_renovation`` with each evaluation's ``annual_energy()`` to compare
         the baseline and all recorded steps.
@@ -253,6 +258,9 @@ class Building(CoreBuilding):
         preparation_cache = options.pop("preparation_cache", None)
         if preparation_cache is not None and engine != "epsm_rc":
             raise ValueError("preparation_cache applies to the RC engine only")
+        engine_assumptions = ()
+        if engine == "epsm_rc" and options.get("settings") is None:
+            options, engine_assumptions = resolve_engine_options(engine, options)
         if not isinstance(weather, Weather):
             weather = Weather.from_epw(weather)
         self.readiness(engine=engine).require()
@@ -449,6 +457,7 @@ class Building(CoreBuilding):
             quantities=quantities.to_dict(),
             material_flows=flows,
             diagnostics=dict(
+                engine_assumptions=list(engine_assumptions),
                 energy_reused=reused_energy,
                 run_times=times,
                 lca_reused=reused_lca,

@@ -82,12 +82,19 @@ def test_building_timeout_is_reported_and_not_part_of_energy_identity(
     monkeypatch.setattr(epsm_core.building_adapter, "run_building", run)
     monkeypatch.setattr(module.Building, "readiness", lambda self, **kw: _Ready())
     with pytest.raises(SimulationTimeoutError) as caught:
-        reference().simulate(weather=weather, directory=tmp_path, timeout_seconds=900)
+        reference().simulate(
+            engine="energyplus",
+            weather=weather,
+            directory=tmp_path,
+            timeout_seconds=900,
+        )
     assert caught.value.timeout_seconds == 900
     assert seen["timeout_seconds"] == 900
     assert identities == [{}]
     with pytest.raises(ValueError, match="positive"):
-        reference().simulate(weather=weather, directory=tmp_path, timeout_seconds=0)
+        reference().simulate(
+            engine="energyplus", weather=weather, directory=tmp_path, timeout_seconds=0
+        )
     with pytest.raises(ValueError, match="EnergyPlus engine only"):
         reference().simulate(
             engine="epsm_rc", weather=weather, directory=tmp_path, timeout_seconds=10

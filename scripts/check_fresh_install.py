@@ -6,8 +6,10 @@
 Run it from outside a source checkout, after ``pip install "epsm[all]"``. It
 builds two archetype buildings, evaluates a ready-made renovation package with
 the RC engine and the weather file bundled with epsm_rc, and checks that every
-row has energy, carbon and cost. With ``--sample`` it also runs the README
-example on ``epsm.sample()``, which downloads the published sample dataset.
+row has energy, carbon and cost. It also simulates one building with no engine
+named, which must run RC with its default settings. With ``--sample`` it also
+runs the README example on ``epsm.sample()``, which downloads the published
+sample dataset.
 No EnergyPlus installation is needed.
 
 Examples
@@ -124,6 +126,35 @@ def archetype_journey(directory):
     ]
 
 
+def default_engine_run(directory):
+    """Simulate one archetype building with no engine named: RC, no EnergyPlus."""
+    from epsm_core import Weather
+    from shapely.geometry import box
+
+    import epsm
+
+    weather = Weather.from_epw(files("epsm_rc") / "data/epw/goteborg.epw")
+    portfolio = epsm.Portfolio.from_archetypes(
+        [
+            dict(
+                footprint=box(0, 0, 12, 9),
+                category="single_family",
+                construction_year=1975,
+                storeys=2,
+                storey_height_m=2.7,
+                identifier="house",
+            )
+        ],
+        weather=weather,
+    )
+    evaluation = portfolio.buildings[0].simulate(weather=weather, directory=directory)
+    if evaluation.energy.engine != "epsm_rc":
+        raise SystemExit(f"Default engine is {evaluation.energy.engine}, not RC")
+    if not evaluation.diagnostics["engine_assumptions"]:
+        raise SystemExit("The default RC settings were not listed as assumptions")
+    return evaluation.energy.engine
+
+
 def sample_journey(directory):
     """Run the README example on the published sample dataset."""
     import epsm
@@ -160,6 +191,7 @@ def main(argv=None):
         "platform": sys.platform,
         "versions": installed_versions(allow_checkout=options.allow_checkout),
         "archetype_rows": archetype_journey(directory / "archetypes"),
+        "default_engine": default_engine_run(directory / "default-engine"),
     }
     if options.sample:
         receipt["sample_rows"] = sample_journey(directory / "sample")

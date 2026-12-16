@@ -21,17 +21,16 @@ evaluations and the record route.
 ```python
 from epsm import Building
 from epsm_core import Weather
-from epsm_rc import RCSettings
 
 building = Building(preset="illustrative-reference")
 weather = Weather.from_epw("weather.epw")
-rc = RCSettings(
-    airflow_policy="sensible_only_unlimited_supply",
-    ground_policy="conductance_multiplier",
-)
-result = building.simulate(engine="epsm_rc", weather=weather, settings=rc)
+result = building.simulate(weather=weather)        # RC, the default engine
+print(result.diagnostics["engine_assumptions"])     # the RC settings it used
 print(result.energy.delivered_by_carrier)
 print(result.lca.status, result.lca.requirements)
+
+# The same building in EnergyPlus 24.2, installed separately:
+# result = building.simulate(engine="energyplus", weather=weather)
 ```
 
 This selects a teaching building. Replace its assumed inputs before a study.
@@ -44,12 +43,15 @@ readable; they do not acquire missing evidence on load. Data
 constructions, services, operation, ground choices, thermal bridge uplift and
 load reference area must be supplied or explicitly selected through a preset.
 
-RC modelling settings are separate from climate assessment settings. In this
-example RC omits latent recovery and supply-temperature limits, and approximates
-ground transfer with a conductance multiplier. It reports these choices in
-`result.energy.diagnostics`. Unsupported features remain errors unless an
-explicitly supported approximation is selected. EnergyPlus has its own settings
-and requires a supported executable installed separately.
+`simulate()`, `evaluate()` and `Portfolio.evaluate()` all use RC unless you pass
+`engine="energyplus"`. Without `settings=`, RC uses the same default `RCSettings`
+as `evaluate()`: the ISO 52016-1 hourly model, sensible-only heat recovery without
+a supply-temperature limit, and ISO 13370 ground. They are
+listed in `result.diagnostics["engine_assumptions"]`; pass
+`settings=RCSettings(...)` to choose them yourself. RC modelling settings are
+separate from climate assessment settings. Unsupported features remain errors
+unless an explicitly supported approximation is selected. EnergyPlus has its own
+settings and requires a supported executable installed separately.
 
 ## Buildings from Database records (record route)
 

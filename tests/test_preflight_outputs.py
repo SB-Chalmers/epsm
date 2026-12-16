@@ -188,13 +188,13 @@ def test_exact_core_zone_key_is_supported_but_invented_key_is_not():
 
     building = Building(preset="illustrative-reference")
     weather = Weather.from_epw(files("epsm_rc") / "data/epw/goteborg.epw")
-    catalogue = output_capabilities(building, weather=weather)
+    catalogue = output_capabilities(building, weather=weather, engine="energyplus")
     descriptor = next(row for row in catalogue["outputs"] if row["level"] == "zone")
     request = {key: descriptor[key] for key in ("name", "resolution", "level", "unit")}
-    report = preflight(building, weather, outputs=[request])
+    report = preflight(building, weather, "energyplus", outputs=[request])
     assert report["ready"], report
     request["name"] = "Zone Mean Air Temperature::INVENTED"
-    report = preflight(building, weather, outputs=[request])
+    report = preflight(building, weather, "energyplus", outputs=[request])
     assert not report["ready"]
 
 
@@ -211,6 +211,7 @@ def test_configured_free_text_native_variable_is_not_a_verified_study_output():
     report = preflight(
         building,
         weather,
+        "energyplus",
         settings=settings,
         outputs=[
             {
@@ -235,7 +236,11 @@ def test_unknown_additional_compiler_output_cannot_hide_behind_known_heating_req
         hourly_outputs=(HourlyOutputRequest(name="Invented Energy"),)
     )
     report = preflight(
-        building, weather, settings=settings, outputs=["space_heating_demand_kwh"]
+        building,
+        weather,
+        "energyplus",
+        settings=settings,
+        outputs=["space_heating_demand_kwh"],
     )
     assert not report["ready"]
     assert any(

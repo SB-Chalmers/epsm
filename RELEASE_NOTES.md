@@ -2,6 +2,19 @@
 
 Changes on `dev` since 0.8.0rc1. Physical model inputs are unchanged unless a section says otherwise.
 
+## RC is the default engine everywhere
+
+`Building.simulate()`, `epsm.requirements.preflight()` and
+`epsm.requirements.output_capabilities()` now use RC when no engine is named, as
+`evaluate()`, `Portfolio.evaluate()` and `check()` already did, so the same house
+gives the same numbers whichever call you use. EnergyPlus is one argument away:
+`engine="energyplus"`. Without `settings=`, RC uses the same default `RCSettings` as
+`evaluate()` and lists them in `evaluation.diagnostics["engine_assumptions"]` (and in
+`preflight`'s `assumptions`), instead of refusing to run. Without epsm_rc installed
+the error says `pip install "epsm[rc]"` and names `engine="energyplus"`. Core's
+`Building.run()` changed the same way (epsm_core#233). Code that relied on the old
+EnergyPlus default must now pass `engine="energyplus"` (#247).
+
 ## Climate and cost numbers checked independently
 
 A recomputation that shares no code with `epsm_lca` now runs as a test next to `evaluate()`.
@@ -276,6 +289,7 @@ unpriced. The `examples` extra now also installs pandas, openpyxl and
 | `epsm.load_bundle_metadata` | `epsm.io.load_bundle_metadata` | #146 |
 | `epsm.preflight`, `epsm.validate_outputs`, `epsm.output_requirements`, `epsm.output_capabilities` | `epsm.requirements.<name>` | #146 |
 | `epsm.ArchetypeApplicationReport` | `epsm.archetypes.ArchetypeApplicationReport` | #146 |
+| `Building.simulate()`, `requirements.preflight()` and `requirements.output_capabilities()` defaulted to `engine="energyplus"` | Default is `engine="rc"`; pass `engine="energyplus"` for EnergyPlus | #247 |
 | `configure_logging(package_levels={"epsm_db": ...})` also set the retired `sweden_ubem` logger; `"sweden_ubem"` as a key | Removed: `epsm_db` covers only `epsm_db` loggers, and `"sweden_ubem"` is refused as outside the managed packages | #231 |
 
 The module that turns Database records into models is the supported path, so it has a
