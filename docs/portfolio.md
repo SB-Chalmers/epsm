@@ -87,16 +87,17 @@ and assesses climate impact and cost over the period.
 | --- | --- | --- |
 | `engine` | `"rc"` | `"rc"` or `"energyplus"`. EnergyPlus must be installed separately |
 | `period` | `(2027, 2076)` | First and last calendar year counted. A number of years starts in 2027: `30` is `(2027, 2056)` |
-| `factors` | none | Climate factor per carrier, kg CO2e/kWh. A number is held constant |
-| `prices` | none | Energy price per carrier and kWh. A number is held constant |
+| `factors` | Data's `constant` scenario | Climate factor per carrier, kg CO2e/kWh, or the name of a Data scenario. A number is held constant |
+| `prices` | Data's `constant` scenario | Energy price per carrier, SEK/kWh. A number is held constant in real terms. No price trend is assumed unless you pass one |
 | `discount_rate` | `0.03` | Real discount rate for present values, as in the EU cost-optimal method. Pass `0` for undiscounted costs |
 | `price_year` | latest index year | Price level for the cost estimates. Each is moved from its own year with Data's construction cost indices |
 | `replacements` | `True` | Count replacements within the period (B4 and its cost): the new components, and the existing windows and equipment the building keeps |
 | `workers` | `1` | Buildings evaluated in parallel processes |
 | `directory` | a temporary folder | Where the energy runs are saved |
 
-Without `factors` or `prices`, operational climate impact and energy cost stay
-incomplete; nothing is assumed in their place. The delivered energy covers space
+Without `factors` or `prices`, Data's sourced constant values are used and each
+row names them. A carrier that Data has no value for stays incomplete; nothing is
+assumed in its place. The delivered energy covers space
 heating and ventilation fans.
 
 ## Results
@@ -114,6 +115,16 @@ The first row of each building is the baseline. Climate impact and global cost
 on a package row cover the whole period for the pathway up to that stage, so the
 last stage of a staged package is the one to compare with other packages.
 Savings and paybacks compare with the baseline.
+
+`cost_payback_years` is the year in which the discounted energy cost savings have
+repaid the investment. It is blank when that does not happen within the period,
+and when the package does not lower the energy cost at all. That is common for
+envelope work on its own: on the sample's 1970s house the envelope package costs
+about 589,000 SEK and saves about 3,600 SEK a year, so it never repays, while
+the heat pump package costs about 78,000 SEK, saves about 6,300 SEK a year and
+repays in 16 years. A blank payback is a result, not a gap: the `coverage`
+column says whether anything is missing. Compare `global_cost` with the baseline
+to see how far a package is from paying for itself.
 
 Every row also says how far it can be trusted, and names its known limits in the
 `limits` column and under each table. See [How far can I trust this?](trust.md).
