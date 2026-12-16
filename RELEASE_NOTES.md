@@ -2,6 +2,17 @@
 
 Changes on `dev` since 0.8.0rc1. Physical model inputs are unchanged unless a section says otherwise.
 
+## Carbon payback counts replacements
+
+**Changed result: `carbon_payback_years`.** Carbon payback used to compare the energy
+savings with the carbon of the renovation work alone. It now also counts every replacement
+in its year, less the replacements the baseline would have made by then, and gives the time
+from which the savings cover everything spent so far for the rest of the period. On the
+sample the envelope package on the single-family house goes from 27.6 to 42.6 years, because
+its facade is renewed after 40 years, and new windows on the 1950s block go from 28.2 to 8.0
+years, because the baseline would have had to renew its old windows in 2035. Totals, savings
+and costs do not change. Needs epsm_lca with epsm_lca#133. (#248)
+
 ## Climate and cost numbers checked independently
 
 A recomputation that shares no code with `epsm_lca` now runs as a test next to `evaluate()`.

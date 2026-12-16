@@ -242,6 +242,7 @@ def recompute(sources, case):
             for i in s["removed"]
         }
         carbon = bought = residual = 0.0
+        replaced = {}  # time in years -> carbon of the replacements made then
         # What the building already has: aged from the construction year and
         # taken to have been replaced on schedule since then.
         age = start - case["construction_year"]
@@ -249,7 +250,10 @@ def recompute(sources, case):
             life = sources.lives[item["component"]]
             first = life - age if age < life else (life - age % life) % life
             times = _times(first, life, gone.get(item["occurrence"], period))
-            carbon += len(times) * sources.impact(item, A_MODULES + C_MODULES)
+            again = sources.impact(item, A_MODULES + C_MODULES)
+            carbon += len(times) * again
+            for t in times:
+                replaced[t] = replaced.get(t, 0.0) + again
             bought += sum(item["price"] / (1 + rate) ** t for t in times)
             if times and item["occurrence"] not in gone:
                 left = max(times[-1] + life - period, 0) / life
@@ -260,7 +264,10 @@ def recompute(sources, case):
                 life = sources.candidates[item["measure"]]["service_life_years"]
                 until = gone.get(item["occurrence"], period)
                 times = _times(offsets[k] + life, life, until)
-                carbon += len(times) * sources.impact(item, A_MODULES + C_MODULES)
+                again = sources.impact(item, A_MODULES + C_MODULES)
+                carbon += len(times) * again
+                for t in times:
+                    replaced[t] = replaced.get(t, 0.0) + again
             for measure, price in stage["prices"].items():
                 life = sources.candidates[measure]["service_life_years"]
                 own = [
@@ -308,6 +315,7 @@ def recompute(sources, case):
             row["investment_present_value"] + energy_cost + bought - residual
         )
         row["_yearly"] = yearly
+        row["_replaced"] = replaced
         row["_spent"] = {
             offsets[k]: sum(sources.impact(i, A_MODULES) for i in s["installed"])
             + sum(sources.impact(i, C_MODULES) for i in s["removed"])
@@ -323,15 +331,23 @@ def recompute(sources, case):
 def _payback(baseline, row, period, step=1 / 1000):
     """Time from which the B6 savings so far stay at or above the carbon spent.
 
-    Walked in small steps of time, not solved in closed form.
+    Carbon spent is each step's work in its year and every replacement in its
+    year, less the replacements the baseline would have made by then. Walked in
+    small steps of time, not solved in closed form.
     """
     saved = spent = 0.0
     repaid = None
+    outlays = [
+        (1, row["_spent"]),
+        (1, row["_replaced"]),
+        (-1, baseline["_replaced"]),
+    ]
     for index in range(int(period / step)):
         time = index * step
-        for when, amount in row["_spent"].items():
-            if abs(when - time) < step / 2:
-                spent += amount
+        for sign, events in outlays:
+            for when, amount in events.items():
+                if abs(when - time) < step / 2:
+                    spent += sign * amount
         year = min(int(time + 1e-9), period - 1)
         saved += (baseline["_yearly"][year] - row["_yearly"][year]) * step
         if saved >= spent:

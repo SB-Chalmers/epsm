@@ -40,7 +40,7 @@ COLUMNS = {
     "carbon_c_kgco2e": "Removal and waste treatment of what the work took out",
     "carbon_total_kgco2e": "Sum of the parts above; blank when any part is incomplete",
     "carbon_saving_kgco2e": "Baseline total minus this row's total",
-    "carbon_payback_years": "Years until energy savings repay the renovation carbon",
+    "carbon_payback_years": "Years until energy savings repay the renovation and replacement carbon",
     "investment": "Cost of the stages so far",
     "energy_cost_per_year": "Cost of delivered energy per year",
     "investment_present_value": "Present value of the investment in the stages so far",
