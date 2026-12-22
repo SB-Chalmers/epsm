@@ -20,6 +20,28 @@ EPSM development checks cover compatibility metadata and acceptance-harness
 contracts. Simulation identity and installed scientific handovers remain in the
 full release suite, which installs their required packages.
 
+## Fresh install from local wheels
+
+Before publishing to PyPI, rehearse what a new user gets, without CI and without
+uploading anything:
+
+```sh
+bash scripts/rehearse_fresh_install.sh /tmp/epsm-fresh                 # compatibility-candidate.json
+bash scripts/rehearse_fresh_install.sh --manifest compatibility.json --python 3.11 --notebooks /tmp/epsm-fresh
+```
+
+It clones every package at the revision the manifest names (`self` is this checkout's
+HEAD), builds the wheels (maturin for epsm_rc), and installs `epsm[all,examples]` from
+those wheels alone, with no package index, in a new virtual environment. There it runs
+`pip check`, compares each `__version__` with its wheel, calls every command-line entry
+point with `--help`, and runs `scripts/check_fresh_install.py --sample` (the researcher
+journey with RC and the README example) from outside any checkout. `--notebooks` also runs
+the example notebooks; the quickstart needs EnergyPlus through `ENERGYPLUS_EXE`. Set
+`EPSM_SAMPLE` to a local sample zip to skip the download. Third-party wheels are fetched
+once into the wheelhouse; that is the only step that uses an index. It takes about five
+minutes, most of it the RC build and the quickstart notebook. The **Fresh install from
+PyPI** workflow runs the same journey against the published packages after release.
+
 ## Documentation site
 
 The **Documentation site** workflow (`.github/workflows/docs-site.yml`) publishes

@@ -2,6 +2,13 @@
 
 Changes on `dev` since 0.8.0rc1. Physical model inputs are unchanged unless a section says otherwise.
 
+## Rehearse a fresh install locally
+
+`scripts/rehearse_fresh_install.sh WORK_DIR` builds every package's wheel at the
+revisions in a compatibility manifest, installs `epsm[all,examples]` from those wheels
+alone in a clean environment and runs the fresh-install journey, the README example and,
+with `--notebooks`, the example notebooks. It publishes nothing and uses no CI (#262).
+
 ## The platform release is named EPSM 2026.12
 
 `compatibility.json` has a top-level `platform` field, `"EPSM 2026.12"`, the name of
