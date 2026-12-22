@@ -33,10 +33,11 @@ data, the building database, running at scale and looking at results in 3D.
 
 ## From building inputs to renovation choices
 
-![EPSM simulation platform: building inputs, physical model, energy engines, energy and climate assessment, and renovation comparison](docs/assets/welcome/Figure_03a_epsm_simulation_platform.png)
+![EPSM platform in six steps: describe the building, choose renovations, simulate the year, energy, climate and cost, and compare, around a cutaway of an apartment block that is half renovated](docs/assets/welcome/Figure_03a_epsm_simulation_platform.png)
 
-Follow one building from its inputs to an energy and climate comparison.
-The figure is conceptual; comparison bars are schematic. See the
+Follow one building from its inputs to a comparison of energy, climate impact and
+cost. The drawing is conceptual. The bars are real results for the sample dataset's
+1950s apartment block; the platform guide says how they were made. See the
 [platform guide](docs/platform.md) for package roles, the construction data model
 and each engine's scope.
 
