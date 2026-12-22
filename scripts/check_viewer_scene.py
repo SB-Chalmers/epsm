@@ -24,7 +24,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[1]
 
 JAVASCRIPT_CHECK = """
-import {prepareScene} from 'epsm_viewer/geometry';
+import {prepareScene} from '@sb-chalmers/epsm-viewer/geometry';
 let input = '';
 for await (const chunk of process.stdin) input += chunk;
 const scene = JSON.parse(input);
@@ -99,7 +99,7 @@ def prepare_javascript_scene(scene, root, node, expected_version):
     root = Path(root).resolve()
     package = json.loads((root / "package.json").read_text())
     if (
-        package.get("name") != "epsm_viewer"
+        package.get("name") != "@sb-chalmers/epsm-viewer"
         or package.get("version") != expected_version
     ):
         raise RuntimeError(

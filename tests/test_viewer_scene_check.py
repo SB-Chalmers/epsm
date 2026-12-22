@@ -138,7 +138,9 @@ def test_main_records_actual_installed_version(handover, monkeypatch):
 def test_javascript_failure_is_required_failure_without_a_fallback(
     handover, tmp_path, monkeypatch
 ):
-    (tmp_path / "package.json").write_text('{"name":"epsm_viewer","version":"0.1.0"}')
+    (tmp_path / "package.json").write_text(
+        '{"name":"@sb-chalmers/epsm-viewer","version":"0.1.0"}'
+    )
 
     def fail(*args, **kwargs):
         raise subprocess.CalledProcessError(
@@ -153,7 +155,9 @@ def test_javascript_failure_is_required_failure_without_a_fallback(
 def test_javascript_cannot_claim_success_after_losing_object_identity(
     handover, tmp_path, monkeypatch
 ):
-    (tmp_path / "package.json").write_text('{"name":"epsm_viewer","version":"0.1.0"}')
+    (tmp_path / "package.json").write_text(
+        '{"name":"@sb-chalmers/epsm-viewer","version":"0.1.0"}'
+    )
     result = subprocess.CompletedProcess(
         [],
         0,
