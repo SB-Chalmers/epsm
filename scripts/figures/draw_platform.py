@@ -167,8 +167,8 @@ c.text(a - 6, b - 16, "Air leakage", 8, weight=700, anchor="end")
 
 # What happens indoors
 for f, head, sub in (
-    (2, "Internal gains", ("Heat from lights", "and appliances")),
-    (1, "Hot water", ("Heated too, but", "not counted here")),
+    (2, "Internal gains", ("Heat from people,", "lights and devices")),
+    (1, "Hot water", ("For showers", "and taps")),
     (0, "Use profiles", ("When people are", "home and active")),
 ):
     a, b = c.P(X1, Y0 + 0.9, f * F + 2.2)
@@ -250,13 +250,13 @@ c.item(
 x = 523
 c.step(2, COLUMNS[3] + 8, 31, "Choose renovations")
 c.layers(x, 45, 0.85)
-c.item(x + 44, 55, "Envelope", ["Insulation in walls,", "attic and floors"])
+c.text(x + 44, 63, "Envelope", 9, weight=700)
 c.window(x + 3, 86, 0.9)
-c.item(x + 44, 97, "Windows", ["New windows that let", "less heat out"])
+c.text(x + 44, 103, "Windows", 9, weight=700)
 c.fan(x + 2, 128, 0.9)
-c.item(x + 44, 139, "Ventilation", ["Reuses heat from the", "air going out"])
+c.text(x + 44, 145, "Ventilation", 9, weight=700)
 c.heat_pump(x - 2, 170, 0.92)
-c.item(x + 44, 181, "Heat pump", ["Draws heat from the", "outdoor air"])
+c.text(x + 44, 186, "Heat pump", 9, weight=700)
 c.text(x, 220, "All at once, or in stages", 8, weight=700)
 # Two alternative plans branch from the same building
 for y, stages in (
@@ -277,23 +277,56 @@ c.circle(x + 5, 250, 4.2, OCHRE, INK, 0.9)
 
 # Lower band --------------------------------------------------------------
 c.step(3, 20, T + 19, "Simulate the year")
-for px, head, sub in (
-    (20, "RC model", ("Simplified and", "fast, for many", "buildings")),
-    (95.1, "EnergyPlus", ("Detailed, for", "a closer look")),
+c.text(20, T + 36, "With one of these models", 7.5, SOFT)
+for k, (head, sub) in enumerate(
+    (
+        ("EnergyPlus", "Detailed, for a closer look"),
+        ("RC model", "Simplified and fast"),
+        ("AI surrogate", "Learns from simulations"),
+    )
 ):
-    c.rect(px, T + 30, 64, 90, "#FFFFFF", INK if px == 20 else RULE, 1, 4)
-    c.text(px + 32, T + 86, head, 8.5, weight=700, anchor="middle")
-    for i, s in enumerate(sub):
-        c.text(px + 32, T + 97 + 9 * i, s, 7.5, SOFT, anchor="middle")
-c.text(89.5, T + 76, "or", 7.5, SOFT, 700, "middle")
+    y = T + 42 + k * 28
+    c.rect(
+        20,
+        y,
+        139,
+        25,
+        PANEL if k == 2 else "#FFFFFF",
+        "none" if k == 2 else RULE,
+        0.8,
+        4,
+    )
+    c.text(57, y + 11, head, 8.5, weight=700)
+    c.text(57, y + 20, sub, 7.5, SOFT)
+# The surrogate is not part of EPSM yet: dashed outline and a tag
+y = T + 42 + 2 * 28
 c.path(
-    f"M27,{T + 50} h7 l2.5,-6 l5,12 l5,-12 l5,12 l2.5,-6 h23 M66,{T + 50} v7 M66,{T + 61} v9",
-    GLASS_D,
-    1.4,
+    f"M24,{y} H155 a4,4 0 0 1 4,4 v17 a4,4 0 0 1 -4,4 H24 a4,4 0 0 1 -4,-4 v-17 a4,4 0 0 1 4,-4 z",
+    TEAL_D,
+    1,
+    extra='stroke-dasharray="3.5 2.5"',
 )
-c.path(f"M60,{T + 57} h12 M60,{T + 61} h12 M62,{T + 70} h8", GLASS_D, 1.4)
-c.path(f"M111,{T + 71} v-20 l16,-11 l16,11 v20 z", GLASS_D, 1.4)
-c.bolt(120, T + 47, 0.75)
+c.rect(119, y + 2.3, 36, 10, TEAL_L, rx=5.2)
+c.text(137, y + 10, "Coming", 7.5, TEAL_D, 700, "middle")
+y = T + 42
+c.path(f"M28,{y + 21} v-10 l10,-7.5 l10,7.5 v10 z", GLASS_D, 1.2)
+c.bolt(33, y + 7.5, 0.45)
+y += 28
+c.path(
+    f"M25,{y + 8} h4 l1.5,-3.5 l3,7 l3,-7 l3,7 l1.5,-3.5 h11 M45,{y + 8} v4"
+    f" M45,{y + 14.5} v5 M41,{y + 12} h8 M41,{y + 14.5} h8 M42,{y + 19.5} h6",
+    GLASS_D,
+    1.2,
+)
+y += 28
+nodes = [[(28, 7), (28, 18)], [(38, 4.5), (38, 12.5), (38, 20.5)], [(48, 12.5)]]
+for left, right in zip(nodes, nodes[1:]):
+    for x0, y0 in left:
+        for x1, y1 in right:
+            c.path(f"M{x0},{y + y0} L{x1},{y + y1}", GLASS_D, 0.7)
+for layer, colour in zip(nodes, (SKY, YELLOW, TEAL)):
+    for x0, y0 in layer:
+        c.circle(x0, y + y0, 2.6, colour, INK, 0.8)
 
 c.step(4, COLUMNS[1] + 8, T + 19, "Get the energy use")
 c.radiator(189, T + 32, 0.85)
@@ -332,17 +365,14 @@ for i, (name, unit, old, new, form) in enumerate(
         ("Cost", "MSEK", 12.38, 17.22, "%.1f"),
     )
 ):
-    y = T + 28 + i * 22
-    c.text(523, y + 7, name, 8, weight=700)
-    c.text(523, y + 16, unit, 7.5, SOFT)
+    y = T + 31 + i * 27
+    c.text(523, y + 8, name, 8, weight=700)
+    c.text(523, y + 17.5, unit, 7.5, SOFT)
     for k, (value, colour) in enumerate(((old, OCHRE), (new, TEAL))):
         width = 74 * value / max(old, new)
-        c.rect(567, y + k * 9, width, 7.5, colour, rx=1)
-        c.text(567 + width + 3, y + k * 9 + 6.4, form % value, 7.5, weight=700)
+        c.rect(567, y + k * 10.5, width, 9, colour, rx=1)
+        c.text(567 + width + 3, y + k * 10.5 + 7.3, form % value, 7.5, weight=700)
 for px, s, colour in ((567, "Today", OCHRE), (602, "Renovated", TEAL)):
-    c.rect(px, T + 94, 6.5, 6.5, colour, rx=1)
-    c.text(px + 9, T + 100, s, 7.5, SOFT)
-c.text(523, T + 113, "Climate and cost: 2027 to 2076", 7.5, SOFT)
-c.text(523, T + 122, "Inputs are saved with every run", 7.5, SOFT)
-
+    c.rect(px, T + 114, 6.5, 6.5, colour, rx=1)
+    c.text(px + 9, T + 120, s, 7.5, SOFT)
 c.save(sys.argv[1])

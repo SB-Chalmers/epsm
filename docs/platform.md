@@ -17,7 +17,8 @@ for inspection.
 
 Describe the building, choose renovations and an energy engine, then compare energy,
 climate impact and life-cycle cost. S, F, FT and FTX are natural, exhaust, supply and
-exhaust, and heat-recovery ventilation.
+exhaust, and heat-recovery ventilation. The AI surrogate is planned and is not part of
+the packages yet: today the engines are RC and EnergyPlus.
 
 The drawing is conceptual, but the comparison bars are results. They show
 `multi-family-1950s` from the [sample dataset](sample-dataset.md), before and after a
