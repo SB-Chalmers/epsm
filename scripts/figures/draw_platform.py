@@ -224,20 +224,31 @@ c.item(
 # 2 Renovations -----------------------------------------------------------
 x = 199
 c.step(2, 196, 27, "Choose renovations")
-c.layers(x, 47, 0.85)
-c.item(x + 44, 56, "Envelope", ["Insulation in walls,", "attic and floors"])
-c.window(x + 3, 94, 0.9)
-c.item(x + 44, 105, "Windows", ["New windows that let", "less heat out"])
-c.fan(x + 2, 143, 0.9)
-c.item(x + 44, 154, "Ventilation", ["Reuses heat from the", "air going out"])
-c.heat_pump(x - 2, 192, 0.92)
-c.item(x + 44, 203, "Heat pump", ["Draws heat from the", "outdoor air"])
-c.text(x, 250, "All at once, or in stages", 8, weight=700)
-c.path(f"M{x},265 H{x + 116}", INK, 1)
-for dx, year, what in ((20, "2027", "Envelope"), (88, "2035", "Heat pump")):
-    c.circle(x + dx, 265, 4.2, TEAL, INK, 0.9)
-    c.text(x + dx, 280, year, 8, weight=700, anchor="middle")
-    c.text(x + dx, 289, what, 7.5, SOFT, anchor="middle")
+c.layers(x, 42, 0.85)
+c.item(x + 44, 52, "Envelope", ["Insulation in walls,", "attic and floors"])
+c.window(x + 3, 83, 0.9)
+c.item(x + 44, 94, "Windows", ["New windows that let", "less heat out"])
+c.fan(x + 2, 125, 0.9)
+c.item(x + 44, 136, "Ventilation", ["Reuses heat from the", "air going out"])
+c.heat_pump(x - 2, 167, 0.92)
+c.item(x + 44, 178, "Heat pump", ["Draws heat from the", "outdoor air"])
+c.text(x, 219, "All at once, or in stages", 8, weight=700)
+# Two alternative plans branch from the same building
+for y, stages in (
+    (232, ((0, "2027", "Envelope and heat pump"),)),
+    (269, ((0, "2027", "Envelope"), (50, "2035", "Heat pump"))),
+):
+    c.path(
+        f"M{x + 5},250 C{x + 17},250 {x + 13},{y} {x + 27},{y} H{x + 125}",
+        INK,
+        1.2,
+        arrow=True,
+    )
+    for dx, year, what in stages:
+        c.circle(x + 36 + dx, y, 4.2, TEAL, INK, 0.9)
+        c.text(x + 31 + dx, y + 13, year, 8, weight=700)
+        c.text(x + 31 + dx, y + 22, what, 7.5, SOFT)
+c.circle(x + 5, 250, 4.2, OCHRE, INK, 0.9)
 
 # Lower band --------------------------------------------------------------
 T, HH = 312, 133
