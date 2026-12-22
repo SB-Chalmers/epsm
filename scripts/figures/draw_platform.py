@@ -144,21 +144,8 @@ for f in range(N):
         )
 c.front(Y1, X0 + BAY + 0.6, X0 + BAY + 2.0, 0, 2.6, "#7A4B2F")
 c.flat(TOP + 0.35, X0, X1, Y0, Y1, "#C2B5A3")
-# Dotted line between today and renovated: up the steps, then across the roof
-line = []
-for f in range(N):
-    x = X0 + (f + 2) * BAY
-    line += [(x, INS, f * F), (x, INS, (f + 1) * F)]
-line[-1] = (x, INS, TOP + 0.35)
-line.append((x, Y0, TOP + 0.35))
-c.path(
-    "M" + " L".join("{:.1f},{:.1f}".format(*c.P(*q)) for q in line),
-    INK,
-    1.5,
-    extra='stroke-dasharray="0.1 3.2"',
-)
 c.box(4.8, 5.8, 7.0, 8.0, TOP + 0.35, TOP + 1.9, "#C98B6B", "#A7593B", "#8F4A30")
-c.box(16.2, 18.6, 7.4, 9.2, TOP + 0.35, TOP + 1.7, "#F4F6F6", "#C3CDD1", "#A9B6BC")
+c.box(14.2, 16.8, 8.0, 9.8, TOP + 0.35, TOP + 1.7, "#F4F6F6", "#C3CDD1", "#A9B6BC")
 for x, y in ((4.6, 10.8), (7.4, 10.8), (9.8, 9.8)):
     a, b = c.P(x, y, TOP + 0.9)
     c.path(f"M{a:.1f},{b:.1f} c-4,-4 4,-7 0,-11 c-3,-3 2,-6 1,-8", BRICK, 1.7)
@@ -190,7 +177,7 @@ for f, head, sub in (
     for i, words in enumerate(sub):
         c.text(441, b + 6 + 9 * i, words, 7.5, SOFT)
 a, b = c.P(15.5, 8.4, TOP + 1.7)
-c.leader(a + 22, 28, *c.P(17.4, 8.0, TOP + 1.7))
+c.leader(a + 22, 28, a + 4, b)
 c.text(a + 25, 27, "Ventilation", 8, weight=700)
 for i, words in enumerate(
     ("How fresh air gets in: through vents,", "or by fans that can also save heat")
