@@ -96,7 +96,7 @@ c.step(3, 187, 31, "Build up the wall")
 c.text(
     207, 42, "A renovated apartment block from 1961–1975, outside to inside", 7.5, SOFT
 )
-c.view(247, 167, 10.4)
+c.view(262, 147, 9.2)
 D, ZH = 4.6, 9.4  # slab width and height
 slabs = (
     ("Brick facing", "120 mm", 1.2, "new brick"),
@@ -106,7 +106,7 @@ slabs = (
     ("Stone wool, timber studs", "95 mm", 0.95, "studs"),
     ("Plasterboard", "22 mm", 0.24, "plaster"),
 )
-x = 0
+x, edges = 0, []
 for name, size, t, kind in slabs:
     top, left, right = {
         "new brick": ("#E9A98F", "#B65F42", "#CF7D5F"),
@@ -147,7 +147,27 @@ for name, size, t, kind in slabs:
         f'<tspan font-weight="700">{name}</tspan> <tspan fill="{SOFT}">{size}</tspan>',
         8,
     )
+    edges.append((x, f))
     x = f + (3.0 - t if t < 1 else 2.55)
+
+# Shearing layers: coloured bars along the foot of the wall, explained in a key
+c.text(187, 235, "Shearing layers", 8.5, weight=700)
+c.text(187, 244.5, "Parts that age at different speeds", 7.5, SOFT)
+for k, (i, j, colour, name, words) in enumerate(
+    (
+        (0, 1, TEAL, "New skin", "added in the renovation"),
+        (2, 3, OCHRE_D, "Old skin", "the original outside"),
+        (4, 4, GLASS_D, "Structure", "the frame, lasts longest"),
+        (5, 5, BRICK, "Space", "indoors, changes most often"),
+    )
+):
+    p = c.P(edges[i][0], D + 0.9)
+    q = c.P(edges[j][1] + (0.5 if i == j else 0), D + 0.9)
+    c.path(f"M{p[0]:.1f},{p[1]:.1f} L{q[0]:.1f},{q[1]:.1f}", colour, 4)
+    y = 259 + 12 * k
+    c.rect(187, y - 7.5, 9, 9, colour, rx=1.5)
+    c.text(200, y, name, 8, weight=700)
+    c.text(242, y, words, 7.5, SOFT)
 
 # 4 Parts -----------------------------------------------------------------
 c.step(4, COLUMNS[3] + 8, 31, "Rate the building")
@@ -207,27 +227,23 @@ for i, era in enumerate(
         "from 2022",
     )
 ):
-    here = i == 1
     c.text(
         gx + i * cw + 20,
         gy - 6,
         era,
         7.5,
-        INK if here else SOFT,
-        700 if here else 400,
-        "middle",
+        SOFT,
+        anchor="middle",
     )
 for r, kind in enumerate(("Houses", "Apartments", "Offices", "Schools")):
     y = gy + r * ch
-    c.text(20, y + 10, kind, 8, INK, 700 if r == 1 else 400)
+    c.text(20, y + 10, kind, 8, INK)
     for i in range(7):
         xx = gx + i * cw
         colours = (OCHRE_L, "#5FA39C", TEAL_D) if i < 6 else (GLASS_D,)
         for k, colour in enumerate(colours):
             dx = k * 13.5 if i < 6 else 13.5
             c.rect(xx + dx, y + 1.5, 12, 11, colour, rx=1.5)
-        if (r, i) == (1, 1):
-            c.rect(xx - 3, y - 1.2, 45, 16.4, "none", INK, 1.4, 3)
 for px, colour, s in (
     (20, OCHRE_L, "Today"),
     (62, "#5FA39C", "Standard renovation"),
@@ -236,8 +252,6 @@ for px, colour, s in (
 ):
     c.rect(px, T + 118.5, 7, 7, colour, rx=1)
     c.text(px + 10, T + 125, s, 7.5, SOFT)
-c.rect(299, T + 117.5, 12, 9, "none", INK, 1.2, 2)
-c.text(315, T + 125, "The building shown above", 7.5, SOFT)
 
 # 6 Use, ventilation and airtightness -------------------------------------
 c.step(6, COLUMNS[3] + 8, T + 19, "Fill in the rest")
