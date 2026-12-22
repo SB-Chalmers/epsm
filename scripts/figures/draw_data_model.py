@@ -254,7 +254,7 @@ for px, colour, s in (
     c.text(px + 10, T + 125, s, 7.5, SOFT)
 
 # 6 Use, ventilation and airtightness -------------------------------------
-c.step(6, COLUMNS[3] + 8, T + 19, "Fill in the rest")
+c.step(6, COLUMNS[3] + 8, T + 19, "Add people and air")
 c.path(f"M521,{T + 53} h5 v-11 h6 v5 h7 v-9 h7 v15 h5", GLASS_D, 1.4)
 c.path(f"M521,{T + 57} h30", RULE, 1)
 c.item(563, T + 42, "Daily use", ["When people are home", "and how warm they like it"])
