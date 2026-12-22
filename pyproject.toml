@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "epsm"
-version = "0.8.0rc1"
+version = "0.9.0"
 description = "Researcher-facing EPSM Building, simulations and assessment"
 requires-python = ">=3.11"
 authors = [{name = "EPSM Development contributors"}]
@@ -18,7 +18,7 @@ classifiers = [
     "Programming Language :: Python :: 3.13",
     "Topic :: Scientific/Engineering",
 ]
-dependencies = ["epsm_core>=0.9.0", "epsm_data>=0.8.0", "epsm_lca>=0.3.0", "epsm_rc>=0.12.0", "numpy>=2,<3"]
+dependencies = ["epsm_core>=0.12.0", "epsm_data>=0.10.0", "epsm_lca>=0.6.0", "epsm_rc>=0.14.0", "numpy>=2,<3"]
 license = "MIT"
 license-files = ["LICENSE"]
 readme = "README.md"
@@ -30,8 +30,8 @@ Issues = "https://github.com/SB-Chalmers/epsm/issues"
 [project.optional-dependencies]
 # RC is a required dependency (#256); the extra stays so `epsm[rc]` still installs.
 rc = []
-database = ["epsm_db>=0.6.0", "smhi2epw>=1.4.0,<2"]
-workflows = ["epsm_workflows>=0.5.0"]
+database = ["epsm_db>=0.7.0", "smhi2epw>=1.5.0,<2"]
+workflows = ["epsm_workflows>=0.7.0"]
 examples = [
   "nbclient>=0.10",
   "nbformat>=5",
@@ -42,10 +42,10 @@ examples = [
   "epsm_core[gis]",
 ]
 all = [
-  "epsm_db>=0.6.0",
-  "epsm_workflows>=0.5.0",
-  "epsm_studies>=0.5.0",
-  "smhi2epw>=1.4.0,<2",
+  "epsm_db>=0.7.0",
+  "epsm_workflows>=0.7.0",
+  "epsm_studies>=0.6.0",
+  "smhi2epw>=1.5.0,<2",
 ]
 dev = ["pytest>=8", "pyyaml>=6", "ruff>=0.11"]
 docs = ["sphinx>=7"]
