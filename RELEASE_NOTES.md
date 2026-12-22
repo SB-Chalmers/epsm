@@ -7,7 +7,9 @@ Changes on `dev` since 0.8.0rc1. Physical model inputs are unchanged unless a se
 The two figures in the README and the platform guide are redrawn around a building
 cutaway and a wall pulled apart into its layers. They now show renovation packages,
 staging and cost, with real results for a sample building instead of schematic bars.
-The scripts that draw them are in `scripts/figures/` (#267).
+The scripts that draw them are in `scripts/figures/` (#267). The platform figure explains
+its terms for general readers and shows the planned AI surrogate, which is not part of
+this release (#269).
 
 ## Rehearse a fresh install locally
 

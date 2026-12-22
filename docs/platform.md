@@ -13,11 +13,12 @@ for inspection.
 
 ## A building, from inputs to comparison
 
-![EPSM platform in six steps: describe the building, choose renovations, simulate the year, energy, climate and cost, and compare, around a cutaway of an apartment block that is half renovated](assets/welcome/Figure_03a_epsm_simulation_platform.png)
+![EPSM platform in six steps: describe the building, choose renovations, simulate the year, get the energy use, add impact and cost, and compare, around a cutaway of an apartment block with its new facade partly in place](assets/welcome/Figure_03a_epsm_simulation_platform.png)
 
 Describe the building, choose renovations and an energy engine, then compare energy,
 climate impact and life-cycle cost. S, F, FT and FTX are natural, exhaust, supply and
-exhaust, and heat-recovery ventilation.
+exhaust, and heat-recovery ventilation. The AI surrogate is planned and is not part of
+the packages yet: today the engines are RC and EnergyPlus.
 
 The drawing is conceptual, but the comparison bars are results. They show
 `multi-family-1950s` from the [sample dataset](sample-dataset.md), before and after a
