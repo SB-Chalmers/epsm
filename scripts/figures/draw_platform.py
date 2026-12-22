@@ -156,6 +156,9 @@ c.tree(22.8, 10.5, 0.8)
 c.tree(9.5, 18.4, 0.7)
 c.tree(23.2, 18.2, 0.8)
 c.person(5.2, 14.6, 0, "#5D6E9E", 0.85)
+# Heat escaping through the old roof
+a, b = c.P(4.6, 10.8, TOP + 0.9)
+c.text(a - 8, b - 16, "Heat loss", 8, weight=700, anchor="end")
 # Air leaking at the old facade
 a, b = c.P(X0, Y1, 5.3)
 c.path(

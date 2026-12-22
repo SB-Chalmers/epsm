@@ -181,6 +181,7 @@
 <circle cx="340.4" cy="233.5" r="4.0" fill="#98BC9F" stroke="none" stroke-width="1"/>
 <path d="M241.3,162.2 v-6.375 a2.38,2.38 0 0 1 4.76,0 v6.375 z" fill="#5D6E9E" stroke="none" stroke-width="0" stroke-linecap="round" stroke-linejoin="round" />
 <circle cx="243.7" cy="151.2" r="2.125" fill="#8A5A3C" stroke="none" stroke-width="1"/>
+<text x="257.6" y="34.0" font-size="8" fill="#22313A" font-weight="700" text-anchor="end">Heat loss</text>
 <path d="M215.0,103.3 h15 q5,0 5,-4 t-4,-3 M219.0,108.3 h19 M215.0,113.3 h12 q5,0 5,4 t-4,3" fill="none" stroke="#5D9BB5" stroke-width="1.3" stroke-linecap="round" stroke-linejoin="round" />
 <text x="237.0" y="91.3" font-size="8" fill="#22313A" font-weight="700" text-anchor="end">Air leakage</text>
 <path d="M438.0,107.5 L401.0,108.5" fill="none" stroke="#22313A" stroke-width="0.6" stroke-linecap="round" stroke-linejoin="round" />
