@@ -96,7 +96,7 @@ c.step(3, 187, 31, "Build up the wall")
 c.text(
     207, 42, "A renovated apartment block from 1961–1975, outside to inside", 7.5, SOFT
 )
-c.view(262, 147, 9.2)
+c.view(252, 157, 10.1)
 D, ZH = 4.6, 9.4  # slab width and height
 slabs = (
     ("Brick facing", "120 mm", 1.2, "new brick"),
@@ -150,24 +150,19 @@ for name, size, t, kind in slabs:
     edges.append((x, f))
     x = f + (3.0 - t if t < 1 else 2.55)
 
-# Shearing layers: coloured bars along the foot of the wall, explained in a key
-c.text(187, 235, "Shearing layers", 8.5, weight=700)
-c.text(187, 244.5, "Parts that age at different speeds", 7.5, SOFT)
-for k, (i, j, colour, name, words) in enumerate(
-    (
-        (0, 1, TEAL, "New skin", "added in the renovation"),
-        (2, 3, OCHRE_D, "Old skin", "the original outside"),
-        (4, 4, GLASS_D, "Structure", "the frame, lasts longest"),
-        (5, 5, BRICK, "Space", "indoors, changes most often"),
-    )
+# Shearing layers: coloured bars along the foot of the wall, with a key below
+c.text(187, 292, "Shearing layers", 8, weight=700)
+for i, j, colour, name, px in (
+    (0, 1, TEAL, "New skin", 268),
+    (2, 3, OCHRE_D, "Old skin", 328),
+    (4, 4, GLASS_D, "Structure", 386),
+    (5, 5, BRICK, "Space", 446),
 ):
     p = c.P(edges[i][0], D + 0.9)
     q = c.P(edges[j][1] + (0.5 if i == j else 0), D + 0.9)
     c.path(f"M{p[0]:.1f},{p[1]:.1f} L{q[0]:.1f},{q[1]:.1f}", colour, 4)
-    y = 259 + 12 * k
-    c.rect(187, y - 7.5, 9, 9, colour, rx=1.5)
-    c.text(200, y, name, 8, weight=700)
-    c.text(242, y, words, 7.5, SOFT)
+    c.rect(px, 284.5, 9, 9, colour, rx=1.5)
+    c.text(px + 13, 292, name, 8)
 
 # 4 Parts -----------------------------------------------------------------
 c.step(4, COLUMNS[3] + 8, 31, "Assemble the building")
