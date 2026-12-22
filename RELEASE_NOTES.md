@@ -2,6 +2,13 @@
 
 Changes on `dev` since 0.8.0rc1. Physical model inputs are unchanged unless a section says otherwise.
 
+## New platform and data model figures
+
+The two figures in the README and the platform guide are redrawn around a building
+cutaway and a wall pulled apart into its layers. They now show renovation packages,
+staging and cost, with real results for a sample building instead of schematic bars.
+The scripts that draw them are in `scripts/figures/` (#267).
+
 ## Rehearse a fresh install locally
 
 `scripts/rehearse_fresh_install.sh WORK_DIR` builds every package's wheel at the

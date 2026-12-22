@@ -13,13 +13,22 @@ for inspection.
 
 ## A building, from inputs to comparison
 
-![EPSM simulation platform overview](assets/welcome/Figure_03a_epsm_simulation_platform.png)
+![EPSM platform in six steps: describe the building, choose renovations, simulate the year, energy, climate and cost, and compare, around a cutaway of an apartment block that is half renovated](assets/welcome/Figure_03a_epsm_simulation_platform.png)
 
-Start with building inputs, choose an energy engine and inspect energy and climate
-results before comparing renovation choices. This is a conceptual overview;
-the comparison bars are schematic, not simulation results. The common purchased
-energy coverage is space heating and ventilation fans. Cooling and DHW demand
-are separate, and engine capabilities differ.
+Describe the building, choose renovations and an energy engine, then compare energy,
+climate impact and life-cycle cost. S, F, FT and FTX are natural, exhaust, supply and
+exhaust, and heat-recovery ventilation.
+
+The drawing is conceptual, but the comparison bars are results. They show
+`multi-family-1950s` from the [sample dataset](sample-dataset.md), before and after a
+staged renovation (envelope in 2027, heat pump in 2035), from `evaluate()` with the RC
+engine and its default settings: 2023 weather, the years 2027 to 2076 and a 3 % real
+discount rate. The building is typical for its type and age, not a measured one, and
+the heat pump uses a proxy climate factor. In this example the renovation cuts energy
+and climate impact but costs more over the period.
+
+Delivered energy covers space heating and ventilation fans. Cooling and hot water
+demand are separate, and engine capabilities differ.
 
 ## Choose where to start
 
@@ -57,10 +66,13 @@ the symbol tells you which job a package owns. Names remain visible beside icons
 
 ## The definitions behind the building
 
-![EPSM materials, layered constructions and archetype data model](assets/welcome/Figure_03_epsm_data_model.png)
+![EPSM data model in six steps: sources, materials, the layers of a 1961 to 1975 multi-family wall pulled apart, components, element U-values, and the grid of building archetypes](assets/welcome/Figure_03_epsm_data_model.png)
 
 Data provides reusable construction and operating definitions with their sources.
-Core assigns them to physical geometry and calculates quantities. See the
+Core assigns them to physical geometry and calculates quantities. The wall and the
+U-values in the figure are the catalogue's multi-family archetype for 1961–1975
+(`mf_se02`), existing and after the standard renovation. Components follow Stewart
+Brand's shearing layers: the parts of a building that change at different rates. See the
 [Data catalogue](https://github.com/SB-Chalmers/epsm_data) to explore or author
 these inputs. Editable SVG versions of the
 [data model](assets/welcome/Figure_03_epsm_data_model.svg) and
