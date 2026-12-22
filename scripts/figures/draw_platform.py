@@ -9,7 +9,6 @@ from isometric import (
     INK,
     OCHRE,
     OCHRE_D,
-    OCHRE_L,
     PANEL,
     RULE,
     SKY,
@@ -24,7 +23,7 @@ from isometric import (
 c = Canvas("EPSM simulation platform")
 
 # Scene -------------------------------------------------------------------
-c.view(318, 84, 7.9)
+c.view(466, 84, 7.9)
 c.box(0, 25, 3, 19, -0.9, 0, "#E6EDDF", "#C7D3BF", "#B4C3AC")
 c.flat(0, 0, 25, 15.6, 17.8, "#F7F5EF")
 a, b = c.P(0, 16.7), c.P(25, 16.7)
@@ -153,7 +152,8 @@ c.path(
     BLUE,
     1.3,
 )
-c.text(a - 6, b - 16, "Air leakage", 8, weight=700, anchor="end")
+c.text(a - 6, b - 24, "Air leakage", 8, weight=700, anchor="end")
+c.text(a - 6, b - 15, "Cold draughts", 7.5, SOFT, anchor="end")
 
 # What happens indoors
 for f, head, sub in (
@@ -162,27 +162,33 @@ for f, head, sub in (
     (0, "Use profiles", ("How people use the", "building, hour by hour")),
 ):
     a, b = c.P(X1, Y0 + 0.9, f * F + 2.2)
-    c.leader(448, b - 1, a, b)
-    c.text(451, b - 3, head, 8, weight=700)
+    c.leader(596, b - 1, a, b)
+    c.text(599, b - 3, head, 8, weight=700)
     for i, words in enumerate(sub):
-        c.text(451, b + 6 + 9 * i, words, 7.5, SOFT)
+        c.text(599, b + 6 + 9 * i, words, 7.5, SOFT)
 a, b = c.P(15.5, 8.4, TOP + 1.7)
 c.leader(a + 22, 28, a + 4, b)
 c.text(a + 25, 27, "Ventilation", 8, weight=700)
-c.text(a + 25, 53, "How fresh air gets in. FTX", 7.5, SOFT)
-c.text(a + 25, 62, "also recovers heat from the old air", 7.5, SOFT)
-for i, s in enumerate(("S", "F", "FT", "FTX")):
-    c.rect(a + 25 + i * 21, 32, 19, 11, (OCHRE_L, OCHRE_L, SKY, TEAL_L)[i], rx=5.5)
-    c.text(a + 34.5 + i * 21, 40.2, s, 7.5, weight=700, anchor="middle")
+for i, words in enumerate(
+    ("How fresh air gets in: through vents,", "or by fans that can also save heat")
+):
+    c.text(a + 25, 36 + 9 * i, words, 7.5, SOFT)
+
+# The colours match the bars in step 6
+for y, words, colour in ((262, "Today", OCHRE), (277, "Renovated", TEAL)):
+    c.rect(346, y, 9, 9, colour, rx=1.5)
+    c.text(359, y + 7.8, words, 8, weight=700)
 
 # 1 Inputs ----------------------------------------------------------------
-c.step(1, 14, 24, "Describe the building")
-c.at(16, 42, 1)
+for px, pw in ((14, 167), (188, 143)):
+    c.rect(px, 8, pw, 292, PANEL, rx=6)
+c.step(1, 22, 27, "Describe the building")
+c.at(24, 46, 1)
 c.path("M2,6 L32,0 L37,20 L23,22 L25,30 L6,33 z", INK, 1.1, SKY)
 c.end()
 c.item(
-    62,
-    52,
+    68,
+    56,
     "Shape",
     [
         "The outline and height of the",
@@ -190,10 +196,10 @@ c.item(
         "surface can lose heat",
     ],
 )
-c.layers(17, 98, 0.95)
+c.layers(25, 114, 0.95)
 c.item(
-    62,
-    110,
+    68,
+    124,
     "Constructions",
     [
         "What the walls, roof and",
@@ -201,45 +207,43 @@ c.item(
         "well they keep heat in",
     ],
 )
-c.rect(16, 158, 38, 25, SKY, INK, 1)
-c.rect(24, 165, 22, 11, TEAL_L, INK, 0.8)
-c.path("M16,158 l8,7 M54,158 l-8,7 M16,183 l8,-7 M54,183 l-8,-7", INK, 0.7)
+c.rect(24, 184, 38, 25, SKY, INK, 1)
+c.rect(32, 191, 22, 11, TEAL_L, INK, 0.8)
+c.path("M24,184 l8,7 M62,184 l-8,7 M24,209 l8,-7 M62,209 l-8,-7", INK, 0.7)
 c.item(
-    62, 166, "Thermal zones", ["Parts of the building that", "share one temperature"]
+    68, 192, "Thermal zones", ["Parts of the building that", "share one temperature"]
 )
-c.weather(18, 218, 1)
+c.weather(26, 243, 1)
 c.item(
-    62,
-    228,
+    68,
+    252,
     "Weather",
     ["Sun, wind and outdoor", "temperature for every", "hour of a year"],
 )
 
 # 2 Renovations -----------------------------------------------------------
-x = 540
-c.step(2, x - 6, 24, "Choose renovations")
-c.layers(x, 42, 0.85)
-c.item(x + 44, 54, "Envelope", ["Insulation in walls,", "attic and floors"])
-c.window(x + 3, 84, 0.9)
-c.item(x + 44, 96, "Windows", ["New windows that let", "less heat out"])
-c.fan(x + 2, 124, 0.9)
-c.item(x + 44, 136, "Ventilation", ["Reuses heat from the", "air going out"])
-c.heat_pump(x - 2, 167, 0.92)
-c.item(x + 44, 178, "Heat pump", ["Draws heat from the", "outdoor air"])
-c.text(x, 222, "All at once, or in stages", 8, weight=700)
-c.path(f"M{x},236 H{x + 122}", INK, 1, arrow=True)
+x = 199
+c.step(2, 196, 27, "Choose renovations")
+c.layers(x, 47, 0.85)
+c.item(x + 44, 56, "Envelope", ["Insulation in walls,", "attic and floors"])
+c.window(x + 3, 94, 0.9)
+c.item(x + 44, 105, "Windows", ["New windows that let", "less heat out"])
+c.fan(x + 2, 143, 0.9)
+c.item(x + 44, 154, "Ventilation", ["Reuses heat from the", "air going out"])
+c.heat_pump(x - 2, 192, 0.92)
+c.item(x + 44, 203, "Heat pump", ["Draws heat from the", "outdoor air"])
+c.text(x, 250, "All at once, or in stages", 8, weight=700)
+c.path(f"M{x},265 H{x + 116}", INK, 1)
 for dx, year, what in ((20, "2027", "Envelope"), (88, "2035", "Heat pump")):
-    c.circle(x + dx, 236, 4.2, TEAL, INK, 0.9)
-    c.text(x + dx, 250, year, 8, weight=700, anchor="middle")
-    c.text(x + dx, 259, what, 7.5, SOFT, anchor="middle")
+    c.circle(x + dx, 265, 4.2, TEAL, INK, 0.9)
+    c.text(x + dx, 280, year, 8, weight=700, anchor="middle")
+    c.text(x + dx, 289, what, 7.5, SOFT, anchor="middle")
 
 # Lower band --------------------------------------------------------------
 T, HH = 312, 133
 panels = ((14, 176), (202, 146), (360, 158), (530, 136))
 for px, pw in panels:
     c.rect(px, T, pw, HH, PANEL, rx=6)
-for (px, pw), (nx, _) in zip(panels, panels[1:]):
-    c.path(f"M{px + pw + 1},{T + 72} H{nx - 1}", INK, 1.2, arrow=True)
 c.step(3, 22, T + 19, "Simulate the year")
 for px, head, sub in (
     (22, "RC model", ("A simplified model,", "fast enough for", "many buildings")),
@@ -260,24 +264,15 @@ c.path(f"M130,{T + 71} v-20 l16,-11 l16,11 v20 z", GLASS_D, 1.4)
 c.bolt(139, T + 47, 0.75)
 
 c.step(4, 210, T + 19, "Energy")
-c.radiator(214, T + 38, 0.85)
-c.fan(303, T + 38, 0.85)
-c.text(227, T + 76, "Heating", 8, weight=700, anchor="middle")
-c.text(316, T + 76, "Fans", 8, weight=700, anchor="middle")
-c.path(f"M227,{T + 81} v11", INK, 1, arrow=True)
-c.path(f"M316,{T + 81} v11", INK, 1, arrow=True)
-c.path(
-    f"M244,{T + 81} L300,{T + 92}",
-    INK,
-    0.8,
-    arrow=True,
-    extra='stroke-dasharray="2.5 2"',
+c.radiator(212, T + 32, 0.85)
+c.item(
+    250,
+    T + 40,
+    "Heating",
+    ["What it takes to keep", "rooms warm: district heat,", "fuel or electricity"],
 )
-c.rect(208, T + 95, 72, 25, "#F3D5CB", rx=4)
-c.text(244, T + 106, "District heat", 7.5, weight=700, anchor="middle")
-c.text(244, T + 115, "or fuel", 7.5, SOFT, anchor="middle")
-c.rect(286, T + 95, 56, 25, "#FBE9B7", rx=4)
-c.text(314, T + 110, "Electricity", 7.5, weight=700, anchor="middle")
+c.fan(212, T + 82, 0.85)
+c.item(250, T + 90, "Fans", ["Electricity that moves", "air through the building"])
 
 c.step(5, 368, T + 19, "Climate and cost")
 c.at(372, T + 32, 1)
@@ -318,13 +313,4 @@ for px, s, colour in ((582, "Today", OCHRE), (616, "Renovated", TEAL)):
 c.text(540, T + 118, "Climate and cost: 2027 to 2076", 7.5, SOFT)
 c.text(540, T + 128, "Inputs are saved with every run", 7.5, SOFT)
 
-# Materials reach the climate and cost step without passing the simulation
-c.path(f"M{x + 61},266 V290 H439 V{T - 2}", TEAL_D, 1.4, arrow="green")
-c.rect(462, 284, 74, 12, "#FFFFFF")
-c.text(499, 293, "Material quantities", 7.5, TEAL_D, 700, "middle")
-# Inputs and renovations act on the building; building and weather enter the simulation
-c.path("M160,176 H203", INK, 1.2, arrow=True)
-c.path("M528,222 H440", INK, 1.2, arrow=True)
-c.path(f"M36,262 V{T - 2}", INK, 1.2, arrow=True)
-c.path(f"M262,212 V284 H130 V{T - 2}", INK, 1.2, arrow=True)
 c.save(sys.argv[1])
