@@ -67,7 +67,7 @@ the symbol tells you which job a package owns. Names remain visible beside icons
 
 ## The definitions behind the building
 
-![EPSM data model in six steps: gather the data, describe materials, build up a wall from a 1961 to 1975 apartment block and group it into shearing layers, rate the building by its U-values, sort into typical buildings, and fill in daily use, ventilation and air leakage](assets/welcome/Figure_03_epsm_data_model.png)
+![EPSM data model in six steps: gather the data, describe materials, build up a wall from a 1961 to 1975 apartment block and group it into shearing layers, assemble the building with its U-values, sort into typical buildings, and fill in daily use, ventilation and air leakage](assets/welcome/Figure_03_epsm_data_model.png)
 
 Data provides reusable construction and operating definitions with their sources.
 Core assigns them to physical geometry and calculates quantities. The wall and the

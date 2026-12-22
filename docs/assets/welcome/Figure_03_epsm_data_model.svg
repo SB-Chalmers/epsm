@@ -213,7 +213,7 @@
 <text x="242.0" y="295.0" font-size="7.5" fill="#55646D" font-weight="400" text-anchor="start">indoors, changes most often</text>
 <circle cx="528.7" cy="27.0" r="7.5" fill="#22313A" stroke="none" stroke-width="1"/>
 <text x="528.7" y="30.3" font-size="9.5" fill="#FFFFFF" font-weight="700" text-anchor="middle">4</text>
-<text x="541.2" y="31.0" font-size="11" fill="#22313A" font-weight="700" text-anchor="start">Rate the building</text>
+<text x="541.2" y="31.0" font-size="11" fill="#22313A" font-weight="700" text-anchor="start">Assemble the building</text>
 <text x="521.0" y="47.0" font-size="7.5" fill="#55646D" font-weight="400" text-anchor="start">The U-value shows how fast heat</text>
 <text x="521.0" y="56.0" font-size="7.5" fill="#55646D" font-weight="400" text-anchor="start">leaks through. Lower is better</text>
 <polygon points="587.0,116.4 645.2,150.0 594.8,179.1 536.6,145.5" fill="#E6EDDF" stroke="none" stroke-width="0.5" stroke-linejoin="round"/>

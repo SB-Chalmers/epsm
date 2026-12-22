@@ -170,7 +170,7 @@ for k, (i, j, colour, name, words) in enumerate(
     c.text(242, y, words, 7.5, SOFT)
 
 # 4 Parts -----------------------------------------------------------------
-c.step(4, COLUMNS[3] + 8, 31, "Rate the building")
+c.step(4, COLUMNS[3] + 8, 31, "Assemble the building")
 c.text(521, 47, "The U-value shows how fast heat", 7.5, SOFT)
 c.text(521, 56, "leaks through. Lower is better", 7.5, SOFT)
 c.view(587, 122, 5.6)
