@@ -9,7 +9,7 @@ cutaway and a wall pulled apart into its layers. They now show renovation packag
 staging and cost, with real results for a sample building instead of schematic bars.
 The scripts that draw them are in `scripts/figures/` (#267). The platform figure explains
 its terms for general readers and shows the planned AI surrogate, which is not part of
-this release (#269).
+this release (#269). The data model figure explains its terms in the same style (#271).
 
 ## Rehearse a fresh install locally
 
