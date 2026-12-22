@@ -261,5 +261,5 @@ c.path(
     BLUE,
     1.4,
 )
-c.item(563, T + 106, "Air leakage", ["How draughty it is, by", "building type and age"])
+c.item(563, T + 106, "Air leakage", ["How leaky it is, by", "building type and age"])
 c.save(sys.argv[1])

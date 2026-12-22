@@ -392,6 +392,6 @@
 <text x="563.0" y="396.0" font-size="7.5" fill="#55646D" font-weight="400" text-anchor="start">How fresh air gets in</text>
 <path d="M521,419 h18 q6,0 6,-4 t-5,-3 M524,424 h25 M521,429 h13 q6,0 6,4 t-5,3" fill="none" stroke="#5D9BB5" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round" />
 <text x="563.0" y="416.0" font-size="8.5" fill="#22313A" font-weight="700" text-anchor="start">Air leakage</text>
-<text x="563.0" y="426.0" font-size="7.5" fill="#55646D" font-weight="400" text-anchor="start">How draughty it is, by</text>
+<text x="563.0" y="426.0" font-size="7.5" fill="#55646D" font-weight="400" text-anchor="start">How leaky it is, by</text>
 <text x="563.0" y="435.0" font-size="7.5" fill="#55646D" font-weight="400" text-anchor="start">building type and age</text>
 </svg>
