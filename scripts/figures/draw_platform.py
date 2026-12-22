@@ -277,48 +277,29 @@ c.circle(x + 5, 250, 4.2, OCHRE, INK, 0.9)
 
 # Lower band --------------------------------------------------------------
 c.step(3, 20, T + 19, "Simulate the year")
-c.text(20, T + 36, "With one of these models", 7.5, SOFT)
-for k, (head, sub) in enumerate(
+for k, (head, *sub) in enumerate(
     (
-        ("EnergyPlus", "Detailed, for a closer look"),
-        ("RC model", "Simplified and fast"),
-        ("AI surrogate", "Learns from simulations"),
+        ("EnergyPlus", "Detailed,", "for a closer look"),
+        ("RC model", "Simplified and fast,", "for few buildings"),
+        ("AI surrogate", "Detailed and fast,", "for many buildings"),
     )
 ):
-    y = T + 42 + k * 28
-    c.rect(
-        20,
-        y,
-        139,
-        25,
-        PANEL if k == 2 else "#FFFFFF",
-        "none" if k == 2 else RULE,
-        0.8,
-        4,
-    )
-    c.text(57, y + 11, head, 8.5, weight=700)
-    c.text(57, y + 20, sub, 7.5, SOFT)
-# The surrogate is not part of EPSM yet: dashed outline and a tag
-y = T + 42 + 2 * 28
-c.path(
-    f"M24,{y} H155 a4,4 0 0 1 4,4 v17 a4,4 0 0 1 -4,4 H24 a4,4 0 0 1 -4,-4 v-17 a4,4 0 0 1 4,-4 z",
-    TEAL_D,
-    1,
-    extra='stroke-dasharray="3.5 2.5"',
-)
-c.rect(119, y + 2.3, 36, 10, TEAL_L, rx=5.2)
-c.text(137, y + 10, "Coming", 7.5, TEAL_D, 700, "middle")
-y = T + 42
+    y = T + 29 + k * 32.3
+    c.rect(20, y, 139, 29.8, "#FFFFFF", RULE, 0.8, 4)
+    c.text(62, y + 9.7, head, 8.5, weight=700)
+    for i, words in enumerate(sub):
+        c.text(62, y + 18.2 + 8.6 * i, words, 7.5, SOFT)
+y = T + 31.4
 c.path(f"M28,{y + 21} v-10 l10,-7.5 l10,7.5 v10 z", GLASS_D, 1.2)
 c.bolt(33, y + 7.5, 0.45)
-y += 28
+y += 32.3
 c.path(
     f"M25,{y + 8} h4 l1.5,-3.5 l3,7 l3,-7 l3,7 l1.5,-3.5 h11 M45,{y + 8} v4"
     f" M45,{y + 14.5} v5 M41,{y + 12} h8 M41,{y + 14.5} h8 M42,{y + 19.5} h6",
     GLASS_D,
     1.2,
 )
-y += 28
+y += 32.3
 nodes = [[(28, 7), (28, 18)], [(38, 4.5), (38, 12.5), (38, 20.5)], [(48, 12.5)]]
 for left, right in zip(nodes, nodes[1:]):
     for x0, y0 in left:
