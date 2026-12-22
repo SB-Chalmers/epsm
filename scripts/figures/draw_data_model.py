@@ -250,16 +250,17 @@ for px, colour, s in (
 
 # 6 Use, ventilation and airtightness -------------------------------------
 c.step(6, COLUMNS[3] + 8, T + 19, "Add people and air")
-c.path(f"M521,{T + 53} h5 v-11 h6 v5 h7 v-9 h7 v15 h5", GLASS_D, 1.4)
-c.path(f"M521,{T + 57} h30", RULE, 1)
-c.item(563, T + 42, "Daily use", ["When people are home", "and how warm they like it"])
-c.fan(524, T + 68, 0.8)
-c.item(563, T + 76, "Ventilation", ["How fresh air gets in"])
+c.path(f"M521,{T + 47} h5 v-11 h6 v5 h7 v-9 h7 v15 h5", GLASS_D, 1.4)
+c.path(f"M521,{T + 51} h30", RULE, 1)
+c.item(563, T + 36, "Daily use", ["When people are home", "and how warm they like it"])
+c.fan(524, T + 60, 0.8)
+c.item(563, T + 68, "Ventilation", ["How fresh air gets in"])
 c.path(
-    f"M521,{T + 109} h18 q6,0 6,-4 t-5,-3 M524,{T + 114} h25"
-    f" M521,{T + 119} h13 q6,0 6,4 t-5,3",
+    f"M521,{T + 98} h18 q6,0 6,-4 t-5,-3 M524,{T + 103} h25"
+    f" M521,{T + 108} h13 q6,0 6,4 t-5,3",
     BLUE,
     1.4,
 )
-c.item(563, T + 106, "Air leakage", ["How leaky it is, by", "building type and age"])
+c.item(563, T + 91, "Air leakage", ["How leaky it is, by", "building type and age"])
+c.text(521, T + 124, "From Sveby, Boverket and TABULA", 7.5, SOFT)
 c.save(sys.argv[1])
