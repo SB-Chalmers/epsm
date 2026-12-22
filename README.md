@@ -33,7 +33,7 @@ data, the building database, running at scale and looking at results in 3D.
 
 ## From building inputs to renovation choices
 
-![EPSM platform in six steps: describe the building, choose renovations, simulate the year, energy, climate and cost, and compare, around a cutaway of an apartment block that is half renovated](docs/assets/welcome/Figure_03a_epsm_simulation_platform.png)
+![EPSM platform in six steps: describe the building, choose renovations, simulate the year, energy, climate and cost, and compare, around a cutaway of an apartment block with its new facade partly in place](docs/assets/welcome/Figure_03a_epsm_simulation_platform.png)
 
 Follow one building from its inputs to a comparison of energy, climate impact and
 cost. The drawing is conceptual. The bars are real results for the sample dataset's

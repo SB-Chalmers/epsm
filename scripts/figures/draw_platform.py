@@ -34,7 +34,7 @@ c.path(
     0.8,
     extra='stroke-dasharray="5 4"',
 )
-X0, XM, X1, Y0, Y1, F, N = 3.5, 11.5, 19.5, 5, 13, 3.7, 3
+X0, X1, Y0, Y1, F, N = 3.5, 19.5, 5, 13, 3.7, 3
 TOP, E_ = F * N, Y1 + 0.5
 c.tree(1.7, 13.4, 0.75)
 c.flat(0, X0 - 0.6, X1 + 0.6, Y0, Y1 + 0.8, "#CBD6C2")
@@ -106,34 +106,44 @@ for f in range(N + 1):
     c.side(X1, Y0, Y1, max(f * F - 0.05, 0), min(f * F + 0.35, TOP + 0.35), "#8E9BA2")
 for q in (Y0, Y1 - 0.35):
     c.side(X1, q, q + 0.35, 0, TOP + 0.35, "#8E9BA2")
-c.front(Y1, X0, XM, 0, TOP + 0.35, OCHRE)
-for x, z, w in ((3.8, 6.4, 1.1), (6.2, 7.2, 0.8), (9.0, 3.2, 1.3), (10.1, 10.6, 0.9)):
+# One building: the old wall runs the full length, and the new skin is going on.
+# On each floor the insulation is one window ahead of the finished facade.
+BAY, INS, INS_COLOUR = 2.6, Y1 + 0.28, "#F8E2A0"
+c.front(Y1, X0, X1, 0, TOP + 0.35, OCHRE)
+for x, z, w in ((3.8, 6.4, 1.1), (6.2, 7.2, 0.8), (6.0, 3.2, 1.3), (10.1, 10.6, 0.9)):
     c.front(Y1, x, x + w, z, z + 0.25, "#D39F50")
-c.flat(TOP + 0.35, XM, X1, Y1, E_, "#8FC2BC")
-c.front(E_, XM, X1, 0, TOP + 0.35, TEAL)
-c.side(X1, Y1, E_, 0, TOP + 0.35, YELLOW)
 for f in range(N):
-    for i in range(3):
-        z, x = f * F + 1.3, X0 + 0.7 + i * 2.5
-        if f or i != 1:
-            c.front(Y1, x, x + 1.4, z, z + 1.7, "#F8EBD2")
-            c.front(Y1, x + 0.14, x + 0.64, z + 0.14, z + 1.56, GLASS_D)
-            c.front(Y1, x + 0.76, x + 1.26, z + 0.14, z + 1.56, GLASS_D)
-        x = XM + 0.65 + i * 2.5
-        c.front(E_, x, x + 1.7, z - 0.15, z + 1.85, "#FFFFFF")
-        c.front(E_, x + 0.14, x + 1.56, z - 0.01, z + 1.71, "#8CC3D6")
+    z, zt = f * F, (f + 1) * F + (0.35 if f == N - 1 else 0)
+    bare, clad = X0 + (f + 2) * BAY, X0 + (f + 3) * BAY
+    c.front(INS, bare, X1, z, zt, INS_COLOUR)
+    c.flat(zt, bare, X1, Y1, INS, "#FCF1CC")
+    c.side(X1, Y1, INS, z, zt, YELLOW)
+    c.front(E_, clad, X1, z, zt, TEAL)
+    c.flat(zt, clad, X1, INS, E_, "#8FC2BC")
+    c.side(X1, INS, E_, z, zt, TEAL_D)
+for f in range(N):
+    for i in range(6):
+        z, x = f * F + 1.3, X0 + 0.55 + i * BAY
+        if i < f + 2:
+            if f or i != 1:
+                c.front(Y1, x, x + 1.5, z, z + 1.7, "#F8EBD2")
+                c.front(Y1, x + 0.14, x + 0.69, z + 0.14, z + 1.56, GLASS_D)
+                c.front(Y1, x + 0.81, x + 1.36, z + 0.14, z + 1.56, GLASS_D)
+            continue
+        y = INS if i == f + 2 else E_
+        c.front(y, x, x + 1.5, z, z + 1.7, "#FFFFFF")
+        c.front(y, x + 0.14, x + 1.36, z + 0.14, z + 1.56, "#8CC3D6")
         c.face(
             [
-                (x + 0.4, E_, z),
-                (x + 0.75, E_, z),
-                (x + 1.35, E_, z + 1.7),
-                (x + 1.0, E_, z + 1.7),
+                (x + 0.35, y, z + 0.14),
+                (x + 0.65, y, z + 0.14),
+                (x + 1.15, y, z + 1.56),
+                (x + 0.85, y, z + 1.56),
             ],
             "#BFE0EA",
         )
-c.front(Y1, X0 + 3.2, X0 + 4.6, 0, 2.6, "#7A4B2F")
-c.flat(TOP + 0.35, X0, XM, Y0, Y1, "#A9937A")
-c.flat(TOP + 0.35, XM, X1, Y0, Y1, "#DCE6E5")
+c.front(Y1, X0 + BAY + 0.6, X0 + BAY + 2.0, 0, 2.6, "#7A4B2F")
+c.flat(TOP + 0.35, X0, X1, Y0, Y1, "#C2B5A3")
 c.box(4.8, 5.8, 7.0, 8.0, TOP + 0.35, TOP + 1.9, "#C98B6B", "#A7593B", "#8F4A30")
 c.box(14.2, 16.8, 8.0, 9.8, TOP + 0.35, TOP + 1.7, "#F4F6F6", "#C3CDD1", "#A9B6BC")
 for x, y in ((4.6, 10.8), (7.4, 10.8), (9.8, 9.8)):
@@ -177,16 +187,14 @@ for i, s in enumerate(("S", "F", "FT", "FTX")):
     c.rect(a + 25 + i * 21, 51, 19, 11, (OCHRE_L, OCHRE_L, SKY, TEAL_L)[i], rx=5.5)
     c.text(a + 34.5 + i * 21, 59.2, s, 7.5, weight=700, anchor="middle")
 
-# Name the two halves of the building. The colours match the bars in step 6
-for px, y, wall, words, sub, colour in (
-    (196, 240, (6.2, Y1, 1.2), "Today", "Old walls and windows", OCHRE),
-    (268, 276, (13.6, E_, 0.9), "Renovated", "Insulated, with new windows", TEAL),
+# Today and Renovated match the bars in step 6
+for y, words, colour in (
+    (248, "Today", OCHRE),
+    (263, "New insulation", INS_COLOUR),
+    (278, "Renovated", TEAL),
 ):
-    a, b = c.P(*wall)
-    c.leader(a, y - 10, a, b)
-    c.rect(px, y - 7.8, 9, 9, colour, rx=1.5)
-    c.text(px + 13, y, words, 8.5, weight=700)
-    c.text(px + 13, y + 9.5, sub, 7.5, SOFT)
+    c.rect(188, y, 9, 9, colour, rx=1.5)
+    c.text(201, y + 7.8, words, 8, weight=700)
 
 # All six boxes share one grid: equal widths, equal gaps, equal outer margins
 GAP = 12
