@@ -150,7 +150,7 @@ for name, size, t, kind in slabs:
     x = f + (3.0 - t if t < 1 else 2.55)
 
 # 4 Parts -----------------------------------------------------------------
-c.step(4, COLUMNS[3] + 8, 31, "Rate each part")
+c.step(4, COLUMNS[3] + 8, 31, "Rate the building")
 c.text(521, 47, "The U-value shows how fast heat", 7.5, SOFT)
 c.text(521, 56, "leaks through. Lower is better", 7.5, SOFT)
 c.view(587, 122, 5.6)
