@@ -13,47 +13,47 @@
     },
     "epsm_data": {
       "version": "0.9.0rc2",
-      "revision": "b985e8b47941a39dd97a616a59a0cc789a9d2c76",
+      "revision": "4149cd911596ee6b56d317b41c15501c44a531bc",
       "role": "scientific"
     },
     "epsm_core": {
       "version": "0.11.0",
-      "revision": "a6ec4da79bfe3996d4f259e2b48d12c36d12c41b",
+      "revision": "331b80ddff24c2096e1592de108340ce1f4cc5e1",
       "role": "scientific"
     },
     "epsm_rc": {
       "version": "0.13.0",
-      "revision": "a9086dee46062270184a91e5b1d29ce1252192d0",
+      "revision": "f4ad86d3d47f0bf5084ee649fbc41027d07787bb",
       "role": "scientific"
     },
     "epsm_lca": {
-      "version": "0.5.0",
-      "revision": "37dcf0b7dd7f9a90fdacb25eeccf325276f75e0b",
+      "version": "0.6.0",
+      "revision": "19cd15d19e282985c147d139fdc51171d8d75955",
       "role": "scientific"
     },
     "epsm_db": {
       "version": "0.6.1",
-      "revision": "8fb102fe108604c23accb66f025c50ea1b2d9955",
+      "revision": "2e361dba5f887f12542d578ba60f78c2cc60b294",
       "role": "scientific"
     },
     "epsm_workflows": {
-      "version": "0.6.2",
-      "revision": "248b9b81c62eaae9e314019e1415208c1e96a89a",
+      "version": "0.7.0",
+      "revision": "ee8505c4b5c9810593c67502b99e7cc2850513d3",
       "role": "scientific"
     },
     "epsm_studies": {
       "version": "0.5.1",
-      "revision": "2bfbc753b13267d5d040f9cfba6f08d7d2dcbe10",
+      "revision": "6ab35aa4162b666bdfa5aea32a9aceed058e66ee",
       "role": "scientific"
     },
     "smhi2epw": {
       "version": "1.4.0",
-      "revision": "89ec01a9a7f9e6e11c68c187ee8adadc54d9c649",
+      "revision": "73c8e62330e7d8e011c970e835e07a1d7c8b073f",
       "role": "scientific"
     },
     "epsm_viewer": {
-      "version": "0.1.0",
-      "revision": "dc0d2d87edf464d67053eb41720cbff351124b38",
+      "version": "0.2.0",
+      "revision": "d5762307c5c993529a5785035865f9a2d6f59eec",
       "role": "display"
     }
   }
