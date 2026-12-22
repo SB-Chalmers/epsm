@@ -197,10 +197,16 @@
 <text x="433.1" y="59.2" font-size="7.5" fill="#22313A" font-weight="700" text-anchor="middle">FT</text>
 <rect x="444.6" y="51.0" width="19.0" height="11.0" rx="5.5" fill="#CFE4E0" stroke="none" stroke-width="0.8"/>
 <text x="454.1" y="59.2" font-size="7.5" fill="#22313A" font-weight="700" text-anchor="middle">FTX</text>
-<rect x="188.0" y="262.0" width="9.0" height="9.0" rx="1.5" fill="#E3B062" stroke="none" stroke-width="0.8"/>
-<text x="201.0" y="269.8" font-size="8" fill="#22313A" font-weight="700" text-anchor="start">Today</text>
-<rect x="188.0" y="277.0" width="9.0" height="9.0" rx="1.5" fill="#3E8E88" stroke="none" stroke-width="0.8"/>
-<text x="201.0" y="284.8" font-size="8" fill="#22313A" font-weight="700" text-anchor="start">Renovated</text>
+<path d="M261.5,230.0 L261.5,150.4" fill="none" stroke="#22313A" stroke-width="0.6" stroke-linecap="round" stroke-linejoin="round" />
+<circle cx="261.5" cy="150.4" r="1.7" fill="#FFFFFF" stroke="#22313A" stroke-width="0.8"/>
+<rect x="196.0" y="232.2" width="9.0" height="9.0" rx="1.5" fill="#E3B062" stroke="none" stroke-width="0.8"/>
+<text x="209.0" y="240.0" font-size="8.5" fill="#22313A" font-weight="700" text-anchor="start">Today</text>
+<text x="209.0" y="249.5" font-size="7.5" fill="#55646D" font-weight="400" text-anchor="start">Old walls and windows</text>
+<path d="M308.7,266.0 L308.7,183.9" fill="none" stroke="#22313A" stroke-width="0.6" stroke-linecap="round" stroke-linejoin="round" />
+<circle cx="308.7" cy="183.9" r="1.7" fill="#FFFFFF" stroke="#22313A" stroke-width="0.8"/>
+<rect x="268.0" y="268.2" width="9.0" height="9.0" rx="1.5" fill="#3E8E88" stroke="none" stroke-width="0.8"/>
+<text x="281.0" y="276.0" font-size="8.5" fill="#22313A" font-weight="700" text-anchor="start">Renovated</text>
+<text x="281.0" y="285.5" font-size="7.5" fill="#55646D" font-weight="400" text-anchor="start">Insulated, with new windows</text>
 <rect x="12.0" y="12.0" width="155.1" height="286.0" rx="6" fill="#F3F6F5" stroke="none" stroke-width="0.8"/>
 <rect x="513.2" y="12.0" width="155.1" height="286.0" rx="6" fill="#F3F6F5" stroke="none" stroke-width="0.8"/>
 <rect x="12.0" y="310.0" width="155.1" height="131.5" rx="6" fill="#F3F6F5" stroke="none" stroke-width="0.8"/>

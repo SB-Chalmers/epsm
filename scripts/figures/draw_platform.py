@@ -177,10 +177,16 @@ for i, s in enumerate(("S", "F", "FT", "FTX")):
     c.rect(a + 25 + i * 21, 51, 19, 11, (OCHRE_L, OCHRE_L, SKY, TEAL_L)[i], rx=5.5)
     c.text(a + 34.5 + i * 21, 59.2, s, 7.5, weight=700, anchor="middle")
 
-# The colours match the bars in step 6
-for y, words, colour in ((262, "Today", OCHRE), (277, "Renovated", TEAL)):
-    c.rect(188, y, 9, 9, colour, rx=1.5)
-    c.text(201, y + 7.8, words, 8, weight=700)
+# Name the two halves of the building. The colours match the bars in step 6
+for px, y, wall, words, sub, colour in (
+    (196, 240, (6.2, Y1, 1.2), "Today", "Old walls and windows", OCHRE),
+    (268, 276, (13.6, E_, 0.9), "Renovated", "Insulated, with new windows", TEAL),
+):
+    a, b = c.P(*wall)
+    c.leader(a, y - 10, a, b)
+    c.rect(px, y - 7.8, 9, 9, colour, rx=1.5)
+    c.text(px + 13, y, words, 8.5, weight=700)
+    c.text(px + 13, y + 9.5, sub, 7.5, SOFT)
 
 # All six boxes share one grid: equal widths, equal gaps, equal outer margins
 GAP = 12

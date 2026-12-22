@@ -29,12 +29,12 @@
     {
       "file": "Figure_03a_epsm_simulation_platform.png",
       "source": "scripts/figures/draw_platform.py",
-      "sha256": "816459eb3e9b3dab0ba46db6fee4970d3afe446c17481dd595658336367dee91"
+      "sha256": "9442833bbfdf4f260675ab491184de69c4f2d9742c4555a668d74b6581923c63"
     },
     {
       "file": "Figure_03a_epsm_simulation_platform.svg",
       "source": "scripts/figures/draw_platform.py",
-      "sha256": "fd3f59ee3baf79ed7fd60004769e99497e490025ad900c448748859f3832479e"
+      "sha256": "3b390ed75ad1fa2c4d15ef4aa3694625f3e0abdc3f1e35cba0f3d2be894ed673"
     }
   ]
 }
