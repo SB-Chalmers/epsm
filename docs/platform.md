@@ -67,13 +67,13 @@ the symbol tells you which job a package owns. Names remain visible beside icons
 
 ## The definitions behind the building
 
-![EPSM data model in six steps: sources, materials, the layers of a 1961 to 1975 multi-family wall pulled apart, components, element U-values, and the grid of building archetypes](assets/welcome/Figure_03_epsm_data_model.png)
+![EPSM data model in six steps: gather the data, describe materials, build up a wall from a 1961 to 1975 apartment block, rate each part by its U-value, sort into typical buildings, and fill in daily use, ventilation and air leakage](assets/welcome/Figure_03_epsm_data_model.png)
 
 Data provides reusable construction and operating definitions with their sources.
 Core assigns them to physical geometry and calculates quantities. The wall and the
 U-values in the figure are the catalogue's multi-family archetype for 1961–1975
-(`mf_se02`), existing and after the standard renovation. Components follow Stewart
-Brand's shearing layers: the parts of a building that change at different rates. See the
+(`mf_se02`), existing and after the standard renovation. The archetypes also carry a
+window share and are used across three climate zones. See the
 [Data catalogue](https://github.com/SB-Chalmers/epsm_data) to explore or author
 these inputs. Editable SVG versions of the
 [data model](assets/welcome/Figure_03_epsm_data_model.svg) and
