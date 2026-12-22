@@ -9,6 +9,7 @@ from isometric import (
     INK,
     OCHRE,
     OCHRE_D,
+    OCHRE_L,
     PANEL,
     RULE,
     SKY,
@@ -152,8 +153,7 @@ c.path(
     BLUE,
     1.3,
 )
-c.text(a - 6, b - 24, "Air leakage", 8, weight=700, anchor="end")
-c.text(a - 6, b - 15, "Cold draughts", 7.5, SOFT, anchor="end")
+c.text(a - 6, b - 16, "Air leakage", 8, weight=700, anchor="end")
 
 # What happens indoors
 for f, head, sub in (
@@ -173,6 +173,9 @@ for i, words in enumerate(
     ("How fresh air gets in: through vents,", "or by fans that can also save heat")
 ):
     c.text(a + 25, 36 + 9 * i, words, 7.5, SOFT)
+for i, s in enumerate(("S", "F", "FT", "FTX")):
+    c.rect(a + 25 + i * 21, 51, 19, 11, (OCHRE_L, OCHRE_L, SKY, TEAL_L)[i], rx=5.5)
+    c.text(a + 34.5 + i * 21, 59.2, s, 7.5, weight=700, anchor="middle")
 
 # The colours match the bars in step 6
 for y, words, colour in ((262, "Today", OCHRE), (277, "Renovated", TEAL)):
