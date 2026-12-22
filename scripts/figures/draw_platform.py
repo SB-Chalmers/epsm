@@ -157,18 +157,20 @@ c.text(a - 6, b - 16, "Air leakage", 8, weight=700, anchor="end")
 
 # What happens indoors
 for f, head, sub in (
-    (2, "Internal gains", "Lights, appliances"),
-    (1, "Hot water", "Reported separately"),
-    (0, "Use profiles", "People, setpoints"),
+    (2, "Internal gains", ("Heat given off by", "lights and appliances")),
+    (1, "Hot water", ("Heated too, but", "counted separately")),
+    (0, "Use profiles", ("How people use the", "building, hour by hour")),
 ):
     a, b = c.P(X1, Y0 + 0.9, f * F + 2.2)
     c.leader(448, b - 1, a, b)
-    c.text(451, b + 1, head, 8, weight=700)
-    c.text(451, b + 10, sub, 7.5, SOFT)
+    c.text(451, b - 3, head, 8, weight=700)
+    for i, words in enumerate(sub):
+        c.text(451, b + 6 + 9 * i, words, 7.5, SOFT)
 a, b = c.P(15.5, 8.4, TOP + 1.7)
 c.leader(a + 22, 28, a + 4, b)
 c.text(a + 25, 27, "Ventilation", 8, weight=700)
-c.text(a + 25, 53, "Natural to heat recovery", 7.5, SOFT)
+c.text(a + 25, 53, "How fresh air gets in. FTX", 7.5, SOFT)
+c.text(a + 25, 62, "also recovers heat from the old air", 7.5, SOFT)
 for i, s in enumerate(("S", "F", "FT", "FTX")):
     c.rect(a + 25 + i * 21, 32, 19, 11, (OCHRE_L, OCHRE_L, SKY, TEAL_L)[i], rx=5.5)
     c.text(a + 34.5 + i * 21, 40.2, s, 7.5, weight=700, anchor="middle")
@@ -178,27 +180,52 @@ c.step(1, 14, 24, "Describe the building")
 c.at(16, 42, 1)
 c.path("M2,6 L32,0 L37,20 L23,22 L25,30 L6,33 z", INK, 1.1, SKY)
 c.end()
-c.item(62, 52, "Shape", ["Footprint and storeys,", "drawn or from records"])
+c.item(
+    62,
+    52,
+    "Shape",
+    [
+        "The outline and height of the",
+        "building. They decide how much",
+        "surface can lose heat",
+    ],
+)
 c.layers(17, 98, 0.95)
-c.item(62, 110, "Constructions", ["Envelope and thermal", "mass, layer by layer"])
+c.item(
+    62,
+    110,
+    "Constructions",
+    [
+        "What the walls, roof and",
+        "floors are made of, and how",
+        "well they keep heat in",
+    ],
+)
 c.rect(16, 158, 38, 25, SKY, INK, 1)
 c.rect(24, 165, 22, 11, TEAL_L, INK, 0.8)
 c.path("M16,158 l8,7 M54,158 l-8,7 M16,183 l8,-7 M54,183 l-8,-7", INK, 0.7)
-c.item(62, 166, "Thermal zones", ["Whole building, storey,", "or perimeter and core"])
+c.item(
+    62, 166, "Thermal zones", ["Parts of the building that", "share one temperature"]
+)
 c.weather(18, 218, 1)
-c.item(62, 228, "Weather", ["A full year, hour by", "hour, for the site"])
+c.item(
+    62,
+    228,
+    "Weather",
+    ["Sun, wind and outdoor", "temperature for every", "hour of a year"],
+)
 
 # 2 Renovations -----------------------------------------------------------
 x = 540
 c.step(2, x - 6, 24, "Choose renovations")
 c.layers(x, 42, 0.85)
-c.item(x + 44, 54, "Envelope", ["Walls, attic, floors"])
+c.item(x + 44, 54, "Envelope", ["Insulation in walls,", "attic and floors"])
 c.window(x + 3, 84, 0.9)
-c.item(x + 44, 96, "Windows", ["Lower U-value"])
+c.item(x + 44, 96, "Windows", ["New windows that let", "less heat out"])
 c.fan(x + 2, 124, 0.9)
-c.item(x + 44, 136, "Ventilation", ["With heat recovery"])
+c.item(x + 44, 136, "Ventilation", ["Reuses heat from the", "air going out"])
 c.heat_pump(x - 2, 167, 0.92)
-c.item(x + 44, 178, "Heat pump", ["Replaces the old", "heat source"])
+c.item(x + 44, 178, "Heat pump", ["Draws heat from the", "outdoor air"])
 c.text(x, 222, "All at once, or in stages", 8, weight=700)
 c.path(f"M{x},236 H{x + 122}", INK, 1, arrow=True)
 for dx, year, what in ((20, "2027", "Envelope"), (88, "2035", "Heat pump")):
@@ -215,8 +242,8 @@ for (px, pw), (nx, _) in zip(panels, panels[1:]):
     c.path(f"M{px + pw + 1},{T + 72} H{nx - 1}", INK, 1.2, arrow=True)
 c.step(3, 22, T + 19, "Simulate the year")
 for px, head, sub in (
-    (22, "RC model", ("Fast: compares", "many buildings")),
-    (110, "EnergyPlus", ("Detailed: checks", "close calls")),
+    (22, "RC model", ("A simplified model,", "fast enough for", "many buildings")),
+    (110, "EnergyPlus", ("A detailed model", "for a closer look")),
 ):
     c.rect(px, T + 30, 72, 90, "#FFFFFF", INK if px == 22 else RULE, 1, 4)
     c.text(px + 36, T + 86, head, 8.5, weight=700, anchor="middle")
@@ -262,10 +289,12 @@ c.item(
     410,
     T + 40,
     "Climate impact",
-    ["Energy, materials,", "replacement and", "end of life"],
+    ["Emissions from energy,", "and from materials from", "production to disposal"],
 )
 c.coins(374, T + 87, 1)
-c.item(410, T + 90, "Life-cycle cost", ["Investment, energy", "and replacement"])
+c.item(
+    410, T + 90, "Life-cycle cost", ["What it costs to buy,", "run and replace things"]
+)
 
 c.step(6, 538, T + 19, "Compare")
 # Sample building multi-family-1950s: baseline and "Envelope, then heat pump"
@@ -287,14 +316,14 @@ for px, s, colour in ((582, "Today", OCHRE), (616, "Renovated", TEAL)):
     c.rect(px, T + 97.5, 6.5, 6.5, colour, rx=1)
     c.text(px + 9, T + 103.5, s, 7.5, SOFT)
 c.text(540, T + 118, "Climate and cost: 2027 to 2076", 7.5, SOFT)
-c.text(540, T + 128, "Every run is saved with inputs", 7.5, SOFT)
+c.text(540, T + 128, "Inputs are saved with every run", 7.5, SOFT)
 
 # Materials reach the climate and cost step without passing the simulation
 c.path(f"M{x + 61},266 V290 H439 V{T - 2}", TEAL_D, 1.4, arrow="green")
 c.rect(462, 284, 74, 12, "#FFFFFF")
 c.text(499, 293, "Material quantities", 7.5, TEAL_D, 700, "middle")
 # Inputs and renovations act on the building; building and weather enter the simulation
-c.path("M146,176 H200", INK, 1.2, arrow=True)
+c.path("M160,176 H203", INK, 1.2, arrow=True)
 c.path("M528,222 H440", INK, 1.2, arrow=True)
 c.path(f"M36,262 V{T - 2}", INK, 1.2, arrow=True)
 c.path(f"M262,212 V284 H130 V{T - 2}", INK, 1.2, arrow=True)
