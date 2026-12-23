@@ -24,6 +24,9 @@ Changes on `dev` since 0.8.0rc1. Physical model inputs are unchanged unless a se
 - `portfolio.check()` says which parts of a building have a use without a profile of its
   own, such as a bath, a shop or a restaurant. A generic weekday use stands in there.
   Results do not change (#340).
+- `portfolio.check()` says when a record model's height is doubtful, such as a sports hall
+  modelled only up to its eaves. `storey_height_m` in `from_stock` and its `overrides` sets
+  the height of a record model, under a flat roof. Results do not change without it (#343).
 - RC's default ground model, ISO 13370, no longer depends on epsm_rc's install metadata.
   With old or missing metadata, epsm used a conductance multiplier without saying so
   clearly, which made heating of large buildings on a slab far too high. Such an install

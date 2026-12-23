@@ -342,6 +342,10 @@ def _register_living_area(record):
     return None
 
 
+#: Heights of one roof that differ by less than this are taken to agree.
+HEIGHT_TOLERANCE_M = 0.5
+
+
 def _storey_area_anchor(record, overrides):
     """Floor area that bounds a single-family storey count: EPC Atemp, else register living area."""
     atemp = overrides.get("atemp_m2", record.atemp_m2)
@@ -384,6 +388,41 @@ def _height_evidence(record, component, height):
         height.get("input_geometry_hash") == component.get("geometry_hash"),
         (height.get("details") or {}).get("evidence_resolution"),
     )
+
+
+def _height_doubts(h, *, height, count, reported, pitched, home):
+    """What a researcher should know about one component's height, in sentences.
+
+    ``height`` and ``count`` are the model's; ``reported`` is the storey count the
+    record gives. The heated walls of a pitched roof end at the eaves.
+    """
+    doubts = []
+    eave, ridge = h.get("eave_height_m"), h.get("ridge_height_m")
+    measured = h.get("representative_height_m")
+    if h.get("roof_form") == "pitched_ridge" and _positive(measured):
+        if _positive(ridge) and measured > ridge + HEIGHT_TOLERANCE_M:
+            doubts.append(
+                f"the recorded heights contradict each other: the measured "
+                f"roof height is {measured:.1f} m, above its own ridge at {ridge:.1f} m"
+            )
+        elif _positive(eave) and measured < eave - HEIGHT_TOLERANCE_M:
+            doubts.append(
+                f"the recorded heights contradict each other: the measured "
+                f"roof height is {measured:.1f} m, below its own eaves at {eave:.1f} m"
+            )
+    if pitched and not home and _positive(measured) and measured > 1.5 * height:
+        doubts.append(
+            f"the heated rooms are {height:.1f} m high, up to the eaves, while the "
+            f"measured roof height is {measured:.1f} m. The space under the roof is modelled as "
+            "an unheated attic, so heating is too low if the rooms are open to the roof, "
+            "as in a sports hall"
+        )
+    if reported and count != reported and not home:
+        doubts.append(
+            f"the record gives a storey count of {reported:g}, but the model has {count} because "
+            f"the measured height is {height:.1f} m"
+        )
+    return doubts
 
 
 def _field(receipt, name, value, state, assumption=None):
@@ -777,6 +816,7 @@ def _geometry(record, policy, receipt, overrides):
         raise ValueError("Resolved component geometry is required")
     indexed = {h["component_id"]: h for h in record.heights}
     n = overrides.get("storeys", record.storeys)
+    given_height = overrides.get("storey_height_m")
     if n is not None and (isinstance(n, bool) or not float(n).is_integer() or n <= 0):
         n = None
     parts = []
@@ -876,13 +916,24 @@ def _geometry(record, policy, receipt, overrides):
         if not _positive(height):
             raise ValueError("No usable positive existing body height")
         height = float(height)
-        if measured_form != "flat" and not pitched:
+        if given_height is not None:
+            if n is None:
+                raise ValueError(
+                    "storey_height_m needs the number of storeys: give storeys"
+                )
+            pitched = False
+            height = float(given_height) * n
+            receipt.assumptions.append(
+                f"Component {i}: storey height {given_height:g} m given; {n:g} storeys "
+                "under a flat roof, without an attic"
+            )
+        elif measured_form != "flat" and not pitched:
             receipt.assumptions.append(
                 f"Component {i}: unclear/missing-eave roof completed as compact flat roof at representative height"
             )
         count = n
         storey_source = "override" if "storeys" in overrides else "epc"
-        if (
+        if given_height is None and (
             count is None
             or not policy.minimum_full_floor_height_m
             <= height / count
@@ -927,12 +978,23 @@ def _geometry(record, policy, receipt, overrides):
                     height = implied * policy.typical_floor_height_m
                     pitched = False
         count = int(count)
-        if (
+        if given_height is None and (
             not policy.minimum_full_floor_height_m
             <= height / count
             <= policy.maximum_full_floor_height_m
         ):
             raise ValueError("No reasonable full-floor geometry under this policy")
+        if given_height is None:
+            doubts = _height_doubts(
+                h,
+                height=height,
+                count=count,
+                reported=n,
+                pitched=pitched,
+                home=record.type.value.startswith(("single", "multi")),
+            )
+            if doubts:
+                receipt.identities.setdefault("height_doubts", []).extend(doubts)
         prepared = prepare_geometry(component["geometry"])
         if prepared.status != "accepted":
             raise ValueError(
@@ -1452,6 +1514,7 @@ OVERRIDES = (
     "ventilation",
     "construction_year",
     "storeys",
+    "storey_height_m",
     "basement_storeys",
     "atemp_m2",
     "wwr",
@@ -1991,6 +2054,9 @@ class EPSMBuilding:
                 raise ValueError(
                     "heating must be one of " + ", ".join(HEATING_CARRIERS)
                 )
+            given_height = overrides.get("storey_height_m")
+            if given_height is not None and not _positive(given_height):
+                raise ValueError("storey_height_m must be a positive height in m")
             if "atemp_m2" in overrides and not _positive(overrides["atemp_m2"]):
                 raise ValueError("atemp_m2 must be a positive floor area in m²")
             check_school_options(overrides)

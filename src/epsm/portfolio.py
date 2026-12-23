@@ -129,19 +129,29 @@ def _given_note(values):
     return (f"Given for this building in place of the record: {text}",)
 
 
-def _add_cautions(building, category, use, purposes=(), school=None, blend=None):
+def _add_cautions(
+    building, category, use, purposes=(), school=None, blend=None, heights=()
+):
     """Keep what a researcher should know before trusting a building's results.
 
     They are shown by ``check()`` and listed with the building's assumptions.
     """
     earlier = {f"Check: {text}" for text in building._cautions}
-    building._cautions = _cautions(
-        category, use, building._use, purposes, school, blend
+    building._cautions = (
+        *_cautions(category, use, building._use, purposes, school, blend),
+        *heights,
     )
     building._assumptions = (
         *(text for text in building._assumptions if text not in earlier),
         *(f"Check: {text}" for text in building._cautions),
     )
+
+
+def _height_cautions(receipt):
+    """Doubts about the heights of a record model, each once."""
+    doubts = dict.fromkeys(receipt.identities.get("height_doubts", ()))
+    hint = "; storeys and storey_height_m in overrides= set the right ones"
+    return tuple(text + hint for text in doubts)
 
 
 def _generic_shares(blend):
@@ -872,8 +882,8 @@ class Portfolio(Sequence):
             ``ventilation``, ``climate_zone``, for schools and offices
             ``active_dates``, for schools ``preschool``,
             ``night_setpoint_c``, ``closed_setpoint_c`` and ``systems_run`` (see
-            ``building_from_archetype``), and for ``'simple'``
-            ``storey_height_m``; for ``'record'`` the other overrides of
+            ``building_from_archetype``), and ``storey_height_m``, which gives a
+            ``'record'`` model a flat roof; for ``'record'`` the other overrides of
             ``EPSMBuilding.from_record`` too.
         **defaults
             Choices for inputs a record does not hold. For ``'simple'``, as for
@@ -1082,6 +1092,7 @@ class Portfolio(Sequence):
                 (record.facts or {}).get("purposes") or (),
                 school,
                 receipt.identities["programme_blend"],
+                _height_cautions(receipt),
             )
             built.append(building)
         _check_names_used(names, seen)
