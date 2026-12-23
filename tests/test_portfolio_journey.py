@@ -1283,3 +1283,18 @@ def test_neighbour_and_hot_water_assumptions_fit_the_run(weather):
     assert "No shading neighbours" in lonely and "No shading neighbours" not in shaded
     assert "shade this one: 1" in shaded
     assert "Hot water uses" in shaded and "not measured consumption" not in shaded
+
+
+def test_record_models_count_the_replacement_of_what_they_have(weather, tmp_path):
+    record = _declared_records()[0]
+    built = Portfolio.from_stock(
+        [record], weather=weather, detail="record", heating="district_heat"
+    )
+    assert built[0].construction_year == 1977
+    row = built.evaluate([], directory=tmp_path / "a").rows[0]
+    assert any("counted from 1977" in note for note in row["assumptions"])
+    built[0].construction_year = None
+    without = built.evaluate([], directory=tmp_path / "b").rows[0]
+    assert row["delivered_kwh"] == without["delivered_kwh"]
+    assert row["carbon_total_kgco2e"] > without["carbon_total_kgco2e"]
+    assert row["global_cost"] > without["global_cost"]
