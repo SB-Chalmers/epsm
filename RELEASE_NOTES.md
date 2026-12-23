@@ -39,6 +39,10 @@ A study compared with energy declarations now takes a few lines and no helper co
   many buildings.
 - Record models no longer say that they have no shading neighbours when they do, and the
   note on normal use now says that it is about hot water (#300).
+- **Changed:** `from_stock(detail="record")` keeps the construction year on the building,
+  so replacing its existing windows and equipment is counted, as on the simple route.
+  Climate impact and global cost are higher than before for these buildings, the
+  baseline included. Energy results do not change (#297).
 - **Changed:** without `directory=`, `evaluate()` saves its run files in a new temporary
   folder, as the guide says, not in `outputs/epsm` in the working folder.
   `results.directory` names it. `Building.simulate()` is unchanged (#282).

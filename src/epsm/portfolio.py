@@ -720,6 +720,9 @@ class Portfolio(Sequence):
                 skipped.append({"building": name, "reason": reason})
                 continue
             building.identifier = name
+            building.construction_year = receipt.fields["construction_year"][
+                "model_value"
+            ]
             building._source_record = _source_summary(record, identifier)
             building._use, note = _use_applied(
                 use,
