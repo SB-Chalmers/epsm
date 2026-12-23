@@ -55,6 +55,12 @@ takes that route's overrides, such as `heating=` and `ventilation=`, and lists
 the receipt's assumptions on each building. A record without a heating carrier
 reports heat demand only, so pass `heating=` when the EPC does not give one.
 
+`from_archetypes` and `from_stock` write the operating schedules for the calendar year
+of the weather file, so an actual-year file for 2022 or a leap year such as 2024 works
+as it is. Those buildings belong to that year: to run them with weather for another
+year, build the portfolio again with that weather. `portfolio.check()` says so when the
+years differ.
+
 ## Packages
 
 `RenovationPackage.standard(id)` gives one of the ready-made packages from the

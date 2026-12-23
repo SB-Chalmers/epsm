@@ -1693,20 +1693,23 @@ def _record_omitted_openings(report, receipt):
 def _record_weather(weather, calendar_year):
     """Read and check the EPW for one building; return Core's climate and its identity.
 
-    ``weather`` is an EPW path, or an object with ``epw_path``, ``calendar_year`` and
-    ``sha256`` (such as an older ``epsm_db.weather.WeatherReference``), whose year and
-    checksum are then kept. smhi2epw reads the file, places it on the calendar year and
+    ``weather`` is an EPW path, an ``epsm_core.Weather``, or an object with ``epw_path``,
+    ``calendar_year`` and ``sha256`` (such as an older ``epsm_db.weather.WeatherReference``).
+    The year and checksum of an object are kept; a path uses ``calendar_year``. smhi2epw reads the file, places it on the calendar year and
     requires every field EnergyPlus needs; a changed checksum is an error. The identity
     has the same keys the receipt used before: ``epw_path``, ``calendar_year`` and
     ``sha256``.
     """
-    from epsm_core.weather import climate_from_epw
+    from epsm_core.weather import Weather, climate_from_epw
     from smhi2epw import read_epw
     from smhi2epw.errors import ValidationError
     from smhi2epw.reader import ENERGYPLUS_REQUIRED_FIELDS
 
     expected = None
-    if hasattr(weather, "epw_path") and hasattr(weather, "sha256"):
+    if isinstance(weather, Weather):
+        expected, calendar_year = weather.sha256, weather.calendar_year
+        weather = weather.path
+    elif hasattr(weather, "epw_path") and hasattr(weather, "sha256"):
         expected = weather.sha256
         calendar_year = weather.calendar_year
         weather = weather.epw_path

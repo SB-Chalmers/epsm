@@ -34,6 +34,54 @@ _SCENARIO_CARRIERS = {
 BASELINE = "Baseline"
 
 
+def _schedule_years(value):
+    """Calendar years named by the schedules inside one Core input."""
+    from epsm_core.specs import ScheduleSpec
+    from pydantic import BaseModel
+
+    if isinstance(value, ScheduleSpec):
+        return set(value.declared_years)
+    if isinstance(value, BaseModel):
+        items = (getattr(value, name) for name in type(value).model_fields)
+    elif isinstance(value, dict):
+        items = value.values()
+    elif isinstance(value, (list, tuple)):
+        items = value
+    else:
+        return set()
+    return set().union(*map(_schedule_years, items))
+
+
+def readiness_with_weather(building, engine, weather):
+    """Core's readiness, plus whether the schedules belong to the weather year.
+
+    Schedules with a value per hour or dated periods hold for one calendar year,
+    and an engine refuses to run them with weather for another.
+    """
+    readiness = building.readiness(engine=engine)
+    years = _schedule_years(
+        (
+            building.operation,
+            building.hvac,
+            building.zone_uses,
+            building.unconditioned_exchange,
+        )
+    ) - {weather.calendar_year}
+    if not years:
+        return readiness
+    written = ", ".join(map(str, sorted(years)))
+    return replace(
+        readiness,
+        unsupported=(
+            *readiness.unsupported,
+            f"operating schedules for {written} with weather for "
+            f"{weather.calendar_year}: build the building again with this weather "
+            "(calendar_year= in building_from_archetype), or use weather for "
+            f"{written}",
+        ),
+    )
+
+
 def design_temperature_from_weather(weather):
     """Lowest daily mean outdoor temperature in a weather file, in degrees Celsius.
 
@@ -643,7 +691,7 @@ def evaluate_building(building, plan):
     weather = _weather(plan)
     renovations = plan.renovations or _catalogues()[1]
     directory = Path(plan.directory) if plan.directory else None
-    readiness = building.readiness(engine=plan.engine)
+    readiness = readiness_with_weather(building, plan.engine, weather)
     if not readiness.ready:
         reasons = tuple(
             [f"Missing input: {m}" for m in readiness.missing]

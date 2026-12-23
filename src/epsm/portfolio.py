@@ -533,7 +533,7 @@ class Portfolio(Sequence):
             try:
                 model, receipt = EPSMBuilding.from_record(
                     record,
-                    weather=weather.climate.epw_path,
+                    weather=weather,
                     overrides=dict(overrides) or None,
                     preflight=False,
                 )
@@ -597,12 +597,12 @@ class Portfolio(Sequence):
             One row per building. It is true when all of them are ready. No
             simulation runs and nothing is written.
         """
-        from .evaluate import engine_name
+        from .evaluate import engine_name, readiness_with_weather
 
         key = engine_name(engine)
         rows = []
         for building in self._buildings:
-            readiness = building.readiness(engine=key)
+            readiness = readiness_with_weather(building, key, self.weather)
             rows.append(
                 dict(
                     building=building.identifier,
