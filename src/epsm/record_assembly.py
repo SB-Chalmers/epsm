@@ -1422,6 +1422,20 @@ def _context(record, policy, receipt, geometry, rows):
     return context
 
 
+#: Values ``EPSMBuilding.from_record(overrides=...)`` takes in place of the record's.
+OVERRIDES = (
+    "heating",
+    "ventilation",
+    "construction_year",
+    "storeys",
+    "basement_storeys",
+    "wwr",
+    "climate_zone",
+    "renovation_state",
+    "component_states",
+    "component_sources",
+    "context_rows",
+)
 HEATING_CARRIERS = ("district_heat", "electric_direct", "heat_pump", "fuel")
 """Carrier families a caller can name with the ``heating`` override (epsm_db's EPC families)."""
 
@@ -1940,20 +1954,12 @@ class EPSMBuilding:
             from .catalogue_application import resolve_building_archetype
 
             overrides = dict(overrides or {})
-            if set(overrides) - {
-                "storeys",
-                "basement_storeys",
-                "construction_year",
-                "ventilation",
-                "wwr",
-                "climate_zone",
-                "renovation_state",
-                "component_states",
-                "component_sources",
-                "context_rows",
-                "heating",
-            }:
-                raise ValueError("Unknown model override")
+            unknown = sorted(set(overrides) - set(OVERRIDES))
+            if unknown:
+                raise ValueError(
+                    f"Unknown model override {', '.join(unknown)}; choose from "
+                    + ", ".join(OVERRIDES)
+                )
             if overrides.get("heating") not in (None, *HEATING_CARRIERS):
                 raise ValueError(
                     "heating must be one of " + ", ".join(HEATING_CARRIERS)

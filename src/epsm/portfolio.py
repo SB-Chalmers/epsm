@@ -26,6 +26,10 @@ TYPICAL_STOREY_HEIGHT_M = 3.0
 FUEL_EFFICIENCY = 0.9
 #: Added to the reason a record was skipped by the simple route.
 SIMPLE_HINT = "; detail='record' reads more of the record and may build it"
+HEATING = ("district_heat", "electric_direct", "fuel", "heat_pump")
+VENTILATION = ("S", "F", "FT", "FTX")
+#: Options ``from_stock`` takes besides its named ones, for the simple route.
+SIMPLE_OPTIONS = ("heating", "ventilation", "climate_zone", "storey_height_m")
 CATEGORIES = ("single_family", "multi_family", "school", "office")
 #: How buildings are used, by the name of Data's operating standard.
 USES = {"normal": "sveby", "measured": "measured"}
@@ -38,6 +42,25 @@ def _checked_use(use):
             f"the existing stock, to compare with measured energy); got {use!r}"
         )
     return use
+
+
+def _check_options(options, detail):
+    """Refuse a mistyped option once, instead of failing for every record."""
+    if detail == "simple":
+        valid = (*SIMPLE_OPTIONS, "calendar_year")
+    else:
+        from .record_assembly import OVERRIDES as valid
+    unknown = sorted(set(options) - set(valid))
+    if unknown:
+        raise TypeError(
+            f"from_stock(detail={detail!r}) has no option {', '.join(unknown)}; "
+            "choose from use, labels, " + ", ".join(valid)
+        )
+    for name, choices in (("heating", HEATING), ("ventilation", VENTILATION)):
+        if options.get(name) not in (None, *choices):
+            raise ValueError(
+                f"{name} is one of {', '.join(choices)}; got {options[name]!r}"
+            )
 
 
 def _use_applied(use, category, era):
@@ -541,7 +564,10 @@ class Portfolio(Sequence):
         Raises
         ------
         ValueError
-            No record could become a building, or ``detail`` is unknown.
+            No record could become a building, or an option has an unknown value.
+        TypeError
+            An option does not exist for this ``detail``. Both errors list the
+            choices, and are raised before any record is read.
 
         Notes
         -----
@@ -553,6 +579,7 @@ class Portfolio(Sequence):
         if detail not in ("simple", "record"):
             raise ValueError(f"detail is 'simple' or 'record', not {detail!r}")
         _checked_use(use)
+        _check_options(defaults, detail)
         names = _names(labels)
         if detail == "record":
             return cls._from_record_models(stock, weather, defaults, use, names)

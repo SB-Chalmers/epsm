@@ -22,6 +22,11 @@ A study compared with energy declarations now takes a few lines and no helper co
   left out (#285).
 - The simple route takes the construction year from the energy declaration when the
   register has none, so fewer records are skipped (#283).
+- A mistyped option to `from_stock` gives one error that lists the valid options, not
+  one failure per record (#291).
+- `results.filter(package="windows_ftx")` works as well as the package's name, and a
+  building or package that is not in the results raises an error that lists the names,
+  instead of returning an empty table (#292).
 - **Changed:** without `directory=`, `evaluate()` saves its run files in a new temporary
   folder, as the guide says, not in `outputs/epsm` in the working folder.
   `results.directory` names it. `Building.simulate()` is unchanged (#282).

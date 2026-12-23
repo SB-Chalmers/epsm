@@ -1151,3 +1151,24 @@ def test_worker_processes_keep_the_declaration(weather, tmp_path):
     here = portfolio.evaluate([], directory=tmp_path / "a").table("epc")
     there = portfolio.evaluate([], workers=2, directory=tmp_path / "b").table("epc")
     assert list(here) == list(there)
+
+
+@pytest.mark.parametrize("detail", ["simple", "record"])
+def test_a_wrong_option_is_named_once_with_the_valid_ones(weather, detail):
+    options = {"weather": weather, "detail": detail}
+    with pytest.raises(TypeError, match="no option heatng; choose from .*heating"):
+        Portfolio.from_stock([], heatng="district_heat", **options)
+    with pytest.raises(ValueError, match="heating is one of district_heat"):
+        Portfolio.from_stock([], heating="district heating", **options)
+    with pytest.raises(ValueError, match="ventilation is one of S, F, FT, FTX"):
+        Portfolio.from_stock([], ventilation="ftx", **options)
+
+
+def test_filter_takes_a_package_id_and_refuses_unknown_names(results):
+    by_name = results.filter(package="Heat pump")
+    assert len(by_name) and by_name.rows == results.filter(package="heat_pump").rows
+    assert len(results.filter(package="Baseline")) == 2
+    with pytest.raises(ValueError, match="choose from Baseline, Envelope, Heat pump"):
+        results.filter(package="windows_ftx")
+    with pytest.raises(ValueError, match="choose from house, block"):
+        results.filter(building="House")
