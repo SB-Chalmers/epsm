@@ -129,22 +129,47 @@ def _given_note(values):
     return (f"Given for this building in place of the record: {text}",)
 
 
-def _add_cautions(building, category, use, purposes=(), school=None):
+def _add_cautions(building, category, use, purposes=(), school=None, blend=None):
     """Keep what a researcher should know before trusting a building's results.
 
     They are shown by ``check()`` and listed with the building's assumptions.
     """
     earlier = {f"Check: {text}" for text in building._cautions}
-    building._cautions = _cautions(category, use, building._use, purposes, school)
+    building._cautions = _cautions(
+        category, use, building._use, purposes, school, blend
+    )
     building._assumptions = (
         *(text for text in building._assumptions if text not in earlier),
         *(f"Check: {text}" for text in building._cautions),
     )
 
 
-def _cautions(category, use, applied, purposes, school=None):
+def _generic_shares(blend):
+    """Parts of a record model whose use has no profile of its own, by area share."""
+    return {
+        part["name"]: part["area_fraction"]
+        for part in (blend or {}).get("components", ())
+        if part["source"] == "epsm.generic_other.v1"
+    }
+
+
+def _cautions(category, use, applied, purposes, school=None, blend=None):
     """Sentences about a building that can be simulated but may mislead."""
     cautions = []
+    generic = _generic_shares(blend)
+    if generic:
+        parts = ", ".join(
+            f"{name.replace('_', ' ')} ({share:.0%} of the area)"
+            for name, share in generic.items()
+        )
+        cautions.append(
+            f"EPSM has no profile for {parts}: a generic weekday use stands in for the "
+            "people, electricity, hot water and ventilation there, not the building's "
+            "own use or calendar"
+        )
+    names = {part["name"] for part in (blend or {}).get("components", ())}
+    if category == "school" and names and "school" not in names:
+        return tuple(cautions)  # a school building without school use: a sports hall
     if use == "measured" and applied == "normal":
         cautions.append(
             f"measured use was asked for, but there are no measured values for "
@@ -1056,6 +1081,7 @@ class Portfolio(Sequence):
                 use,
                 (record.facts or {}).get("purposes") or (),
                 school,
+                receipt.identities["programme_blend"],
             )
             built.append(building)
         _check_names_used(names, seen)
