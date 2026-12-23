@@ -106,3 +106,48 @@ def resolve_engine_options(engine, options):
         getattr(described, "assumptions", None)
         or ("RC reduction settings supplied by the caller",)
     )
+
+
+def fallback_settings(engine, options):
+    """RC's settings for a foundation its default ground model can't resolve.
+
+    None for another engine and when the caller chose the settings, which are
+    never replaced.
+    """
+    if engine != "epsm_rc" or (options or {}).get("settings") is not None:
+        return None
+    return _default_rc_engine().fallback_settings
+
+
+def ground_settings(building, settings, fallback, weather):
+    """The RC settings one building runs with, and a sentence when they differ.
+
+    Parameters
+    ----------
+    building : epsm_core.Building
+        Building to simulate.
+    settings : epsm_rc.RCSettings
+        The default settings, with ISO 13370 ground.
+    fallback : epsm_rc.RCSettings or None
+        What ``fallback_settings`` returned.
+    weather : epsm_core.Weather
+        RC resolves the foundation only with weather.
+
+    Returns
+    -------
+    tuple
+        Settings, and None or why the simplified ground model is used.
+    """
+    if fallback is None:
+        return settings, None
+    from epsm_rc import preflight
+
+    for item in preflight(building, weather=weather, settings=settings)["diagnostics"]:
+        if item["code"] == "rc_ground" and "ISO13370" in item["message"]:
+            reason = item["message"].removeprefix("ISO13370 ")
+            return fallback, (
+                "heat loss to the ground uses a simplified model (conductance "
+                "multiplier), because RC's ISO 13370 model can't describe this "
+                f"foundation: {reason}. Its heating is less certain"
+            )
+    return settings, None

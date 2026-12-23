@@ -14,7 +14,12 @@ from __future__ import annotations
 import math
 from subprocess import SubprocessError
 
-from ._engines import ENGINES, resolve_engine_options
+from ._engines import (
+    ENGINES,
+    fallback_settings,
+    ground_settings,
+    resolve_engine_options,
+)
 
 DEFAULT_OUTPUTS = (
     {
@@ -263,7 +268,11 @@ def preflight(
 
             if settings is None:
                 chosen, assumptions = resolve_engine_options(engine, {})
-                settings = chosen["settings"]
+                settings, note = ground_settings(
+                    building, chosen["settings"], fallback_settings(engine, {}), weather
+                )
+                if note:
+                    assumptions = (*assumptions, note)
             report = rc_preflight(building, weather=weather, settings=settings)
             diagnostics.extend(report["diagnostics"])
             effective = report.get("settings")

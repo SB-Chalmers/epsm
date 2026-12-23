@@ -10,6 +10,12 @@ Changes on `dev` since 0.8.0rc1. Physical model inputs are unchanged unless a se
   now gives the same results as a complete one, or an error that says how to install
   epsm_rc again. **If you ran studies in an environment that was updated piece by piece,
   run them again.** Results of a complete install do not change (#320).
+- A foundation that RC's ISO 13370 model can't describe, such as one around a courtyard,
+  runs with the simplified ground model, and `check()` and the assumptions say so. Those
+  buildings used to fail (#331). The guide and examples use RC's defaults instead of the
+  simplified ground model (#332).
+- `from_stock` reads all records before it builds the models, so a database that closes
+  idle connections no longer interrupts it (#333).
 - `portfolio.check()` lists warnings: measured use that is not available for a building
   type (#322), school use for preschools and universities (#323), and a heated area that
   does not fit the building (#324).
