@@ -1092,11 +1092,29 @@ def evaluate(
             price_year=price_year,
             currency=currency,
             replacements=plan.replacements,
-            weather=weather.to_dict(),
+            weather=_weather_settings(weather, buildings),
             **({"skipped": [dict(item) for item in skipped]} if skipped else {}),
         ),
         directory=directory,
     )
+
+
+def _weather_settings(weather, buildings):
+    """The weather as results state it, without the place when buildings have own names.
+
+    A file name, a weather source or coordinates would show where a study is whose
+    building identifiers were replaced with ``from_stock(labels=...)``.
+    """
+    sources = [
+        (b.identifier, (b._source_record or {}).get("building_id")) for b in buildings
+    ]
+    if all(source is None or str(source) == name for name, source in sources):
+        return weather.to_dict()
+    return {
+        "calendar_year": weather.climate.calendar_year,
+        "weather_sha256": weather.sha256,
+        "note": "file name, source and coordinates left out because buildings have own names",
+    }
 
 
 def _price_year(price_year):

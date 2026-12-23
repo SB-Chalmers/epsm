@@ -1199,7 +1199,12 @@ def test_a_named_building_keeps_its_identifier_private(weather, tmp_path, detail
         shown.append(results.export(tmp_path / name).read_text(encoding="utf-8"))
     assert not any(hidden in text for text in shown)
     saved = json.loads(shown[-1])["settings"]["weather"]
-    assert saved["epw_path"] == Path(weather.path).name
+    assert set(saved) == {"calendar_year", "weather_sha256", "note"}
+    assert Path(weather.path).name not in shown[-1]
+    plain = Portfolio.from_stock(records, weather=weather, detail=detail)
+    path = plain.evaluate([], directory=tmp_path / "plain").export(tmp_path / "p.json")
+    named = json.loads(path.read_text(encoding="utf-8"))["settings"]["weather"]
+    assert named["epw_path"] == Path(weather.path).name
 
 
 def test_epc_view_warns_about_normal_use_and_large_overestimates(weather, tmp_path):
@@ -1233,6 +1238,9 @@ def test_groups_are_weighted_by_floor_area(results):
     assert table[0]["delivered_kwh_m2"] == pytest.approx(
         sum(row["delivered_kwh"] for row in base) / area
     )
+    assert table[0]["space_heating_kwh_m2"] == pytest.approx(
+        sum(row["space_heating_kwh"] for row in base) / area
+    )
     assert len(table) == len({(row["package"], row["stage"]) for row in rows})
     rows[0]["carbon_total_kgco2e"] = None
     gap = PortfolioResults(rows).table(groups=groups)
@@ -1253,6 +1261,7 @@ def test_declared_energy_by_group_leaves_out_what_cannot_be_compared(weather, tm
     one, two, _ = results.table("epc")
     (row,) = results.table("epc", groups=dict.fromkeys(names, "All"))
     assert row["buildings"] == "2 of 3"
+    assert row["declared_hot_water_kwh_m2"] == pytest.approx(20)
     areas = one["reference_area_m2"], two["reference_area_m2"]
     simulated = one["simulated_heating_kwh_m2"], two["simulated_heating_kwh_m2"]
     assert row["simulated_heating_kwh_m2"] == pytest.approx(
