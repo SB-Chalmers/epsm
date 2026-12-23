@@ -121,7 +121,8 @@ class Building(CoreBuilding):
         engine : {'rc', 'energyplus'}, optional
             Engine to check for; the reduced-order model by default.
         weather : epsm_core.Weather or path, optional
-            Weather to check with. Geometry and inputs are checked without it.
+            Also checks that the operating schedules belong to the weather year.
+            Geometry and inputs are checked without it.
 
         Returns
         -------
@@ -131,9 +132,13 @@ class Building(CoreBuilding):
         """
         from epsm_core import Weather
 
-        if weather is not None and not isinstance(weather, Weather):
+        if weather is None:
+            return self.readiness(engine=engine_name(engine))
+        if not isinstance(weather, Weather):
             weather = Weather.from_epw(weather)
-        return self.readiness(engine=engine_name(engine))
+        from .evaluate import readiness_with_weather
+
+        return readiness_with_weather(self, engine_name(engine), weather)
 
     def evaluate(self, packages, *, weather, **options):
         """Run energy, climate impact and cost for this building and each package.

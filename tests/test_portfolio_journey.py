@@ -845,3 +845,61 @@ def test_archetype_buildings_say_where_their_ventilation_comes_from():
     text = next(note for note in notes if note.startswith("Ventilation FTX"))
     assert "as given" in text and "heat recovery 0.6" in text
     assert "EPSM assumption for older units" in text
+
+
+def _actual_year(source, folder, year):
+    """The bundled weather relabelled as an actual-year file, 29 February included."""
+    from datetime import date, timedelta
+
+    lines = source.path.read_text(encoding="utf-8").splitlines()
+    hours = {}
+    for line in lines[8:]:
+        fields = line.split(",")
+        hours[tuple(map(int, fields[1:4]))] = fields
+    header = lines[:7]
+    header[4] = header[4].replace(",No,", ",Yes,") if year % 4 == 0 else header[4]
+    day = date(year, 1, 1)
+    header.append(f"DATA PERIODS,1,1,Data,{day:%A},1/1/{year},12/31/{year}")
+    while day.year == year:
+        source_day = 28 if (day.month, day.day) == (2, 29) else day.day
+        for hour in range(1, 25):
+            values = hours[day.month, source_day, hour][4:]
+            stamp = [str(year), str(day.month), str(day.day), str(hour)]
+            header.append(",".join(stamp + values))
+        day += timedelta(1)
+    path = folder / f"actual-{year}.epw"
+    path.write_text("\n".join(header) + "\n", encoding="utf-8")
+    return path
+
+
+@pytest.mark.parametrize("year", [2022, 2024])
+def test_record_models_follow_the_year_of_actual_weather(weather, tmp_path, year):
+    pytest.importorskip("epsm_db")
+    from dataclasses import replace
+
+    from test_record_building import _record
+
+    record = replace(_record("multi_family", 1977, storeys=3), building_id="flat")
+    built = Portfolio.from_stock(
+        [record],
+        weather=_actual_year(weather, tmp_path, year),
+        detail="record",
+        heating="district_heat",
+    )
+    assert built.weather.calendar_year == year and built.check().ready
+    row = built.evaluate([], factors=FACTORS, directory=tmp_path / "runs").rows[0]
+    assert row["status"] == "complete", row["missing"]
+
+
+def test_buildings_for_another_weather_year_are_not_ready(portfolio, tmp_path):
+    built_for = portfolio.weather.calendar_year
+    actual = _actual_year(portfolio.weather, tmp_path, 2024)
+    other = Portfolio([portfolio["house"]], weather=actual)
+    report = other.check()
+    assert not report.ready
+    reason = f"operating schedules for {built_for} with weather for 2024"
+    assert reason in report.table()[0]["to_fix"][0]
+    assert not portfolio["house"].check(weather=actual)
+    assert portfolio["house"].check(weather=portfolio.weather)
+    row = other.evaluate([], directory=tmp_path / "runs").rows[0]
+    assert row["status"] == "not ready" and reason in row["missing"][0]

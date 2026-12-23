@@ -147,6 +147,8 @@ def test_record_weather_is_read_with_smhi2epw_not_the_database(weather, tmp_path
     import sys
     from types import SimpleNamespace
 
+    from epsm_core import Weather
+
     code = "import sys, epsm.record_assembly; print('epsm_db.weather' in sys.modules)"
     out = subprocess.run([sys.executable, "-c", code], capture_output=True, text=True)
     assert out.stdout.strip() == "False", out.stderr
@@ -156,6 +158,9 @@ def test_record_weather_is_read_with_smhi2epw_not_the_database(weather, tmp_path
     # An older WeatherReference-like object keeps its year and checksum.
     reference = SimpleNamespace(**identity)
     assert lr._record_weather(reference, 2024)[1] == identity
+    # So does Core's Weather, which is what a portfolio holds.
+    inspected = Weather.from_epw(weather, calendar_year=2023)
+    assert lr._record_weather(inspected, 2024)[1] == identity
     copy = tmp_path / "weather.epw"
     shutil.copyfile(identity["epw_path"], copy)
     stale = SimpleNamespace(epw_path=str(copy), calendar_year=2023, sha256="0" * 64)

@@ -2,6 +2,18 @@
 
 Changes on `dev` since 0.8.0rc1. Physical model inputs are unchanged unless a section says otherwise.
 
+## Portfolios run with weather for any calendar year
+
+`Portfolio.from_stock(..., detail="record")` now builds its record models for the
+calendar year of the weather file. It used to assume 2023, so weather for another year
+failed: a leap year gave no buildings, and any other year failed in the simulation.
+`EPSMBuilding.from_record` also accepts an `epsm_core.Weather` and keeps its year.
+Results with 2023 weather do not change (#273).
+
+`Portfolio.check()`, `Building.check(weather=...)` and `evaluate()` now say so when a
+building's operating schedules belong to another year than the weather, and how to fix
+it. Before, the check passed and the simulation then failed (#274).
+
 ## New platform and data model figures
 
 The two figures in the README and the platform guide are redrawn around a building
