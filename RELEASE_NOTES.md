@@ -28,11 +28,11 @@ A study compared with energy declarations now takes a few lines and no helper co
   building or package that is not in the results raises an error that lists the names,
   instead of returning an empty table (#292).
 - `results.table(groups={building: group})` and `results.table("epc", groups=...)` give
-  one row per group, with means weighted by floor area. `table("epc")` shows the floor
-  area (#286).
+  one row per group, with means weighted by floor area, space heating alone included
+  (#305). `table("epc")` shows the floor area (#286).
 - A building named with `labels=` no longer shows its Database identifier in any table,
   export or skipped reason. JSON and Excel exports name the weather file without its
-  folder (#298).
+  folder (#298), and with `labels=` leave out its name, source and coordinates (#304).
 - `table("epc")` and `plot("epc")` say up front when buildings are compared at normal
   use (#299). The printed table is narrower, its rows keep every value, and a note names
   buildings simulated far above their declaration (#301). The plot stays readable with

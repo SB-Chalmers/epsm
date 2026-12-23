@@ -197,9 +197,10 @@ _EPC_SHOWN = (
 )
 #: Above this difference the ``"epc"`` view names renovation as a possible reason.
 FAR_ABOVE_PERCENT = 20
-#: Totals over the period that the grouped summary shows per m².
+#: Values that the grouped summary shows per m²: energy per year, the rest per period.
 _GROUP_VALUES = {
     "delivered_kwh_m2": "delivered_kwh",
+    "space_heating_kwh_m2": "space_heating_kwh",
     "carbon_total_kgco2e_m2": "carbon_total_kgco2e",
     "global_cost_m2": "global_cost",
 }
@@ -225,6 +226,7 @@ _EPC_GROUP_COLUMNS = (
     "declared_heating_kwh_m2",
     "simulated_heating_kwh_m2",
     "difference_percent",
+    "declared_hot_water_kwh_m2",
 )
 _PARTS = (
     ("carbon_a1_a5_kgco2e", "A1–A5 production and installation", "#E69F00"),
@@ -646,6 +648,9 @@ class PortfolioResults(Sequence):
                         difference_percent=100 * (simulated / declared - 1)
                         if declared and simulated is not None
                         else None,
+                        declared_hot_water_kwh_m2=_weighted(
+                            used, lambda row: row["declared_hot_water_kwh_m2"]
+                        ),
                     )
                 )
             note = f"{means} Buildings that can't be compared are not in them."
@@ -691,7 +696,8 @@ class PortfolioResults(Sequence):
                 )
             )
         note = (
-            f"{means} Carbon and cost cover the whole period. A dash means that at "
+            f"{means} Delivered energy includes fans, space heating does not. "
+            "Carbon and cost cover the whole period. A dash means that at "
             "least one building of the group has no complete value."
         )
         return Table(rows, _GROUP_COLUMNS, ("", note, *self._notes(view)), heading)

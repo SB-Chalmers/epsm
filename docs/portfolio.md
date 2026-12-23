@@ -103,7 +103,9 @@ results.table(groups=groups)          # energy, climate impact and cost per m²
 ```
 
 `labels` gives the buildings readable names in tables, plots and exports, which then
-don't show their Database identifiers. The run files in `results.directory` hold the
+don't show their Database identifiers. The settings in JSON and Excel exports then also
+leave out the weather file's name, source and coordinates, and keep its year and
+checksum. A checksum can still be matched with a public weather file. The run files in `results.directory` hold the
 full models, so don't share those. Records that can't
 become a building are listed in `portfolio.check().table()`, and every results table
 starts with how many buildings it covers when some are missing. `detail="record"`
