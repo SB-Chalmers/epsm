@@ -55,6 +55,45 @@ takes that route's overrides, such as `heating=` and `ventilation=`, and lists
 the receipt's assumptions on each building. A record without a heating carrier
 reports heat demand only, so pass `heating=` when the EPC does not give one.
 
+### A study of known buildings, compared with their energy declarations
+
+```python
+import epsm
+from epsm_db import Database
+
+stock = Database().stock(building_ids=ids)
+portfolio = epsm.Portfolio.from_stock(
+    stock, weather="site-2022.epw", detail="record", use="measured", labels=names
+)
+portfolio.check()
+
+results = portfolio.evaluate([epsm.RenovationPackage.standard("deep")])
+results.table("epc")   # simulated and declared heating, one row per building
+results.plot("epc")
+results.table()        # energy, climate impact and cost per package
+```
+
+`use="measured"` runs the buildings with Data's observed use of the existing stock,
+which is warmer than the 21 °C of Sveby normal use. Choose it when you compare with
+measured energy. The default, `use="normal"`, is for comparing renovation packages
+under the same standard conditions. Building types without adopted measured values,
+such as single-family houses, keep normal use. The `use` and `heating_setpoint_c`
+columns show what each building ran with.
+
+`table("epc")` compares each baseline with the building's own declaration. For
+multi-family buildings it adds heat that a declaration includes and the simulation
+does not, window airing and hot-water circulation, each in its own column with
+sourced values from epsm_data. Nothing is fitted to the declared value. The weather is
+not corrected, so use weather for the declared period where you can. A building is not
+compared, and `not_compared` says why, when its declaration is shared with other
+buildings, is calculated rather than measured, covers several heating carriers, or
+names another heating system than the model.
+
+`labels` gives the buildings readable names in tables and plots. Records that can't
+become a building are listed in `portfolio.check().table()`, and every results table
+starts with how many buildings it covers when some are missing. `detail="record"`
+reads more of each record and usually keeps more buildings than the simple route.
+
 `from_archetypes` and `from_stock` write the operating schedules for the calendar year
 of the weather file, so an actual-year file for 2022 or a leap year such as 2024 works
 as it is. Those buildings belong to that year: to run them with weather for another
@@ -104,7 +143,7 @@ and assesses climate impact and cost over the period.
 | `price_year` | latest index year | Price level for the cost estimates. Each is moved from its own year with Data's construction cost indices |
 | `replacements` | `True` | Count replacements within the period (B4 and its cost): the new components, and the existing windows and equipment the building keeps |
 | `workers` | `1` | Buildings evaluated in parallel processes |
-| `directory` | a temporary folder | Where the energy runs are saved |
+| `directory` | a new temporary folder | Where the energy runs are saved; `results.directory` names it. Choose a folder to keep them |
 
 Without `factors` or `prices`, Data's sourced constant values are used and each
 row names them. A carrier that Data has no value for stays incomplete; nothing is
@@ -114,12 +153,13 @@ heating and ventilation fans.
 ## Results
 
 `results.table()` shows the summary. Other views are `"energy"`, `"carbon"`,
-`"cost"`, `"trust"` and `"all"`. `results.filter(building=..., package=...)`
+`"cost"`, `"trust"`, `"epc"` and `"all"`. The energy view and the exports have one
+column per energy carrier. `results.filter(building=..., package=...)`
 narrows the rows. `results.to_dataframe()` returns every column as a pandas
 DataFrame, and `results.export(path)` writes `.csv`, `.xlsx` or `.json`. The
 Excel file has a sheet that explains each column and one with the settings.
-`results.plot("carbon" | "cost" | "energy")` returns a Matplotlib figure with one
-panel per building. The cost plot stacks the present value of investment, energy
+`results.plot("carbon" | "cost" | "energy" | "epc")` returns a Matplotlib figure with
+one panel per building, or one panel for all in the `"epc"` plot. The cost plot stacks the present value of investment, energy
 and replacements, shows residual value below zero and marks the global cost.
 
 The first row of each building is the baseline. Climate impact and global cost

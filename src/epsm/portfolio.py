@@ -24,7 +24,63 @@ ATEMP_SHARE_OF_OUTLINE = 0.88
 TYPICAL_STOREY_HEIGHT_M = 3.0
 #: Constant efficiency assumed for a fuel boiler, as on the record route.
 FUEL_EFFICIENCY = 0.9
+#: Added to the reason a record was skipped by the simple route.
+SIMPLE_HINT = "; detail='record' reads more of the record and may build it"
 CATEGORIES = ("single_family", "multi_family", "school", "office")
+#: How buildings are used, by the name of Data's operating standard.
+USES = {"normal": "sveby", "measured": "measured"}
+
+
+def _checked_use(use):
+    if use not in USES:
+        raise ValueError(
+            f"use is 'normal' (Sveby normal use, 21 °C) or 'measured' (observed use of "
+            f"the existing stock, to compare with measured energy); got {use!r}"
+        )
+    return use
+
+
+def _use_applied(use, category, era):
+    """The use a building really runs at, and one sentence that says so.
+
+    Data has adopted measured use for some types only; the others keep normal use.
+    """
+    if use == "normal":
+        return "normal", "Use: Sveby normal use, not measured use"
+    from epsm_data.profiles import select_operating_profile
+
+    profile = select_operating_profile(category, standard=USES[use], era=era)
+    applied = "measured" if "measured_use" in profile.values else "normal"
+    return applied, f"Use: {profile.notes[-1]}"
+
+
+def _source_summary(record, identifier):
+    """What a building keeps of its Database record, including its declared energy."""
+    from ._declared_energy import declared_energy
+
+    return dict(
+        building_id=identifier,
+        dataset_id=getattr(record, "dataset_id", None),
+        atemp_m2=record.atemp_m2,
+        storeys=record.storeys,
+        declared_energy=declared_energy(record),
+    )
+
+
+def _names(labels):
+    """Labels by Database identifier, checked before any building is made."""
+    names = {str(key): str(value) for key, value in dict(labels or {}).items()}
+    if any(not value.strip() for value in names.values()):
+        raise ValueError("labels need a name for each building identifier")
+    return names
+
+
+def _check_names_used(names, seen):
+    unknown = [key for key in names if key not in seen]
+    if unknown:
+        raise ValueError(
+            "labels name buildings that are not in the stock: " + ", ".join(unknown[:5])
+        )
 
 
 def _sector(azimuth_deg):
@@ -116,6 +172,7 @@ def building_from_archetype(
     climate_zone="SE.Zone3",
     calendar_year=None,
     source_crs="local_metres",
+    use="normal",
 ):
     """Build a simulation-ready building from a footprint and a Data archetype.
 
@@ -146,6 +203,10 @@ def building_from_archetype(
         Calendar year of the operating schedules, normally the weather year.
     source_crs : str, optional
         Coordinate reference system of the footprint.
+    use : {'normal', 'measured'}, optional
+        ``'normal'`` is Sveby normal use at 21 °C. ``'measured'`` is Data's observed
+        use of the existing stock, for comparing with measured energy. Building
+        types without adopted measured values keep normal use, and say so.
 
     Returns
     -------
@@ -171,6 +232,7 @@ def building_from_archetype(
         raise ValueError(
             f"category is one of {', '.join(CATEGORIES)}; got {category!r}"
         )
+    _checked_use(use)
     assumptions = []
     building = Building.from_footprint(
         footprint,
@@ -194,6 +256,7 @@ def building_from_archetype(
         ventilation=ventilation,
         tabula_reference_area_m2=atemp_m2,
         conditioned_volume_m3=geometry.conditioned_volume_m3,
+        operating_standard=USES[use],
     )
     assignment = fabric["assignment"]
     assumptions.append(
@@ -201,6 +264,8 @@ def building_from_archetype(
         f"{assignment['archetype_id']} ({assignment['era']}, existing state, "
         f"{climate_zone}); renovations since construction are not inferred"
     )
+    building._use, note = _use_applied(use, category, assignment["era"])
+    assumptions.append(note)
     shares = facade_assumptions(category)
     by_orientation = shares["wwr_by_orientation"]
     building.facade = FacadeSpec(
@@ -263,10 +328,14 @@ class CheckReport:
     rows : tuple of dict
         One entry per building: ``building``, ``ready``, ``missing`` inputs and
         ``unsupported`` features, each a tuple of sentences.
+    skipped : tuple of dict
+        Records that ``Portfolio.from_stock`` could not make a building from,
+        each with the ``reason``. They are not in ``rows``.
     """
 
     engine: str
     rows: tuple
+    skipped: tuple = ()
 
     @property
     def ready(self):
@@ -274,7 +343,9 @@ class CheckReport:
         return all(row["ready"] for row in self.rows)
 
     def table(self):
-        """Return one row per building, with what to fix where it is not ready."""
+        """Return one row per building or skipped record, with what to fix."""
+        ready = sum(row["ready"] for row in self.rows)
+        total = len(self.rows) + len(self.skipped)
         return Table(
             [
                 dict(
@@ -286,8 +357,17 @@ class CheckReport:
                     ),
                 )
                 for row in self.rows
+            ]
+            + [
+                dict(
+                    building=item["building"],
+                    ready="left out",
+                    to_fix=(item["reason"],),
+                )
+                for item in self.skipped
             ],
             ("building", "ready", "to_fix"),
+            heading=(f"{ready} of {total} buildings ready for {self.engine}",),
         )
 
     def __bool__(self):
@@ -295,6 +375,13 @@ class CheckReport:
 
     def __repr__(self):
         ready = sum(row["ready"] for row in self.rows)
+        if self.skipped:
+            total = len(self.rows) + len(self.skipped)
+            return (
+                f"CheckReport({ready} of {total} buildings ready for {self.engine}, "
+                f"{len(self.skipped)} left out by from_stock; "
+                "see .table() for the reasons)"
+            )
         if self.ready:
             return (
                 f"CheckReport({ready} of {len(self.rows)} buildings ready for {self.engine}; "
@@ -379,7 +466,8 @@ class Portfolio(Sequence):
             One mapping per building with the keywords of
             ``building_from_archetype``: ``footprint``, ``category``,
             ``construction_year``, ``storeys``, ``storey_height_m`` and optionally
-            ``identifier``, ``atemp_m2``, ``heating`` and ``ventilation``.
+            ``identifier``, ``atemp_m2``, ``heating``, ``ventilation`` and
+            ``use``.
         weather : epsm_core.Weather or path
             Annual weather for every building.
         **defaults
@@ -405,7 +493,16 @@ class Portfolio(Sequence):
         return cls(built, weather=weather)
 
     @classmethod
-    def from_stock(cls, stock, *, weather, detail="simple", **defaults):
+    def from_stock(
+        cls,
+        stock,
+        *,
+        weather,
+        detail="simple",
+        use="normal",
+        labels=None,
+        **defaults,
+    ):
         """Build a portfolio from a Database selection or its records.
 
         Parameters
@@ -420,6 +517,14 @@ class Portfolio(Sequence):
             the Data archetype. ``'record'`` builds the detailed record model
             of ``epsm.record_assembly``: measured roofs, basements and attics,
             EPC Atemp, ventilation, heating carrier and programme shares.
+        use : {'normal', 'measured'}, optional
+            ``'normal'`` is Sveby normal use at 21 °C. Use ``'measured'``, Data's
+            observed use of the existing stock, to compare with energy
+            declarations: ``results.table("epc")``. Building types without
+            adopted measured values keep normal use, and say so.
+        labels : mapping of str to str, optional
+            Names to show instead of the Database identifiers in tables, plots
+            and exports. Buildings that are not named keep their identifier.
         **defaults
             Choices for inputs a record does not hold. For ``'simple'``, as for
             ``from_archetypes``: ``heating``, ``climate_zone`` and
@@ -447,8 +552,10 @@ class Portfolio(Sequence):
         """
         if detail not in ("simple", "record"):
             raise ValueError(f"detail is 'simple' or 'record', not {detail!r}")
+        _checked_use(use)
+        names = _names(labels)
         if detail == "record":
-            return cls._from_record_models(stock, weather, defaults)
+            return cls._from_record_models(stock, weather, defaults, use, names)
         from epsm_core import Weather
 
         if not isinstance(weather, Weather):
@@ -456,9 +563,11 @@ class Portfolio(Sequence):
         defaults.setdefault("calendar_year", weather.climate.calendar_year)
         height = defaults.pop("storey_height_m", None)
         records = stock.iter_records() if hasattr(stock, "iter_records") else stock
-        built, skipped = [], []
+        built, skipped, seen = [], [], set()
         for record in records:
             identifier = str(getattr(record, "building_id", "record"))
+            seen.add(identifier)
+            name = names.get(identifier, identifier)
             try:
                 category = getattr(record.type, "value", record.type)
                 facts = record.facts or {}
@@ -468,11 +577,18 @@ class Portfolio(Sequence):
                     raise ValueError(f"no archetype for building type {category}")
                 if record.geometry is None:
                     raise ValueError("the record has no footprint")
+                notes = []
+                if not year and getattr(record, "single_building_epc", False):
+                    year = record.observation("EgenNybyggAr", integer=True)[0]
+                    if year:
+                        notes.append(
+                            f"Construction year {year} from the energy declaration; "
+                            "the register has none"
+                        )
                 if not year:
                     raise ValueError("the record has no construction year")
                 if not storeys:
                     raise ValueError("the record has no storey count")
-                notes = []
                 storey_height = facts.get("storey_height_m") or height
                 if storey_height is None:
                     storey_height = TYPICAL_STOREY_HEIGHT_M
@@ -485,73 +601,85 @@ class Portfolio(Sequence):
                     construction_year=int(year),
                     storeys=int(storeys),
                     storey_height_m=float(storey_height),
-                    identifier=identifier,
+                    identifier=name,
                     atemp_m2=record.atemp_m2 or None,
                     source_crs=getattr(record, "crs", "EPSG:3006"),
+                    use=use,
                     **defaults,
                 )
             except (ValueError, TypeError, KeyError) as error:
-                skipped.append({"building": identifier, "reason": str(error)})
+                skipped.append({"building": name, "reason": str(error)})
                 continue
-            building._source_record = dict(
-                building_id=identifier,
-                dataset_id=getattr(record, "dataset_id", None),
-                atemp_m2=record.atemp_m2,
-                storeys=record.storeys,
-            )
+            building._source_record = _source_summary(record, identifier)
             building._assumptions = (
                 f"Geometry: footprint of record {identifier} extruded by {storeys} storeys",
                 *notes,
                 *more,
             )
             built.append(building)
+        _check_names_used(names, seen)
         if not built:
             reasons = "; ".join(f"{s['building']}: {s['reason']}" for s in skipped[:5])
             raise ValueError(f"No record could become a building ({reasons})")
         portfolio = cls(built, weather=weather)
-        portfolio.skipped = tuple(skipped)
+        portfolio.skipped = tuple(
+            {**item, "reason": item["reason"] + SIMPLE_HINT} for item in skipped
+        )
         return portfolio
 
     @classmethod
-    def _from_record_models(cls, stock, weather, overrides):
+    def _from_record_models(cls, stock, weather, overrides, use, names):
         """Detailed record models as authoring buildings, one per usable record."""
         from epsm_core import Weather
 
-        from .record_assembly import EPSMBuilding, ModelAssemblyError
+        from .record_assembly import EPSMBuilding, ModelAssemblyError, ModelPolicy
 
         if not isinstance(weather, Weather):
             weather = Weather.from_epw(weather)
         records = stock.iter_records() if hasattr(stock, "iter_records") else stock
-        built, skipped = [], []
+        policy = ModelPolicy(operating_standard=USES[use])
+        built, skipped, seen = [], [], set()
         for record in records:
             identifier = str(getattr(record, "building_id", "record"))
+            seen.add(identifier)
+            name = names.get(identifier, identifier)
             if getattr(record, "geometry", None) is None:
                 skipped.append(
-                    {"building": identifier, "reason": "the record has no footprint"}
+                    {"building": name, "reason": "the record has no footprint"}
                 )
                 continue
             try:
                 model, receipt = EPSMBuilding.from_record(
                     record,
                     weather=weather,
+                    policy=policy,
                     overrides=dict(overrides) or None,
                     preflight=False,
                 )
                 building = model.to_building()
             except ModelAssemblyError as error:
                 reasons = "; ".join(error.receipt.errors) or str(error)
-                skipped.append({"building": identifier, "reason": reasons})
+                skipped.append({"building": name, "reason": reasons})
                 continue
             except ValueError as error:
-                skipped.append({"building": identifier, "reason": str(error)})
+                skipped.append({"building": name, "reason": str(error)})
                 continue
+            building.identifier = name
+            building._source_record = _source_summary(record, identifier)
+            building._use, note = _use_applied(
+                use,
+                record.type.value,
+                receipt.identities["archetype_assignment"]["era"],
+            )
             building._assumptions = (
                 f"Geometry and systems: record model of {identifier} "
                 "(epsm.record_assembly, policy ubem_v1)",
+                note,
                 *receipt.assumptions,
                 *receipt.quality,
             )
             built.append(building)
+        _check_names_used(names, seen)
         if not built:
             reasons = "; ".join(f"{s['building']}: {s['reason']}" for s in skipped[:5])
             raise ValueError(f"No record could become a building ({reasons})")
@@ -611,7 +739,7 @@ class Portfolio(Sequence):
                     unsupported=tuple(readiness.unsupported),
                 )
             )
-        return CheckReport(key, tuple(rows))
+        return CheckReport(key, tuple(rows), self.skipped)
 
     def evaluate(
         self,
@@ -677,8 +805,9 @@ class Portfolio(Sequence):
             daily mean of the weather file when omitted, listed as an
             assumption.
         directory : str or pathlib.Path, optional
-            Folder for the saved evaluations; ``outputs/epsm`` under the working
-            directory by default. Each simulation gets its own subfolder.
+            Folder for the saved evaluations. A new temporary folder by default,
+            which the system may clear; ``results.directory`` names it. Each
+            simulation gets its own subfolder.
         engine_options : mapping, optional
             Keywords passed to the engine, such as ``{"settings": RCSettings(...)}``
             or ``{"timeout_seconds": 3600}``.
@@ -732,6 +861,7 @@ class Portfolio(Sequence):
             renovations=renovations,
             assessment=assessment,
             assumptions=self.assumptions,
+            skipped=self.skipped,
         )
 
     def __repr__(self):

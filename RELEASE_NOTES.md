@@ -2,6 +2,30 @@
 
 Changes on `dev` since 0.8.0rc1. Physical model inputs are unchanged unless a section says otherwise.
 
+## Studies of real buildings need less code
+
+A study compared with energy declarations now takes a few lines and no helper code; see
+[docs/portfolio.md](docs/portfolio.md#a-study-of-known-buildings-compared-with-their-energy-declarations).
+
+- `Portfolio.from_stock(..., use="measured")` and `from_archetypes` run buildings with
+  observed use of the existing stock instead of normal use. The default stays
+  `"normal"`, and its results do not change (#278).
+- `results.table("epc")` and `results.plot("epc")` compare each baseline's heating with
+  the building's own energy declaration, with airing and hot-water circulation added in
+  their own columns, or say why a building can't be compared (#280).
+- Rows show `use` and `heating_setpoint_c` (#279), and have one column per energy
+  carrier: `district_heat_kwh`, `electricity_kwh`, `fuel_kwh`, and `space_heating_kwh`
+  without fans (#281).
+- `from_stock(..., labels={building_id: name})` shows your own names in tables and
+  plots (#284).
+- Tables and `portfolio.check()` start with how many buildings they cover when some were
+  left out (#285).
+- The simple route takes the construction year from the energy declaration when the
+  register has none, so fewer records are skipped (#283).
+- **Changed:** without `directory=`, `evaluate()` saves its run files in a new temporary
+  folder, as the guide says, not in `outputs/epsm` in the working folder.
+  `results.directory` names it. `Building.simulate()` is unchanged (#282).
+
 ## Portfolios run with weather for any calendar year
 
 `Portfolio.from_stock(..., detail="record")` now builds its record models for the

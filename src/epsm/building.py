@@ -44,6 +44,7 @@ class Building(CoreBuilding):
         self._source_record = None
         self._archetype_applications = ()
         self._assumptions = ()
+        self._use = None
 
     @property
     def assumptions(self):
@@ -89,6 +90,7 @@ class Building(CoreBuilding):
         child._source_record = deepcopy(self._source_record)
         child._archetype_applications = self.archetype_applications
         child._assumptions = self.assumptions
+        child._use = self._use
         child._baseline_inventory = deepcopy(
             self._baseline_inventory
             if self._baseline_inventory is not None
@@ -183,6 +185,7 @@ class Building(CoreBuilding):
             archetype_applications=[
                 report.to_dict() for report in self.archetype_applications
             ],
+            use=self._use,
         )
 
     @classmethod
@@ -199,6 +202,7 @@ class Building(CoreBuilding):
         )
         building._baseline_inventory = deepcopy(data.get("baseline_inventory"))
         building._source_record = deepcopy(data.get("source_record"))
+        building._use = data.get("use")
         from .archetypes import ArchetypeApplicationReport
 
         building._archetype_applications = tuple(
