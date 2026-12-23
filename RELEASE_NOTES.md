@@ -14,6 +14,13 @@ Results with 2023 weather do not change (#273).
 building's operating schedules belong to another year than the weather, and how to fix
 it. Before, the check passed and the simulation then failed (#274).
 
+## Your own measures keep their service life
+
+`evaluate()` now uses the `service_life_years` of a `RenovationMeasure` you define
+yourself, so its replacements count towards climate impact. Before, the life was ignored
+and the row's replacement carbon and climate total were shown as missing. A service life
+passed in `assessment={"service_lives": ...}` still takes precedence (#275).
+
 ## New platform and data model figures
 
 The two figures in the README and the platform guide are redrawn around a building
