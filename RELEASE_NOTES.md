@@ -2,6 +2,26 @@
 
 Changes on `dev` since 0.8.0rc1. Physical model inputs are unchanged unless a section says otherwise.
 
+## Results that may mislead are announced
+
+- RC's default ground model, ISO 13370, no longer depends on epsm_rc's install metadata.
+  With old or missing metadata, epsm used a conductance multiplier without saying so
+  clearly, which made heating of large buildings on a slab far too high. Such an install
+  now gives the same results as a complete one, or an error that says how to install
+  epsm_rc again. **If you ran studies in an environment that was updated piece by piece,
+  run them again.** Results of a complete install do not change (#320).
+- `portfolio.check()` lists warnings: measured use that is not available for a building
+  type (#322), school use for preschools and universities (#323), and a heated area that
+  does not fit the building (#324).
+- `from_archetypes` and the simple route of `from_stock` build schools and offices, with
+  assumed days in use or your own `active_dates` (#321).
+- `from_stock(..., overrides={building_id: {"atemp_m2": 1200}})` replaces values of single
+  buildings, the heated area included (#325).
+- The error for labels or groups that match no building shows no Database identifiers, and
+  one table of names can serve a part of the stock (#326).
+- `evaluate(workers=...)` in a script without `if __name__ == "__main__":` says what to do
+  (#327).
+
 ## Studies of real buildings need less code
 
 A study compared with energy declarations now takes a few lines and no helper code; see

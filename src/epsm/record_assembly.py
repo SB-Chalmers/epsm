@@ -337,7 +337,7 @@ def _register_living_area(record):
 
 def _storey_area_anchor(record, overrides):
     """Floor area that bounds a single-family storey count: EPC Atemp, else register living area."""
-    atemp = record.atemp_m2
+    atemp = overrides.get("atemp_m2", record.atemp_m2)
     if _positive(atemp):
         return float(atemp), "EPC Atemp"
     living = _register_living_area(record)
@@ -997,7 +997,8 @@ def _geometry(record, policy, receipt, overrides):
         )
     else:
         above_ground_area = sum(p.footprint.area_m2 * p.floors for p in parts)
-        if not _positive(record.atemp_m2) or record.atemp_m2 > above_ground_area * 1.1:
+        atemp = overrides.get("atemp_m2", record.atemp_m2)
+        if not _positive(atemp) or atemp > above_ground_area * 1.1:
             raise ValueError(
                 "Two reported basement levels require explicit heating evidence when Atemp exceeds above-ground geometry"
             )
@@ -1430,6 +1431,7 @@ OVERRIDES = (
     "construction_year",
     "storeys",
     "basement_storeys",
+    "atemp_m2",
     "wwr",
     "climate_zone",
     "renovation_state",
@@ -1965,6 +1967,8 @@ class EPSMBuilding:
                 raise ValueError(
                     "heating must be one of " + ", ".join(HEATING_CARRIERS)
                 )
+            if "atemp_m2" in overrides and not _positive(overrides["atemp_m2"]):
+                raise ValueError("atemp_m2 must be a positive floor area in m²")
             context_rows = overrides.pop("context_rows", None)
             renovation_state = overrides.get("renovation_state")
             if renovation_state not in (None, "existing", "standard", "advanced"):
@@ -2015,8 +2019,16 @@ class EPSMBuilding:
                     )
             elif renovation_state is None:
                 renovation_state = "existing"
-            area = record.atemp_m2
-            if not _positive(area):
+            area = overrides.get("atemp_m2", record.atemp_m2)
+            if "atemp_m2" in overrides:
+                _field(
+                    receipt,
+                    "atemp_m2",
+                    area,
+                    "assumed",
+                    f"Atemp {area:g} m² is given in place of the record's",
+                )
+            elif not _positive(area):
                 area = geometry.conditioned_floor_area_m2
                 _field(
                     receipt,

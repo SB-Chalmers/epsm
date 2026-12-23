@@ -1103,10 +1103,19 @@ def evaluate(
         per_building = [evaluate_building(building, plan) for building in buildings]
     else:
         from concurrent.futures import ProcessPoolExecutor
+        from concurrent.futures.process import BrokenProcessPool
 
         payloads = [(building.to_dict(), plan) for building in buildings]
-        with ProcessPoolExecutor(max_workers=min(workers, len(buildings))) as pool:
-            per_building = list(pool.map(_worker, payloads))
+        try:
+            with ProcessPoolExecutor(max_workers=min(workers, len(buildings))) as pool:
+                per_building = list(pool.map(_worker, payloads))
+        except BrokenProcessPool as error:
+            raise RuntimeError(
+                "The parallel processes stopped before they were done. In a script, put "
+                'the code that calls evaluate() under if __name__ == "__main__":. If it '
+                "is there already, the computer may have run out of memory: use fewer "
+                "workers."
+            ) from error
     return PortfolioResults(
         [row for group in per_building for row in group],
         settings=dict(

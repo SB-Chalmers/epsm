@@ -45,6 +45,7 @@ class Building(CoreBuilding):
         self._archetype_applications = ()
         self._assumptions = ()
         self._use = None
+        self._cautions = ()
 
     @property
     def assumptions(self):
@@ -91,6 +92,7 @@ class Building(CoreBuilding):
         child._archetype_applications = self.archetype_applications
         child._assumptions = self.assumptions
         child._use = self._use
+        child._cautions = self._cautions
         child._baseline_inventory = deepcopy(
             self._baseline_inventory
             if self._baseline_inventory is not None
