@@ -1228,7 +1228,8 @@ def _operation(
         dhw = select_dhw_profile(residential_type, purpose="epc_normal_use")
         use = resolve_operating_profile(dhw, previous=use).operation
         receipt.assumptions.append(
-            f"Residential DHW uses {dhw.profile_id}; standardized normal use, not measured consumption"
+            f"Hot water uses {dhw.profile_id}: standardized normal use, also when the rest "
+            "of the building runs at measured use"
         )
         if (
             residential_type == "single_family"
@@ -2272,9 +2273,6 @@ class EPSMBuilding:
                 geometry.conditioned_floor_area_m2,
                 "derived_model_geometry",
             )
-            receipt.assumptions.append(
-                "Baseline has no shading neighbours or reviewed party-wall assignments; these can be supplied through native Core inputs"
-            )
             if not 0.75 <= area / geometry.conditioned_floor_area_m2 <= 1.25:
                 receipt.quality.append(
                     "Atemp/geometric conditioned area outside provisional 0.75–1.25 screen; review heated extent"
@@ -2320,6 +2318,13 @@ class EPSMBuilding:
                 ),
             ]
             context = _context(record, policy, receipt, geometry, context_rows)
+            receipt.assumptions.append(
+                f"Neighbouring building parts that shade this one: "
+                f"{len(context.buildings)}; walls shared with a neighbour are treated "
+                "as exposed"
+                if context.buildings
+                else "No shading neighbours or shared walls are modelled"
+            )
             spec = BuildingSpec(
                 identifier=record.building_id,
                 geometry=geometry,

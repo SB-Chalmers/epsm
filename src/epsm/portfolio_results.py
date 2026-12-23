@@ -14,7 +14,7 @@ import tempfile
 from collections.abc import Sequence
 from copy import deepcopy
 from html import escape
-from pathlib import Path
+from pathlib import Path, PurePosixPath, PureWindowsPath
 
 __all__ = ["PortfolioResults", "Table", "COLUMNS", "LIMITS"]
 
@@ -172,6 +172,7 @@ _VIEWS = {
 #: Columns of the ``"epc"`` view: one row per building, all energy per m² and year.
 EPC_COLUMNS = {
     "building": "Building identifier",
+    "reference_area_m2": COLUMNS["reference_area_m2"],
     "declared_heating_kwh_m2": "Measured heating in the energy declaration, without hot water",
     "simulated_heating_kwh_m2": "Simulated heating to compare: the next three columns together",
     "difference_percent": "Simulated minus declared, as a share of declared",
@@ -184,12 +185,47 @@ EPC_COLUMNS = {
     "heating_setpoint_c": COLUMNS["heating_setpoint_c"],
     "not_compared": "Why there is no difference to show",
 }
+#: Columns of the ``"epc"`` view that are printed. Its rows hold all of EPC_COLUMNS.
+_EPC_SHOWN = (
+    "building",
+    "reference_area_m2",
+    "declared_heating_kwh_m2",
+    "simulated_heating_kwh_m2",
+    "difference_percent",
+    "use",
+    "not_compared",
+)
+#: Above this difference the ``"epc"`` view names renovation as a possible reason.
+FAR_ABOVE_PERCENT = 20
+#: Totals over the period that the grouped summary shows per m².
+_GROUP_VALUES = {
+    "delivered_kwh_m2": "delivered_kwh",
+    "carbon_total_kgco2e_m2": "carbon_total_kgco2e",
+    "global_cost_m2": "global_cost",
+}
 _PLOTS = {
     "epc": "Heating, kWh/m² per year",
     "carbon": "Climate impact over the period, kg CO2e/m²",
     "cost": "Global cost over the period, {currency}/m²",
     "energy": "Delivered energy, kWh/m² per year",
 }
+_GROUP_COLUMNS = (
+    "group",
+    "package",
+    "stage_name",
+    "year",
+    "buildings",
+    "reference_area_m2",
+    *_GROUP_VALUES,
+)
+_EPC_GROUP_COLUMNS = (
+    "group",
+    "buildings",
+    "reference_area_m2",
+    "declared_heating_kwh_m2",
+    "simulated_heating_kwh_m2",
+    "difference_percent",
+)
 _PARTS = (
     ("carbon_a1_a5_kgco2e", "A1–A5 production and installation", "#E69F00"),
     ("carbon_b4_kgco2e", "B4 replacements", "#CC79A7"),
@@ -202,6 +238,28 @@ _COST_PARTS = (
     ("replacement_present_value", "Replacements", "#009E73"),
 )
 _MISSING_COLOUR = "#6B7280"
+
+
+def _shareable(value):
+    """Settings without folder names: a file is named, not where it is kept."""
+    if isinstance(value, dict):
+        return {key: _shareable(item) for key, item in value.items()}
+    if isinstance(value, (list, tuple)):
+        return [_shareable(item) for item in value]
+    if isinstance(value, Path) or (
+        isinstance(value, str)
+        and (PurePosixPath(value).is_absolute() or PureWindowsPath(value).drive)
+    ):
+        return PureWindowsPath(value).name
+    return value
+
+
+def _weighted(rows, value, area="reference_area_m2"):
+    """Mean of a per-m² value, weighted by floor area; None when a row lacks either."""
+    pairs = [(value(row), row[area]) for row in rows]
+    if not pairs or any(v is None or not a for v, a in pairs):
+        return None
+    return sum(v * a for v, a in pairs) / sum(a for _, a in pairs)
 
 
 def _flat(row):
@@ -415,7 +473,7 @@ class PortfolioResults(Sequence):
             f"No package {package!r} in these results; choose from {', '.join(names)}"
         )
 
-    def table(self, view="summary"):
+    def table(self, view="summary", *, groups=None):
         """Return rows as a table that prints in a notebook or a terminal.
 
         Parameters
@@ -427,7 +485,13 @@ class PortfolioResults(Sequence):
             identity. ``'all'`` has every column of the export. ``'epc'``
             compares each baseline's heating with the building's own energy
             declaration, with one row per building from ``Portfolio.from_stock``;
-            ``epsm.portfolio_results.EPC_COLUMNS`` explains its columns.
+            ``epsm.portfolio_results.EPC_COLUMNS`` explains its columns. The
+            printed table shows the main ones and each row holds them all.
+        groups : mapping of str to str, optional
+            Group of each building, such as ``{"House A": "1960s blocks"}``.
+            Gives one row per group instead of per building, with means weighted
+            by floor area. For ``'summary'`` and ``'epc'``. Buildings that are not
+            named are left out, and a line above the table counts them.
 
         Returns
         -------
@@ -435,6 +499,8 @@ class PortfolioResults(Sequence):
             A list of dictionaries with a ``columns`` order. Missing values are
             None and print as a dash.
         """
+        if groups is not None:
+            return self._grouped_table(view, groups)
         if view == "all":
             return Table(
                 [_flat(row) for row in self._rows],
@@ -475,6 +541,29 @@ class PortfolioResults(Sequence):
                 found = {"not_compared": (reason,)}
             values = {**row, **found, "not_compared": tuple(found["not_compared"])}
             rows.append({name: values.get(name) for name in EPC_COLUMNS})
+        return Table(
+            rows,
+            _EPC_SHOWN,
+            ("", *self._epc_notes(rows)),
+            (*self._left_out(), *self._normal_use(rows)),
+        )
+
+    @staticmethod
+    def _normal_use(rows):
+        """A line for each comparison of normal use with a declaration of actual use."""
+        compared = [r for r in rows if r["difference_percent"] is not None]
+        normal = sum(r["use"] == "normal" for r in compared)
+        if not normal:
+            return ()
+        return (
+            (
+                f"{normal} of {len(compared)} compared buildings are simulated with Sveby "
+                "normal use, not actual use."
+            ),
+        )
+
+    @staticmethod
+    def _epc_notes(rows):
         notes = []
         compared = [r for r in rows if r["difference_percent"] is not None]
         if any(r["window_airing_kwh_m2"] is not None for r in rows):
@@ -500,7 +589,112 @@ class PortfolioResults(Sequence):
                 "use='measured' to compare them; types without measured values stay "
                 "at normal."
             )
-        return Table(rows, EPC_COLUMNS, ("", *notes), self._left_out())
+        above = [
+            row["building"]
+            for row in compared
+            if row["difference_percent"] > FAR_ABOVE_PERCENT
+        ]
+        if above:
+            more = f" and {len(above) - 3} more" if len(above) > 3 else ""
+            notes.append(
+                f"Simulated more than {FAR_ABOVE_PERCENT} % above the declaration: "
+                f"{', '.join(above[:3])}{more}. One possible reason is a renovation "
+                "since construction, which an archetype does not include."
+            )
+        if rows:
+            hidden = [name for name in EPC_COLUMNS if name not in _EPC_SHOWN]
+            notes.append(f"Each row also holds {', '.join(hidden)}.")
+        return notes
+
+    def _grouped_table(self, view, groups):
+        """One row per group, with means weighted by floor area."""
+        if view not in ("summary", "epc"):
+            raise ValueError(f"groups work with 'summary' and 'epc'; got {view!r}")
+        groups = {str(name): str(group) for name, group in dict(groups).items()}
+        unknown = [name for name in groups if name not in self.buildings]
+        if unknown:
+            raise ValueError(
+                f"groups name buildings that are not in these results: "
+                f"{', '.join(unknown[:5])}; choose from {', '.join(self.buildings)}"
+            )
+        order = tuple(dict.fromkeys(groups.values()))
+        outside = len(self.buildings) - len(groups)
+        heading = list(self._left_out())
+        if outside:
+            heading.append(f"Buildings without a group, not included: {outside}.")
+        means = "Means are weighted by reference floor area."
+        if view == "epc":
+            table = self._epc_table()
+            heading += self._normal_use([r for r in table if r["building"] in groups])
+            rows = []
+            for group in order:
+                members = [r for r in table if groups.get(r["building"]) == group]
+                used = [r for r in members if r["difference_percent"] is not None]
+                declared, simulated = (
+                    _weighted(used, lambda row, name=name: row[name])
+                    for name in ("declared_heating_kwh_m2", "simulated_heating_kwh_m2")
+                )
+                rows.append(
+                    dict(
+                        group=group,
+                        buildings=f"{len(used)} of {len(members)}",
+                        reference_area_m2=sum(r["reference_area_m2"] for r in used)
+                        if used
+                        else None,
+                        declared_heating_kwh_m2=declared,
+                        simulated_heating_kwh_m2=simulated,
+                        difference_percent=100 * (simulated / declared - 1)
+                        if declared and simulated is not None
+                        else None,
+                    )
+                )
+            note = f"{means} Buildings that can't be compared are not in them."
+            return Table(rows, _EPC_GROUP_COLUMNS, ("", note), heading)
+        # A building without a simulated baseline is out of every row of its group,
+        # so the packages of a group always cover the same buildings.
+        ready = {
+            row["building"]
+            for row in self._rows
+            if not row["stage"] and row["delivered_kwh"] is not None
+        }
+        found = {}
+        for row in self._rows:
+            group = groups.get(row["building"])
+            if group is not None:
+                key = (group, row["package"], row["stage"])
+                found.setdefault(key, []).append(row)
+        rows = []
+        for (group, package, _), members in sorted(
+            found.items(), key=lambda item: order.index(item[0][0])
+        ):
+            used = [row for row in members if row["building"] in ready]
+            rows.append(
+                dict(
+                    group=group,
+                    package=package,
+                    stage_name=members[0]["stage_name"],
+                    year=members[0]["year"],
+                    buildings=f"{len(used)} of {len(members)}",
+                    reference_area_m2=sum(r["reference_area_m2"] or 0 for r in used)
+                    or None,
+                    **{
+                        column: _weighted(
+                            used,
+                            lambda row, total=total: (
+                                row[total] / row["reference_area_m2"]
+                                if row[total] is not None and row["reference_area_m2"]
+                                else None
+                            ),
+                        )
+                        for column, total in _GROUP_VALUES.items()
+                    },
+                )
+            )
+        note = (
+            f"{means} Carbon and cost cover the whole period. A dash means that at "
+            "least one building of the group has no complete value."
+        )
+        return Table(rows, _GROUP_COLUMNS, ("", note, *self._notes(view)), heading)
 
     def _left_out(self):
         """Lines above a table when some buildings have no results."""
@@ -594,7 +788,8 @@ class PortfolioResults(Sequence):
         UTF-8 with one header row. Excel has a ``results`` sheet, a ``columns``
         sheet explaining each column and a ``settings`` sheet, and an ``epc``
         sheet when buildings have energy declarations; it needs openpyxl. JSON keeps the nested rows and the settings. Missing values
-        are empty cells, never zero.
+        are empty cells, never zero. The settings name the weather file without
+        its folder.
         """
         path = Path(path).resolve()
         kind = path.suffix.lower()
@@ -620,7 +815,7 @@ class PortfolioResults(Sequence):
                     json.dumps(
                         {
                             "format": "epsm-portfolio-results-1",
-                            "settings": self._settings,
+                            "settings": _shareable(self._settings),
                             "columns": COLUMNS,
                             "rows": self._rows,
                         },
@@ -662,7 +857,7 @@ class PortfolioResults(Sequence):
             columns.append([name, meaning])
         settings = book.create_sheet("settings")
         settings.append(["setting", "value"])
-        for name, value in self._settings.items():
+        for name, value in _shareable(self._settings).items():
             settings.append(
                 [
                     name,
@@ -787,13 +982,15 @@ class PortfolioResults(Sequence):
         import matplotlib
         from matplotlib import pyplot
 
-        rows = self._epc_table()
+        table = self._epc_table()
+        rows = list(table)
+        crowded = len(rows) > 10  # narrow pairs: keep the figure to a page width
         with matplotlib.rc_context(
             {"axes.spines.top": False, "axes.spines.right": False}
         ):
             if ax is None:
                 figure, axis = pyplot.subplots(
-                    figsize=(max(4.5, 1.5 + 1.1 * len(rows)), 4.2)
+                    figsize=(min(10, max(4.5, 1.5 + 1.1 * len(rows))), 4.6)
                 )
             else:
                 figure, axis = ax.figure, ax
@@ -829,14 +1026,26 @@ class PortfolioResults(Sequence):
                     ha="center",
                     va="bottom",
                     fontsize=8,
+                    rotation=90 if crowded else 0,
                     color=_MISSING_COLOUR,
                 )
             axis.set_xticks(range(len(rows)))
-            axis.set_xticklabels(
-                [row["building"] for row in rows], rotation=35, ha="right", fontsize=8
-            )
+            if crowded:
+                axis.set_xticklabels(
+                    [row["building"] for row in rows], rotation=90, fontsize=9
+                )
+            else:
+                axis.set_xticklabels(
+                    [row["building"] for row in rows],
+                    rotation=35,
+                    ha="right",
+                    fontsize=8,
+                )
             axis.set_ylabel(_PLOTS["epc"])
-            axis.margins(y=0.12)
+            axis.margins(y=0.45 if crowded else 0.12)
+            warning = self._normal_use(rows)
+            if warning:
+                axis.set_title(warning[0], fontsize=8, loc="left", wrap=True)
             axis.grid(axis="y", color="#E5E7EB", linewidth=0.8)
             axis.set_axisbelow(True)
             handles, labels = axis.get_legend_handles_labels()

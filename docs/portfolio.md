@@ -89,7 +89,22 @@ compared, and `not_compared` says why, when its declaration is shared with other
 buildings, is calculated rather than measured, covers several heating carriers, or
 names another heating system than the model.
 
-`labels` gives the buildings readable names in tables and plots. Records that can't
+The printed table has the main columns, and each row holds them all:
+`results.table("epc")[0]`. When buildings are compared at normal use, a line above the
+table and in the plot says how many.
+
+For averages, give each building a group. Means are weighted by floor area, and the
+`buildings` column says how many are in them:
+
+```python
+groups = {"House A": "1960s blocks", "House B": "1960s blocks", "House C": "Terraces"}
+results.table("epc", groups=groups)   # declared and simulated heating per group
+results.table(groups=groups)          # energy, climate impact and cost per m²
+```
+
+`labels` gives the buildings readable names in tables, plots and exports, which then
+don't show their Database identifiers. The run files in `results.directory` hold the
+full models, so don't share those. Records that can't
 become a building are listed in `portfolio.check().table()`, and every results table
 starts with how many buildings it covers when some are missing. `detail="record"`
 reads more of each record and usually keeps more buildings than the simple route.
