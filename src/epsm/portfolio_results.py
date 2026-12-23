@@ -373,8 +373,23 @@ class PortfolioResults(Sequence):
         Parameters
         ----------
         building, package, status : str, optional
-            Keep rows with this building identifier, package name or status.
+            Keep rows with this building identifier, package name or status. A
+            ready-made package can also be named by its catalogue id, such as
+            ``"windows_ftx"``.
+
+        Raises
+        ------
+        ValueError
+            The building or package is not in these results. The message lists
+            the ones that are.
         """
+        if self._rows:
+            package = self._package_name(package)
+            if building is not None and building not in self.buildings:
+                raise ValueError(
+                    f"No building {building!r} in these results; choose from "
+                    + ", ".join(self.buildings)
+                )
         chosen = [
             row
             for row in self._rows
@@ -384,6 +399,20 @@ class PortfolioResults(Sequence):
         ]
         return PortfolioResults(
             chosen, settings=self._settings, directory=self._directory
+        )
+
+    def _package_name(self, package):
+        """The name rows use for a package given by name or catalogue id."""
+        names = tuple(dict.fromkeys(row["package"] for row in self._rows))
+        if package is None or package in names:
+            return package
+        from epsm_data.renovation.packages import load_packages
+
+        titles = {p.package_id: p.name for p in load_packages()}
+        if titles.get(package) in names:
+            return titles[package]
+        raise ValueError(
+            f"No package {package!r} in these results; choose from {', '.join(names)}"
         )
 
     def table(self, view="summary"):
