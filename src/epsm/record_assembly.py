@@ -45,6 +45,13 @@ from epsm_db.records import (
     json_default,
 )
 
+from ._school_use import (
+    SCHOOL_OPTIONS,
+    check_school_options,
+    school_calendar,
+    use_notes,
+    use_profile,
+)
 from ._solar_shading import solar_shading_factor, validate_solar_shading
 
 
@@ -386,12 +393,11 @@ def _field(receipt, name, value, state, assumption=None):
         receipt.assumptions.append(assumption)
 
 
-def _active_dates(year, count, *, school=False):
+def _active_dates(year, count):
     current = date(year, 1, 1)
     weekdays = []
     while current.year == year:
-        closed = school and (6, 24) <= (current.month, current.day) <= (8, 4)
-        if current.weekday() < 5 and not closed:
+        if current.weekday() < 5:
             weekdays.append(current.isoformat())
         current += timedelta(days=1)
     if len(weekdays) < count:
@@ -1203,6 +1209,7 @@ def _operation(
     receipt,
     era=None,
     residential_type="single_family",
+    options=None,
 ):
     from epsm_core.profile_resolution import resolve_operating_profile
     from epsm_core.self_draught import natural_exchange_for_total
@@ -1259,19 +1266,33 @@ def _operation(
         flow = resolved.assumptions["airflow"]["mechanical_vent_l_s_m2"]
         fraction = ScheduleSpec.constant(1)
     elif name in {"office", "school"}:
-        profile = selected(name)
-        dates = _active_dates(
-            year, profile.values["reference_active_days"], school=name == "school"
-        )
-        resolved = resolve_operating_profile(
-            profile,
-            calendar={
+        given_dates = (options or {}).get("active_dates")
+        if name == "school":
+            profile = use_profile("school", policy.operating_standard, era, options)
+            receipt.assumptions.extend(use_notes(profile, policy.operating_standard))
+            calendar, notes = school_calendar(
+                profile, year, given_dates, options=options
+            )
+            receipt.assumptions.extend(notes)
+        else:
+            profile = selected(name)
+            count = profile.values["reference_active_days"]
+            calendar = {
                 "calendar_year": year,
-                "active_dates": dates,
+                "active_dates": _active_dates(year, count),
                 "calendar_source": "ubem_v1: assumed evenly distributed weekdays; school summer closure",
-            },
-            **({"zone_role": "classrooms"} if name == "school" else {}),
-        )
+            }
+            if given_dates is not None:
+                calendar.update(
+                    active_dates=given_dates,
+                    calendar_source="given by the user",
+                    # Core checks Sveby's number of days only for a calendar that has it.
+                    normal_use=len(given_dates) == count,
+                )
+                receipt.assumptions.append(
+                    f"In use on the {len(given_dates)} days given"
+                )
+        resolved = resolve_operating_profile(profile, calendar=calendar)
         use = resolved.operation
         inputs = resolved.assumptions
         flow = inputs["airflow"]["mechanical_vent_l_s_m2"]
@@ -1279,7 +1300,8 @@ def _operation(
             inputs["airflow"]["mechanical_vent_fraction"]
         )
         receipt.assumptions.append(
-            f"{name}: versioned Sveby equivalent programme with assumed calendar"
+            f"{name}: versioned Sveby equivalent programme with "
+            f"{'assumed' if given_dates is None else 'given'} calendar"
         )
     else:
         profile = load_operating_profile("generic_other")
@@ -1438,6 +1460,8 @@ OVERRIDES = (
     "component_states",
     "component_sources",
     "context_rows",
+    "active_dates",
+    *SCHOOL_OPTIONS,
 )
 HEATING_CARRIERS = ("district_heat", "electric_direct", "heat_pump", "fuel")
 """Carrier families a caller can name with the ``heating`` override (epsm_db's EPC families)."""
@@ -1969,6 +1993,11 @@ class EPSMBuilding:
                 )
             if "atemp_m2" in overrides and not _positive(overrides["atemp_m2"]):
                 raise ValueError("atemp_m2 must be a positive floor area in m²")
+            check_school_options(overrides)
+            if overrides.get("active_dates") is not None:
+                overrides["active_dates"] = [
+                    str(day) for day in overrides["active_dates"]
+                ]
             context_rows = overrides.pop("context_rows", None)
             renovation_state = overrides.get("renovation_state")
             if renovation_state not in (None, "existing", "standard", "advanced"):
@@ -2168,6 +2197,7 @@ class EPSMBuilding:
                     residential_type="single_family"
                     if record.type == BuildingType.RESIDENTIAL_SINGLE_FAMILY
                     else "multi_family",
+                    options=overrides,
                 )
                 for name in shares
             }
@@ -2185,6 +2215,7 @@ class EPSMBuilding:
                 residential_type="single_family"
                 if record.type == BuildingType.RESIDENTIAL_SINGLE_FAMILY
                 else "multi_family",
+                options=overrides,
             )
             blend = ProgramBlend(
                 source="ubem_v1: EPC heated-area shares after documented sub-threshold allocation; effective zones with primary-use controls and common building ventilation",

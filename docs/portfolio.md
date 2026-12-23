@@ -164,15 +164,49 @@ them. These buildings can be simulated, but the results may mislead:
   area. About 0.88 is usual. A wrong area changes every value per m².
 - RC's ISO 13370 ground model can't describe the foundation, for example around a
   courtyard. A simplified ground model is used, and heating is less certain.
-- The building is a school. Its use is that of a primary or secondary school. There are
-  no values for preschools or universities, and records often don't tell them apart.
+- The building is a school. Its use is that of a primary or secondary school unless you
+  say `preschool=True`, and records often don't tell them apart. There are no values for
+  universities.
+- Measured use was asked for a school. See below for what it means there.
 
 ### Schools and offices
 
-Their use follows a calendar: 220 days for a school and 225 for an office. When you don't
-give `active_dates`, weekdays spread evenly over the year are assumed, and a school is
-closed from 24 June to 4 August. Pass your own list of dates to `from_archetypes`:
+Their use follows a calendar: 220 days for a school, 235 for a preschool and 225 for an
+office. When you don't give `active_dates`, a school is closed on public holidays, between
+Christmas and Epiphany and in the summer, and an office is open on weekdays spread evenly
+over the year. Pass your own dates when you know them, any number of them:
 `active_dates=["2023-01-10", ...]`.
+
+A school keeps its heating on all the time unless you say otherwise. These options
+describe how a school is used and run. They work for all schools, or for one in
+`overrides`:
+
+```python
+portfolio = epsm.Portfolio.from_stock(
+    stock,
+    weather="gothenburg_2023.epw",
+    use="measured",
+    overrides={
+        school_id: {"night_setpoint_c": 18, "closed_setpoint_c": 18},
+        preschool_id: {"preschool": True, "systems_run": "weekdays"},
+    },
+)
+```
+
+| Option | What it does |
+| --- | --- |
+| `preschool=True` | Use the building as a preschool, with Sveby's values for preschools |
+| `night_setpoint_c=18` | Lower the heating every night until 05:00 |
+| `closed_setpoint_c=18` | Lower the heating on weekends and other closed days |
+| `systems_run="weekdays"` | Heating and ventilation follow a timer that runs every weekday, also in the breaks |
+
+No measured values were found for schools, so `use="measured"` keeps Sveby's yearly
+electricity and body heat and changes when they occur: a typical school year with the
+Christmas, sports, Easter, autumn and summer breaks, a day that builds up and tapers off,
+and some electricity at night. These are EPSM assumptions; epsm_data's
+[operating profiles](https://github.com/SB-Chalmers/epsm_data/blob/main/docs/profiles.md)
+explain them. The 18 °C above is a reasonable value for a school that lowers its heating.
+Schools differ in this, so ask the owner when you can.
 
 ## Packages
 

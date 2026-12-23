@@ -19,6 +19,13 @@ from ._engines import (
     ground_settings,
     resolve_engine_options,
 )
+from ._school_use import (
+    SCHOOL_OPTIONS,
+    check_school_options,
+    school_calendar,
+    use_notes,
+    use_profile,
+)
 from .portfolio_results import Table
 
 __all__ = ["Portfolio", "CheckReport", "building_from_archetype"]
@@ -35,7 +42,14 @@ SIMPLE_HINT = "; detail='record' reads more of the record and may build it"
 HEATING = ("district_heat", "electric_direct", "fuel", "heat_pump")
 VENTILATION = ("S", "F", "FT", "FTX")
 #: Options ``from_stock`` takes besides its named ones, for the simple route.
-SIMPLE_OPTIONS = ("heating", "ventilation", "climate_zone", "storey_height_m")
+SIMPLE_OPTIONS = (
+    "heating",
+    "ventilation",
+    "climate_zone",
+    "storey_height_m",
+    "active_dates",
+    *SCHOOL_OPTIONS,
+)
 #: What ``overrides=`` can replace for one building on the simple route.
 SIMPLE_OVERRIDES = (*SIMPLE_OPTIONS, "construction_year", "storeys", "atemp_m2")
 #: Atemp over the model's floor area on the outer outline, normally about 0.88.
@@ -83,6 +97,7 @@ def _check_choices(options):
             raise ValueError(
                 f"{name} is one of {', '.join(choices)}; got {options[name]!r}"
             )
+    check_school_options(options)
 
 
 def _own_values(given, detail):
@@ -114,20 +129,20 @@ def _given_note(values):
     return (f"Given for this building in place of the record: {text}",)
 
 
-def _add_cautions(building, category, use, purposes=()):
+def _add_cautions(building, category, use, purposes=(), school=None):
     """Keep what a researcher should know before trusting a building's results.
 
     They are shown by ``check()`` and listed with the building's assumptions.
     """
     earlier = {f"Check: {text}" for text in building._cautions}
-    building._cautions = _cautions(category, use, building._use, purposes)
+    building._cautions = _cautions(category, use, building._use, purposes, school)
     building._assumptions = (
         *(text for text in building._assumptions if text not in earlier),
         *(f"Check: {text}" for text in building._cautions),
     )
 
 
-def _cautions(category, use, applied, purposes):
+def _cautions(category, use, applied, purposes, school=None):
     """Sentences about a building that can be simulated but may mislead."""
     cautions = []
     if use == "measured" and applied == "normal":
@@ -135,17 +150,24 @@ def _cautions(category, use, applied, purposes):
             f"measured use was asked for, but there are no measured values for "
             f"{category} buildings of this kind, so normal use is simulated"
         )
-    if category == "school":
+    if category == "school" and use == "measured":
+        cautions.append(
+            "there are no measured values for schools: Sveby's yearly use is kept, and "
+            "when the building is open and its electricity at night are EPSM assumptions"
+        )
+    if category == "school" and not (school or {}).get("preschool"):
         details = [str((p or {}).get("detail") or "").lower() for p in purposes]
         if any("förskola" in d or "forskola" in d for d in details):
             cautions.append(
                 "this is a preschool, but it is simulated with the use of a primary or "
-                "secondary school; there are no values for preschools"
+                "secondary school; preschool=True, for this building in overrides=, "
+                "gives it the use of a preschool"
             )
         else:
             cautions.append(
-                "the use is that of a primary or secondary school; there are no values "
-                "for preschools or universities, so check what kind of school it is"
+                "the use is that of a primary or secondary school, so check what kind of "
+                "school it is: preschool=True gives the use of a preschool, and there "
+                "are no values for universities"
             )
     return tuple(cautions)
 
@@ -172,50 +194,53 @@ def _ground_caution(building, settings, fallback, weather):
     return () if note is None else (note,)
 
 
-def _calendar(category, year, active_dates):
-    """The days a building is in use, and the assumption they rest on."""
+def _calendar(category, year, active_dates, profile, school):
+    """The days a building is in use, and the assumptions they rest on."""
     if year is None:
         return None, ()
+    if category == "school":
+        return school_calendar(profile, year, active_dates, school)
     calendar = {"calendar_year": int(year)}
-    if category not in ("office", "school"):
+    if category != "office":
         return calendar, ()
-    from epsm_data.profiles import select_operating_profile
-
-    count = select_operating_profile(category).values["reference_active_days"]
+    count = profile.values["reference_active_days"]
     if active_dates is not None:
         dates = tuple(active_dates)
-        if len(dates) != count:
-            raise ValueError(
-                f"active_dates for category {category!r} are {count} weekdays, as in "
-                f"Sveby's normal use; got {len(dates)}"
-            )
-        calendar.update(active_dates=dates, calendar_source="given by the user")
+        calendar.update(
+            active_dates=dates,
+            calendar_source="given by the user",
+            # Core checks Sveby's number of days only for a calendar that has it.
+            normal_use=len(dates) == count,
+        )
         return calendar, (f"In use on the {len(dates)} days given",)
     from .record_assembly import _active_dates
 
-    school = category == "school"
-    source = f"assumed: {count} weekdays spread evenly over the year" + (
-        ", closed 24 June to 4 August" if school else ""
-    )
+    source = f"assumed: {count} weekdays spread evenly over the year"
     calendar.update(
-        active_dates=_active_dates(int(year), count, school=school),
-        calendar_source=source,
+        active_dates=_active_dates(int(year), count), calendar_source=source
     )
     return calendar, (f"Days in use are {source}; active_dates= sets your own",)
 
 
-def _use_applied(use, category, era):
-    """The use a building really runs at, and one sentence that says so.
+def _use_applied(use, category, era, school=None):
+    """The use a building really runs at, and the sentences that say so.
 
     Data has adopted measured use for some types only; the others keep normal use.
     """
+    # A category without a profile of its own, "other", has no school options either.
+    profile = (
+        use_profile(category, USES[use], era, school)
+        if use == "measured" or category == "school"
+        else None
+    )
+    notes = () if profile is None else use_notes(profile, USES[use])
     if use == "normal":
-        return "normal", "Use: Sveby normal use, not measured use"
-    from epsm_data.profiles import select_operating_profile
-
-    profile = select_operating_profile(category, standard=USES[use], era=era)
-    applied = "measured" if "measured_use" in profile.values else "normal"
-    return applied, f"Use: {profile.notes[-1]}"
+        notes = ("Sveby normal use, not measured use", *notes)
+        applied = "normal"
+    else:
+        adopted = {"measured_use", "school_day"} & set(profile.values)
+        applied = "measured" if adopted else "normal"
+    return applied, tuple(f"Use: {note}" for note in notes)
 
 
 def _source_summary(record, identifier):
@@ -385,6 +410,10 @@ def building_from_archetype(
     source_crs="local_metres",
     use="normal",
     active_dates=None,
+    preschool=False,
+    night_setpoint_c=None,
+    closed_setpoint_c=None,
+    systems_run="school_days",
 ):
     """Build a simulation-ready building from a footprint and a Data archetype.
 
@@ -418,12 +447,27 @@ def building_from_archetype(
     use : {'normal', 'measured'}, optional
         ``'normal'`` is Sveby normal use at 21 °C. ``'measured'`` is Data's observed
         use of the existing stock, for comparing with measured energy. Building
-        types without adopted measured values keep normal use, and say so.
+        types without adopted measured values keep normal use, and say so. A school
+        keeps Sveby's yearly use on a typical school calendar, with some electricity
+        at night.
     active_dates : iterable of str or date, optional
-        Days an office or school is in use, all in ``calendar_year``: 225 weekdays
-        for an office and 220 for a school, as Sveby's normal use has. Assumed weekdays
-        spread over the year when omitted, for a school without 24 June to 4 August.
-        Homes don't use it.
+        Days an office or school is in use, all in ``calendar_year``. When omitted,
+        an office has 225 weekdays spread over the year. A school has Sveby's 220 days,
+        closed on public holidays, at Christmas and in the summer, or with
+        ``use="measured"`` a typical school year with all its breaks. Homes don't use it.
+    preschool : bool, optional
+        A school building used as a preschool, with Sveby's values for preschools and
+        235 days in use. This and the options below only matter for schools.
+    night_setpoint_c : float, optional
+        Heating setpoint of a school at night, every day. The heating stays on when
+        omitted. 18 °C is a reasonable value for a school that lowers it.
+    closed_setpoint_c : float, optional
+        Heating setpoint of a school on weekends and other closed days. The heating
+        stays on when omitted.
+    systems_run : {'school_days', 'weekdays'}, optional
+        Days when a school's ventilation runs and its heating is at the normal
+        setpoint: the days it is open, or every weekday, as with a timer that nobody
+        changes in the breaks.
 
     Returns
     -------
@@ -450,6 +494,13 @@ def building_from_archetype(
             f"category is one of {', '.join(CATEGORIES)}; got {category!r}"
         )
     _checked_use(use)
+    school = {
+        "preschool": preschool,
+        "night_setpoint_c": night_setpoint_c,
+        "closed_setpoint_c": closed_setpoint_c,
+        "systems_run": systems_run,
+    }
+    check_school_options(school)
     assumptions = []
     building = Building.from_footprint(
         footprint,
@@ -481,8 +532,9 @@ def building_from_archetype(
         f"{assignment['archetype_id']} ({assignment['era']}, existing state, "
         f"{climate_zone}); renovations since construction are not inferred"
     )
-    building._use, note = _use_applied(use, category, assignment["era"])
-    assumptions.append(note)
+    building._use, notes = _use_applied(use, category, assignment["era"], school)
+    assumptions.extend(notes)
+    profile = use_profile(category, USES[use], assignment["era"], school)
     shares = facade_assumptions(category)
     by_orientation = shares["wwr_by_orientation"]
     building.facade = FacadeSpec(
@@ -512,9 +564,12 @@ def building_from_archetype(
         "Flat roof on the extruded footprint; no neighbours or shading objects"
     )
     building.load_reference_area_m2 = atemp_m2
-    calendar, notes = _calendar(category, calendar_year, active_dates)
+    calendar, notes = _calendar(category, calendar_year, active_dates, profile, school)
     assumptions.extend(notes)
-    report = building.apply_archetype(fabric["archetype"], calendar=calendar)
+    archetype = fabric["archetype"]
+    if category == "school":
+        archetype = archetype.with_changes(operating_profile=profile)
+    report = building.apply_archetype(archetype, calendar=calendar)
     assumptions.extend(item for item in report.assumptions if isinstance(item, str))
     if building.hvac is None:
         raise ValueError(
@@ -528,7 +583,7 @@ def building_from_archetype(
         )
     )
     building._assumptions = tuple(dict.fromkeys(assumptions))
-    _add_cautions(building, category, use)
+    _add_cautions(building, category, use, school=school)
     return building, building.assumptions
 
 
@@ -715,8 +770,9 @@ class Portfolio(Sequence):
             One mapping per building with the keywords of
             ``building_from_archetype``: ``footprint``, ``category``,
             ``construction_year``, ``storeys``, ``storey_height_m`` and optionally
-            ``identifier``, ``atemp_m2``, ``heating``, ``ventilation``, ``use``
-            and ``active_dates``.
+            ``identifier``, ``atemp_m2``, ``heating``, ``ventilation``, ``use``,
+            ``active_dates``, and for schools ``preschool``, ``night_setpoint_c``,
+            ``closed_setpoint_c`` and ``systems_run``.
         weather : epsm_core.Weather or path
             Annual weather for every building.
         **defaults
@@ -788,7 +844,10 @@ class Portfolio(Sequence):
             identifier: ``{building_id: {"atemp_m2": 1200, "storeys": 3}}``. They
             also go before the choices for all buildings below. Any of
             ``atemp_m2``, ``construction_year``, ``storeys``, ``heating``,
-            ``ventilation`` and ``climate_zone``, and for ``'simple'``
+            ``ventilation``, ``climate_zone``, for schools and offices
+            ``active_dates``, for schools ``preschool``,
+            ``night_setpoint_c``, ``closed_setpoint_c`` and ``systems_run`` (see
+            ``building_from_archetype``), and for ``'simple'``
             ``storey_height_m``; for ``'record'`` the other overrides of
             ``EPSMBuilding.from_record`` too.
         **defaults
@@ -913,6 +972,7 @@ class Portfolio(Sequence):
                 getattr(record.type, "value", record.type),
                 use,
                 (record.facts or {}).get("purposes") or (),
+                options,
             )
             built.append(building)
         _check_names_used(names, seen)
@@ -971,16 +1031,18 @@ class Portfolio(Sequence):
                 "model_value"
             ]
             building._source_record = _source_summary(record, identifier)
-            building._use, note = _use_applied(
+            school = {**overrides, **own.get(identifier, {})}
+            building._use, notes = _use_applied(
                 use,
                 record.type.value,
                 receipt.identities["archetype_assignment"]["era"],
+                school,
             )
             building._assumptions = _hide(
                 (
                     f"Geometry and systems: record model of {identifier} "
                     "(epsm.record_assembly, policy ubem_v1)",
-                    note,
+                    *notes,
                     *_given_note(own.get(identifier)),
                     *receipt.assumptions,
                     *receipt.quality,
@@ -993,6 +1055,7 @@ class Portfolio(Sequence):
                 getattr(record.type, "value", record.type),
                 use,
                 (record.facts or {}).get("purposes") or (),
+                school,
             )
             built.append(building)
         _check_names_used(names, seen)
