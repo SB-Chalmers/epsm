@@ -266,6 +266,46 @@ def test_lower_setpoints_reduce_the_heating(weather, tmp_path):
     assert heating["both"] < heating["night"] < heating["on"]
 
 
+@pytest.mark.parametrize("use", ["normal", "measured"])
+def test_check_says_which_parts_have_a_generic_use(weather, use):
+    (school,) = _schools("s-1")
+
+    def with_areas(identifier, **shares):
+        rows = [
+            row
+            for row in school.observations
+            if row["source_field"] != "EgenAtempSkolor"
+        ]
+        (row,) = [
+            row
+            for row in school.observations
+            if row["source_field"] == "EgenAtempSkolor"
+        ]
+        rows += [
+            {**row, "source_field": f"EgenAtemp{field}", "raw_values": [str(share)]}
+            for field, share in shares.items()
+        ]
+        return replace(school, building_id=identifier, observations=tuple(rows))
+
+    records = [
+        with_areas("hall", Bad=100),
+        with_areas("mixed", Skolor=60, Bad=40),
+        with_areas("school", Skolor=100),
+    ]
+    portfolio = Portfolio.from_stock(records, weather=weather, detail="record", use=use)
+    said = {
+        row["building"]: " ".join(row["warnings"]) for row in portfolio.check().rows
+    }
+    assert "no profile for bath (100% of the area)" in said["hall"]
+    assert "primary or secondary school" not in said["hall"]
+    assert "no profile for bath (40% of the area)" in said["mixed"]
+    assert "primary or secondary school" in said["mixed"]
+    assert "no profile" not in said["school"]
+    assert "Check: EPSM has no profile for bath" in " ".join(
+        portfolio.assumptions["hall"]
+    )
+
+
 @pytest.mark.parametrize("detail", ["simple", "record"])
 def test_an_unlikely_heated_area_is_shown_and_can_be_replaced(weather, detail):
     records = _schools("s-1", "s-2")

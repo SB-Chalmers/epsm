@@ -167,6 +167,9 @@ them. These buildings can be simulated, but the results may mislead:
 - The building is a school. Its use is that of a primary or secondary school unless you
   say `preschool=True`, and records often don't tell them apart. There are no values for
   universities.
+- EPSM has no profile for a part of the building, such as a sports hall that the energy
+  declaration lists as a bath, a shop or a restaurant. A generic weekday use stands in
+  there, and options for schools don't change it.
 - Measured use was asked for a school. See below for what it means there.
 
 ### Schools and offices

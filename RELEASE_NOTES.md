@@ -21,6 +21,9 @@ Changes on `dev` since 0.8.0rc1. Physical model inputs are unchanged unless a se
 
 ## Results that may mislead are announced
 
+- `portfolio.check()` says which parts of a building have a use without a profile of its
+  own, such as a bath, a shop or a restaurant. A generic weekday use stands in there.
+  Results do not change (#340).
 - RC's default ground model, ISO 13370, no longer depends on epsm_rc's install metadata.
   With old or missing metadata, epsm used a conductance multiplier without saying so
   clearly, which made heating of large buildings on a slab far too high. Such an install
