@@ -2,6 +2,23 @@
 
 Changes on `dev` since 0.8.0rc1. Physical model inputs are unchanged unless a section says otherwise.
 
+## Schools and preschools are used on the right days
+
+- **Results of schools change.** A school in normal use is now closed on public holidays,
+  between Christmas and Epiphany and in the summer. It used to be open on some of those
+  days, because its 220 days were spread evenly over the weekdays outside 24 June to
+  4 August. Heating falls by 1 to 2 % in a two-storey example in Gothenburg; yearly
+  electricity does not change (#337).
+- `active_dates` takes any number of days for a school or an office, and also works in
+  `from_stock` and its `overrides`. It used to require exactly Sveby's 220 or 225 (#337).
+- `preschool=True` gives a school building the use of a preschool, from Sveby (#336).
+- `night_setpoint_c` and `closed_setpoint_c` lower a school's heating at night and on
+  closed days. `systems_run="weekdays"` keeps heating and ventilation on a weekday timer
+  in the breaks. The heating stays on without them (#335).
+- `use="measured"` gives a school a typical Swedish school year with its breaks, a day that
+  builds up and tapers off, and some electricity at night. These are EPSM assumptions that
+  keep Sveby's yearly electricity, and `check()` says so (#338).
+
 ## Results that may mislead are announced
 
 - RC's default ground model, ISO 13370, no longer depends on epsm_rc's install metadata.
