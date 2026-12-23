@@ -903,3 +903,55 @@ def test_buildings_for_another_weather_year_are_not_ready(portfolio, tmp_path):
     assert portfolio["house"].check(weather=portfolio.weather)
     row = other.evaluate([], directory=tmp_path / "runs").rows[0]
     assert row["status"] == "not ready" and reason in row["missing"][0]
+
+
+def test_an_authored_measure_keeps_its_service_life(portfolio, tmp_path):
+    from epsm_core.measures import resolve_candidate
+    from epsm_data import Catalogue, RenovationCatalogue, RenovationMeasure
+    from epsm_lca.replacement import ServiceLife
+
+    house = portfolio["house"]
+    candidate = RenovationCatalogue.load(Catalogue.load()).get("replace_window.u_0_90")
+    resolved = resolve_candidate(house, candidate)
+
+    def windows(years):
+        return RenovationMeasure(
+            "own.windows",
+            "envelope",
+            "Own windows",
+            "The catalogue window, defined by hand",
+            "window",
+            operations=resolved.operations,
+            target_element_ids=resolved.target_element_ids,
+            service_life_years=years,
+        )
+
+    def replacement(measure, folder, **options):
+        packages = [RenovationPackage("Windows", [measure])]
+        run = Portfolio([house], weather=portfolio.weather).evaluate(
+            packages, factors=FACTORS, directory=tmp_path / folder, **options
+        )
+        return run.rows[1]
+
+    catalogue = replacement("replace_window.u_0_90", "catalogue")
+    own = replacement(windows(candidate.service_life_years), "own")
+    assert own["coverage"]["carbon_b4"] == "covered"
+    assert own["carbon_b4_kgco2e"] == pytest.approx(catalogue["carbon_b4_kgco2e"])
+    assert own["carbon_total_kgco2e"] is not None
+
+    # 20 years means replacements in years 20 and 40; 40 years means one.
+    parts = {
+        years: replacement(windows(years), f"own-{years}")["carbon_b4_kgco2e"]
+        for years in (20.0, 60.0)
+    }
+    once = own["carbon_b4_kgco2e"] - parts[60.0]
+    assert once > 0
+    assert parts[20.0] - parts[60.0] == pytest.approx(2 * once)
+
+    chosen = {"service_lives": {"own.windows": ServiceLife(60, "Test")}}
+    given = replacement(windows(20.0), "given", assessment=chosen)
+    assert given["carbon_b4_kgco2e"] == pytest.approx(parts[60.0])
+
+    unknown = replacement(windows(None), "unknown")
+    assert unknown["carbon_b4_kgco2e"] is None
+    assert "own.windows: service life is missing" in unknown["missing"]
