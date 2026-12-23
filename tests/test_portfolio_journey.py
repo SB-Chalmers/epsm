@@ -7,6 +7,7 @@ import csv
 import json
 import os
 from importlib.resources import files
+from pathlib import Path
 
 import pytest
 
@@ -1172,3 +1173,113 @@ def test_filter_takes_a_package_id_and_refuses_unknown_names(results):
         results.filter(package="windows_ftx")
     with pytest.raises(ValueError, match="choose from house, block"):
         results.filter(building="House")
+
+
+@pytest.mark.parametrize("detail", ["simple", "record"])
+def test_a_named_building_keeps_its_identifier_private(weather, tmp_path, detail):
+    from dataclasses import replace
+
+    first, second = _declared_records()[:2]
+    hidden = "1a2b3c4d-secret"
+    records = [
+        replace(first, building_id=hidden),
+        replace(second, building_id=f"{hidden}-2", facts={}, observations=()),
+    ]
+    portfolio = Portfolio.from_stock(
+        records,
+        weather=weather,
+        detail=detail,
+        labels={hidden: "House A", f"{hidden}-2": "House B"},
+    )
+    assert portfolio.skipped
+    results = portfolio.evaluate([], directory=tmp_path / "runs")
+    shown = [repr(portfolio.check().table()), str(portfolio.skipped)]
+    shown += [str(list(results.table(view))) for view in ("trust", "all", "epc")]
+    for name in ("results.csv", "results.json"):
+        shown.append(results.export(tmp_path / name).read_text(encoding="utf-8"))
+    assert not any(hidden in text for text in shown)
+    saved = json.loads(shown[-1])["settings"]["weather"]
+    assert saved["epw_path"] == Path(weather.path).name
+
+
+def test_epc_view_warns_about_normal_use_and_large_overestimates(weather, tmp_path):
+    from epsm.portfolio_results import EPC_COLUMNS
+
+    records = _declared_records()[:2]
+    results = Portfolio.from_stock(records, weather=weather).evaluate(
+        [], directory=tmp_path
+    )
+    table = results.table("epc")
+    assert "2 of 2 compared buildings" in table.heading[-1]
+    assert tuple(table[0]) == tuple(EPC_COLUMNS)
+    assert "not_compared" in table.columns and len(table.columns) < 8
+    rows = results.rows
+    rows[0]["epc"]["difference_percent"] = 45.0
+    notes = PortfolioResults(rows).table("epc").notes
+    assert any("above the declaration: one." in note for note in notes)
+    pytest.importorskip("matplotlib")
+    axis = results.plot("epc").axes[0]
+    assert "normal use, not actual use" in axis.get_title(loc="left")
+
+
+def test_groups_are_weighted_by_floor_area(results):
+    rows = results.rows
+    groups = {"house": "Homes", "block": "Homes"}
+    table = results.table(groups=groups)
+    assert table[0]["group"] == "Homes" and table[0]["buildings"] == "2 of 2"
+    base = [row for row in rows if not row["stage"]]
+    area = sum(row["reference_area_m2"] for row in base)
+    assert table[0]["reference_area_m2"] == pytest.approx(area)
+    assert table[0]["delivered_kwh_m2"] == pytest.approx(
+        sum(row["delivered_kwh"] for row in base) / area
+    )
+    assert len(table) == len({(row["package"], row["stage"]) for row in rows})
+    rows[0]["carbon_total_kgco2e"] = None
+    gap = PortfolioResults(rows).table(groups=groups)
+    assert gap[0]["carbon_total_kgco2e_m2"] is None
+    alone = results.table(groups={"block": "Blocks"})
+    assert alone.heading == ("Buildings without a group, not included: 1.",)
+    with pytest.raises(ValueError, match="not in these results: other"):
+        results.table(groups={"other": "Homes"})
+    with pytest.raises(ValueError, match="'summary' and 'epc'"):
+        results.table("cost", groups=groups)
+
+
+def test_declared_energy_by_group_leaves_out_what_cannot_be_compared(weather, tmp_path):
+    results = Portfolio.from_stock(
+        _declared_records()[:3], weather=weather, heating="district_heat"
+    ).evaluate([], directory=tmp_path)
+    names = results.buildings
+    one, two, _ = results.table("epc")
+    (row,) = results.table("epc", groups=dict.fromkeys(names, "All"))
+    assert row["buildings"] == "2 of 3"
+    areas = one["reference_area_m2"], two["reference_area_m2"]
+    simulated = one["simulated_heating_kwh_m2"], two["simulated_heating_kwh_m2"]
+    assert row["simulated_heating_kwh_m2"] == pytest.approx(
+        sum(a * s for a, s in zip(areas, simulated)) / sum(areas)
+    )
+    assert row["difference_percent"] == pytest.approx(
+        row["simulated_heating_kwh_m2"] - 100
+    )
+
+
+def test_neighbour_and_hot_water_assumptions_fit_the_run(weather):
+    record = _declared_records()[0]
+    options = {"weather": weather, "detail": "record", "use": "measured"}
+    alone = Portfolio.from_stock([record], **options)
+    xmin, ymin, xmax, _ = record.geometry.bounds
+    from shapely.geometry import box
+
+    rows = [
+        {
+            "id": "n",
+            "height_m": 9.0,
+            "geometry": box(xmax + 8, ymin, xmax + 18, ymin + 10),
+        }
+    ]
+    beside = Portfolio.from_stock([record], context_rows=rows, **options)
+    lonely = " ".join(alone[0].assumptions)
+    shaded = " ".join(beside[0].assumptions)
+    assert "No shading neighbours" in lonely and "No shading neighbours" not in shaded
+    assert "shade this one: 1" in shaded
+    assert "Hot water uses" in shaded and "not measured consumption" not in shaded

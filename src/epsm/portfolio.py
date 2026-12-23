@@ -90,6 +90,25 @@ def _source_summary(record, identifier):
     )
 
 
+def _hide(texts, record, name):
+    """Sentences about a named building without the identifiers it has in the Database."""
+    identifier = str(getattr(record, "building_id", "record"))
+    if name == identifier:
+        return tuple(texts)
+    parts = [
+        str(part["component_id"])
+        for part in getattr(record, "components", None) or ()
+        if part.get("component_id") is not None
+    ]
+    hidden = []
+    for text in texts:
+        text = text.replace(identifier, name)
+        for part in parts:
+            text = text.replace(f": {part}", "")
+        hidden.append(text)
+    return tuple(hidden)
+
+
 def _names(labels):
     """Labels by Database identifier, checked before any building is made."""
     names = {str(key): str(value) for key, value in dict(labels or {}).items()}
@@ -547,7 +566,9 @@ class Portfolio(Sequence):
             adopted measured values keep normal use, and say so.
         labels : mapping of str to str, optional
             Names to show instead of the Database identifiers in tables, plots
-            and exports. Buildings that are not named keep their identifier.
+            and exports. Buildings that are not named keep their identifier. The
+            run files in ``results.directory`` are not for sharing: they hold
+            the full building models.
         **defaults
             Choices for inputs a record does not hold. For ``'simple'``, as for
             ``from_archetypes``: ``heating``, ``climate_zone`` and
@@ -635,13 +656,19 @@ class Portfolio(Sequence):
                     **defaults,
                 )
             except (ValueError, TypeError, KeyError) as error:
-                skipped.append({"building": name, "reason": str(error)})
+                (reason,) = _hide([str(error)], record, name)
+                skipped.append({"building": name, "reason": reason})
                 continue
             building._source_record = _source_summary(record, identifier)
-            building._assumptions = (
-                f"Geometry: footprint of record {identifier} extruded by {storeys} storeys",
-                *notes,
-                *more,
+            building._assumptions = _hide(
+                (
+                    f"Geometry: footprint of record {identifier} extruded by "
+                    f"{storeys} storeys",
+                    *notes,
+                    *more,
+                ),
+                record,
+                name,
             )
             built.append(building)
         _check_names_used(names, seen)
@@ -685,11 +712,12 @@ class Portfolio(Sequence):
                 )
                 building = model.to_building()
             except ModelAssemblyError as error:
-                reasons = "; ".join(error.receipt.errors) or str(error)
-                skipped.append({"building": name, "reason": reasons})
+                reasons = _hide(error.receipt.errors or [str(error)], record, name)
+                skipped.append({"building": name, "reason": "; ".join(reasons)})
                 continue
             except ValueError as error:
-                skipped.append({"building": name, "reason": str(error)})
+                (reason,) = _hide([str(error)], record, name)
+                skipped.append({"building": name, "reason": reason})
                 continue
             building.identifier = name
             building._source_record = _source_summary(record, identifier)
@@ -698,12 +726,16 @@ class Portfolio(Sequence):
                 record.type.value,
                 receipt.identities["archetype_assignment"]["era"],
             )
-            building._assumptions = (
-                f"Geometry and systems: record model of {identifier} "
-                "(epsm.record_assembly, policy ubem_v1)",
-                note,
-                *receipt.assumptions,
-                *receipt.quality,
+            building._assumptions = _hide(
+                (
+                    f"Geometry and systems: record model of {identifier} "
+                    "(epsm.record_assembly, policy ubem_v1)",
+                    note,
+                    *receipt.assumptions,
+                    *receipt.quality,
+                ),
+                record,
+                name,
             )
             built.append(building)
         _check_names_used(names, seen)
