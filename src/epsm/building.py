@@ -150,7 +150,7 @@ class Building(CoreBuilding):
 
         Parameters
         ----------
-        packages : sequence of RenovationPackage or StagedPackage
+        packages : sequence of str, RenovationPackage or StagedPackage
             Packages to compare with the baseline.
         weather : epsm_core.Weather or path
             Annual weather for the simulations.

@@ -109,19 +109,30 @@ def _hide(texts, record, name):
     return tuple(hidden)
 
 
-def _names(labels):
-    """Labels by Database identifier, checked before any building is made."""
-    names = {str(key): str(value) for key, value in dict(labels or {}).items()}
+def _names(given, what="labels"):
+    """Labels or groups by Database identifier, checked before any building is made."""
+    given = {} if given is None else dict(given)  # a pandas Series works too
+    names = {str(key): str(value) for key, value in given.items()}
     if any(not value.strip() for value in names.values()):
-        raise ValueError("labels need a name for each building identifier")
+        raise ValueError(f"{what} need a name for each building identifier")
     return names
 
 
-def _check_names_used(names, seen):
+def _grouped(buildings, members):
+    """Groups by the building names that results use."""
+    return {
+        building.identifier: members[building._source_record["building_id"]]
+        for building in buildings
+        if building._source_record["building_id"] in members
+    }
+
+
+def _check_names_used(names, seen, what="labels"):
     unknown = [key for key in names if key not in seen]
     if unknown:
         raise ValueError(
-            "labels name buildings that are not in the stock: " + ", ".join(unknown[:5])
+            f"{what} name buildings that are not in the stock: "
+            + ", ".join(unknown[:5])
         )
 
 
@@ -497,6 +508,7 @@ class Portfolio(Sequence):
                 raise ValueError(f"assumptions name an unknown building: {identifier}")
             self[identifier]._assumptions = tuple(items)
         self.skipped = ()
+        self.groups = {}
 
     @classmethod
     def from_archetypes(cls, buildings, *, weather, **defaults):
@@ -543,6 +555,7 @@ class Portfolio(Sequence):
         detail="simple",
         use="normal",
         labels=None,
+        groups=None,
         **defaults,
     ):
         """Build a portfolio from a Database selection or its records.
@@ -564,11 +577,15 @@ class Portfolio(Sequence):
             observed use of the existing stock, to compare with energy
             declarations: ``results.table("epc")``. Building types without
             adopted measured values keep normal use, and say so.
-        labels : mapping of str to str, optional
-            Names to show instead of the Database identifiers in tables, plots
+        labels : mapping of str to str or pandas.Series, optional
+            Names, by Database identifier, to show instead of the Database identifiers in tables, plots
             and exports. Buildings that are not named keep their identifier. The
             run files in ``results.directory`` are not for sharing: they hold
             the full building models.
+        groups : mapping of str to str or pandas.Series, optional
+            Group of each building, by Database identifier, such as a street or a
+            building period. ``results.table(groups=True)``,
+            ``results.savings(groups=True)`` and ``results.compare(...)`` use them.
         **defaults
             Choices for inputs a record does not hold. For ``'simple'``, as for
             ``from_archetypes``: ``heating``, ``climate_zone`` and
@@ -601,9 +618,11 @@ class Portfolio(Sequence):
             raise ValueError(f"detail is 'simple' or 'record', not {detail!r}")
         _checked_use(use)
         _check_options(defaults, detail)
-        names = _names(labels)
+        names, members = _names(labels), _names(groups, "groups")
         if detail == "record":
-            return cls._from_record_models(stock, weather, defaults, use, names)
+            return cls._from_record_models(
+                stock, weather, defaults, use, names, members
+            )
         from epsm_core import Weather
 
         if not isinstance(weather, Weather):
@@ -672,17 +691,19 @@ class Portfolio(Sequence):
             )
             built.append(building)
         _check_names_used(names, seen)
+        _check_names_used(members, seen, "groups")
         if not built:
             reasons = "; ".join(f"{s['building']}: {s['reason']}" for s in skipped[:5])
             raise ValueError(f"No record could become a building ({reasons})")
         portfolio = cls(built, weather=weather)
+        portfolio.groups = _grouped(built, members)
         portfolio.skipped = tuple(
             {**item, "reason": item["reason"] + SIMPLE_HINT} for item in skipped
         )
         return portfolio
 
     @classmethod
-    def _from_record_models(cls, stock, weather, overrides, use, names):
+    def _from_record_models(cls, stock, weather, overrides, use, names, members):
         """Detailed record models as authoring buildings, one per usable record."""
         from epsm_core import Weather
 
@@ -742,10 +763,12 @@ class Portfolio(Sequence):
             )
             built.append(building)
         _check_names_used(names, seen)
+        _check_names_used(members, seen, "groups")
         if not built:
             reasons = "; ".join(f"{s['building']}: {s['reason']}" for s in skipped[:5])
             raise ValueError(f"No record could become a building ({reasons})")
         portfolio = cls(built, weather=weather)
+        portfolio.groups = _grouped(built, members)
         portfolio.skipped = tuple(skipped)
         return portfolio
 
@@ -830,8 +853,9 @@ class Portfolio(Sequence):
 
         Parameters
         ----------
-        packages : sequence of RenovationPackage or StagedPackage
-            Packages to compare. Names must be unique.
+        packages : sequence of str, RenovationPackage or StagedPackage
+            Packages to compare. A ready-made package can be given by its
+            catalogue name alone: ``["envelope", "deep"]``. Names must be unique.
         engine : {'rc', 'energyplus'}, optional
             ``'rc'`` (default) needs no further install. ``'energyplus'`` needs
             EnergyPlus on this machine.
@@ -924,6 +948,7 @@ class Portfolio(Sequence):
             assessment=assessment,
             assumptions=self.assumptions,
             skipped=self.skipped,
+            groups=self.groups,
         )
 
     def __repr__(self):

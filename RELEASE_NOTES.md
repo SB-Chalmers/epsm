@@ -39,6 +39,16 @@ A study compared with energy declarations now takes a few lines and no helper co
   many buildings.
 - Record models no longer say that they have no shading neighbours when they do, and the
   note on normal use now says that it is about hot water (#300).
+- `evaluate(["envelope", "deep"])` takes ready-made packages by name (#308),
+  `from_stock(labels=...)` takes a pandas Series (#309), and every results table has
+  `to_dataframe()` and gives a column by name, `table["difference_percent"]` (#310).
+- `results.savings()` shows what each package saves in heating, climate impact and global
+  cost, per building or group (#313). Rows have `heating_kwh_m2`, on the same basis as
+  `table("epc")` for every package (#312), and `package_id`, the name a ready-made package
+  was chosen by (#311).
+- `results.compare("House A", "1960s blocks")` compares the simulated and declared heating
+  of two buildings or groups (#306), and `from_stock(groups=...)` sets groups once for
+  every table (#314).
 - **Changed:** `from_stock(detail="record")` keeps the construction year on the building,
   so replacing its existing windows and equipment is counted, as on the simple route.
   Climate impact and global cost are higher than before for these buildings, the

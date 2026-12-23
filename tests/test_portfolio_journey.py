@@ -368,7 +368,7 @@ def test_evaluate_rejects_bad_requests_before_running(portfolio, packages, tmp_p
     with pytest.raises(ValueError, match="engine must be"):
         portfolio.evaluate([envelope], engine="trnsys", directory=tmp_path)
     with pytest.raises(TypeError, match="RenovationPackage"):
-        portfolio.evaluate(["envelope"], directory=tmp_path)
+        portfolio.evaluate([3], directory=tmp_path)
     assert not list(tmp_path.iterdir())
 
 
@@ -804,8 +804,8 @@ def test_common_first_mistakes_say_how_to_fix_them(portfolio):
     assert "epsm.sample()" in epsm.__doc__ and "portfolio.evaluate" in epsm.__doc__
     with pytest.raises(TypeError, match=r"needs weather.*epsm\.sample\(\)\.weather"):
         Portfolio(portfolio.buildings)
-    with pytest.raises(TypeError, match=r"RenovationPackage\.standard\('envelope'\)"):
-        portfolio.evaluate(["envelope"])
+    with pytest.raises(ValueError, match="choose one of deep, envelope"):
+        portfolio.evaluate(["envelop"])
     with pytest.raises(ValueError, match="choose one of deep, envelope"):
         RenovationPackage.standard("nope")
 
@@ -1307,3 +1307,115 @@ def test_record_models_count_the_replacement_of_what_they_have(weather, tmp_path
     assert row["delivered_kwh"] == without["delivered_kwh"]
     assert row["carbon_total_kgco2e"] > without["carbon_total_kgco2e"]
     assert row["global_cost"] > without["global_cost"]
+
+
+def test_ready_made_packages_by_name(portfolio, tmp_path):
+    house = Portfolio([portfolio["house"]], weather=portfolio.weather)
+    drop = {"evaluation_id", "provenance_id"}
+    named, built = (
+        [
+            {k: v for k, v in row.items() if k not in drop}
+            for row in house.evaluate(packages, directory=tmp_path / folder).rows
+        ]
+        for folder, packages in (
+            ("a", "heat_pump"),
+            ("b", [RenovationPackage.standard("heat_pump")]),
+        )
+    )
+    assert named == built and named[1]["package"] == "Heat pump"
+    with pytest.raises(ValueError, match="'heatpump'; choose one of .*heat_pump"):
+        house.evaluate(["heatpump"])
+
+
+def test_pandas_goes_in_and_out(weather, results, tmp_path):
+    pandas = pytest.importorskip("pandas")
+    labels = pandas.Series({"one": "House A", "two": "House B"})
+    records = _declared_records()[:2]
+    named = Portfolio.from_stock(records, weather=weather, labels=labels)
+    table = named.evaluate([], directory=tmp_path).table("epc")
+    frame = table.to_dataframe()
+    assert list(frame.columns) == list(table[0])
+    assert frame.set_index("building").loc["House A", "declared_heating_kwh_m2"] == 100
+    assert frame["not_compared"].tolist() == ["", ""]
+    for view in ("summary", "energy", "trust", "all"):
+        assert len(results.table(view).to_dataframe()) == len(results)
+
+
+@pytest.fixture(scope="module")
+def street(weather, tmp_path_factory):
+    """Three declared blocks in two groups, with a ready-made package."""
+    from dataclasses import replace
+
+    first = _declared_records()[0]
+    records = [replace(first, building_id=f"id-{n}") for n in range(3)]
+    names = {"id-0": "House A", "id-1": "House B", "id-2": "House C"}
+    groups = {"id-0": "Pilot", "id-1": "North", "id-2": "North"}
+    return Portfolio.from_stock(
+        records, weather=weather, use="measured", labels=names, groups=groups
+    ).evaluate(["windows_ftx", "heat_pump"], directory=tmp_path_factory.mktemp("s"))
+
+
+def test_savings_use_one_heating_basis_for_every_package(street):
+    base, windows, pump = street.rows[:3]
+    epc = street.table("epc")[0]
+    assert base["heating_kwh_m2"] == pytest.approx(epc["simulated_heating_kwh_m2"])
+    added = base["heating_added_kwh_m2"]
+    assert windows["heating_added_kwh_m2"] == pytest.approx(added) and added > 0
+    assert 0 < pump["heating_added_kwh_m2"] < added / 2  # divided by the COP
+    assert windows["package_id"] == "windows_ftx" and base["package_id"] is None
+
+    savings = street.savings()
+    assert len(savings) == 6 and savings[0]["building"] == "House A"
+    saved = base["heating_kwh_m2"] - windows["heating_kwh_m2"]
+    assert savings[0]["heating_saving_kwh_m2"] == pytest.approx(saved)
+    assert savings[0]["heating_saving_percent"] == pytest.approx(
+        100 * saved / base["heating_kwh_m2"]
+    )
+    assert savings[0]["carbon_saving_kgco2e_m2"] == pytest.approx(
+        windows["carbon_saving_kgco2e"] / windows["reference_area_m2"]
+    )
+    grouped = street.savings(groups=True)
+    assert [row["group"] for row in grouped] == ["Pilot"] * 2 + ["North"] * 2
+    assert grouped[2]["buildings"] == "2 of 2"
+    assert grouped[2]["heating_saving_kwh_m2"] == pytest.approx(saved)
+
+
+def test_a_missing_cost_is_not_a_saving_of_zero(street):
+    rows = street.rows
+    rows[1]["global_cost"] = None
+    savings = PortfolioResults(rows).savings()
+    assert savings[0]["cost_saving_m2"] is None
+    assert savings[0]["cost_saving_percent"] is None
+    assert savings[1]["cost_saving_m2"] is not None
+    assert any("not complete" in note for note in savings.notes)
+
+
+def test_compare_buildings_and_groups(street):
+    pytest.importorskip("pandas")
+    simulated, declared = street.compare("Pilot", "North")
+    assert simulated["difference"] == pytest.approx(0)
+    assert declared["Pilot"] == declared["North"] == pytest.approx(100)
+    table = street.compare("House A", "North", package="windows_ftx")
+    saving = street.savings()[0]["heating_saving_percent"]
+    assert table[0]["difference_percent"] == pytest.approx(-saving)
+    assert table["difference"][1] == pytest.approx(0)
+    assert "House A with Windows and FTX, North as it is" in " ".join(table.notes)
+    with pytest.raises(ValueError, match="No building or group 'South'.*Pilot"):
+        street.compare("House A", "South")
+    with pytest.raises(ValueError, match="two different"):
+        street.compare("North", "North")
+    with pytest.raises(KeyError, match="No column 'diff'"):
+        table["diff"]
+
+
+def test_groups_given_once_serve_every_table(street, results, weather):
+    assert street.table(groups=True)[0]["group"] == "Pilot"
+    assert street.table("epc", groups=True)[1]["buildings"] == "2 of 2"
+    only = street.filter(building="House B")
+    assert [row["group"] for row in only.savings(groups=True)] == ["North"] * 2
+    with pytest.raises(ValueError, match=r"from_stock\(groups="):
+        results.savings(groups=True)
+    with pytest.raises(ValueError, match="groups name buildings.*id-9"):
+        Portfolio.from_stock(
+            _declared_records()[:1], weather=weather, groups={"id-9": "North"}
+        )
