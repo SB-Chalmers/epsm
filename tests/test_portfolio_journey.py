@@ -1247,7 +1247,9 @@ def test_groups_are_weighted_by_floor_area(results):
     assert gap[0]["carbon_total_kgco2e_m2"] is None
     alone = results.table(groups={"block": "Blocks"})
     assert alone.heading == ("Buildings without a group, not included: 1.",)
-    with pytest.raises(ValueError, match="not in these results: other"):
+    with pytest.raises(
+        ValueError, match="1 names that are not buildings.*house, block"
+    ):
         results.table(groups={"other": "Homes"})
     with pytest.raises(ValueError, match="'summary' and 'epc'"):
         results.table("cost", groups=groups)
@@ -1413,9 +1415,18 @@ def test_groups_given_once_serve_every_table(street, results, weather):
     assert street.table("epc", groups=True)[1]["buildings"] == "2 of 2"
     only = street.filter(building="House B")
     assert [row["group"] for row in only.savings(groups=True)] == ["North"] * 2
+    north = street.filter(group="North")
+    assert north.buildings == ("House B", "House C")
+    assert [row["building"] for row in north.savings()][::2] == ["House B", "House C"]
+    with pytest.raises(ValueError, match="No group 'South'.*Pilot, North"):
+        street.filter(group="South")
+    with pytest.raises(ValueError, match="not buildings") as error:
+        street.savings(groups={"id-0": "Pilot"})
+    assert "id-0" not in str(error.value)
+    assert any("not the heat demand" in note for note in street.savings().notes)
     with pytest.raises(ValueError, match=r"from_stock\(groups="):
         results.savings(groups=True)
-    with pytest.raises(ValueError, match="groups name buildings.*id-9"):
+    with pytest.raises(ValueError, match="groups name buildings.*id-9.*set_index"):
         Portfolio.from_stock(
             _declared_records()[:1], weather=weather, groups={"id-9": "North"}
         )

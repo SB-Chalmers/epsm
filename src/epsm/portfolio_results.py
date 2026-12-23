@@ -489,8 +489,8 @@ class PortfolioResults(Sequence):
             dict.fromkeys(row["package"] for row in self._rows if row["stage"])
         )
 
-    def filter(self, *, building=None, package=None, status=None):
-        """Return the rows of one building, package or status as new results.
+    def filter(self, *, building=None, package=None, status=None, group=None):
+        """Return the rows of one building, group, package or status as new results.
 
         Parameters
         ----------
@@ -498,11 +498,13 @@ class PortfolioResults(Sequence):
             Keep rows with this building identifier, package name or status. A
             ready-made package can also be named by its catalogue name, such as
             ``"windows_ftx"``.
+        group : str, optional
+            Keep the buildings of this group from ``Portfolio.from_stock(groups=...)``.
 
         Raises
         ------
         ValueError
-            The building or package is not in these results. The message lists
+            The building, package or group is not in these results. The message lists
             the ones that are.
         """
         if self._rows:
@@ -512,10 +514,20 @@ class PortfolioResults(Sequence):
                     f"No building {building!r} in these results; choose from "
                     + ", ".join(self.buildings)
                 )
+        members = None
+        if group is not None:
+            groups = self._groups(True)
+            members = {name for name, found in groups.items() if found == group}
+            if not members:
+                raise ValueError(
+                    f"No group {group!r} in these results; choose from "
+                    + ", ".join(dict.fromkeys(groups.values()))
+                )
         chosen = [
             row
             for row in self._rows
             if (building is None or row["building"] == building)
+            and (members is None or row["building"] in members)
             and (package is None or row["package"] == package)
             and (status is None or row["status"] == status)
         ]
@@ -765,9 +777,11 @@ class PortfolioResults(Sequence):
         groups = {str(name): str(group) for name, group in dict(groups).items()}
         unknown = [name for name in groups if name not in self.buildings]
         if unknown:
+            # The names given may be Database identifiers, so they are not repeated.
             raise ValueError(
-                f"groups name buildings that are not in these results: "
-                f"{', '.join(unknown[:5])}; choose from {', '.join(self.buildings)}"
+                f"groups has {len(unknown)} names that are not buildings in these "
+                f"results; use the names shown here: {', '.join(self.buildings)}. "
+                "Groups by Database identifier go in Portfolio.from_stock(groups=...)"
             )
         return groups
 
@@ -802,7 +816,10 @@ class PortfolioResults(Sequence):
         Heating is ``heating_kwh_m2``: the energy bought for space heating, with
         window airing and hot-water circulation added for the buildings that
         ``table("epc")`` adds them for. It is the same for every package, so the
-        packages compare with each other and with energy declarations.
+        packages compare with each other and with energy declarations. It is not the
+        heat demand. A heat pump package therefore sets electricity against, for
+        example, district heat, and the heat pump is assumed to cover the
+        circulation losses too, at the same seasonal COP.
 
         Examples
         --------
@@ -874,7 +891,10 @@ class PortfolioResults(Sequence):
         """What heating_kwh_m2 covers for the named buildings."""
         base = [r for r in self._rows if not r["stage"] and r["building"] in buildings]
         added = sum(bool(row.get("heating_added_kwh_m2")) for row in base)
-        text = "Heating is the energy bought for space heating"
+        text = (
+            "Heating is the energy bought for space heating, not the heat demand (for a "
+            "heat pump, its electricity)"
+        )
         if not added:
             return f"{text}, without window airing and hot-water circulation."
         return (
@@ -884,6 +904,9 @@ class PortfolioResults(Sequence):
 
     def compare(self, first, second, *, package=None, groups=True):
         """Compare the heating of one building or group with another.
+
+        To see what a package saves in the same building or group, use
+        ``savings()``.
 
         Parameters
         ----------
