@@ -114,7 +114,11 @@ table and in the plot says how many.
 
 `savings()` compares each package with the existing building: heating per year, and
 climate impact and global cost over the period, per m² and in percent. Its heating has
-airing and hot-water circulation added as in `table("epc")`, for every package. A value
+airing and hot-water circulation added as in `table("epc")`, for every package. It is the
+energy bought, not the heat demand: a heat pump package sets the pump's electricity
+against, for example, district heat, and the pump is assumed to cover the circulation
+losses at the same seasonal COP. For one group, use
+`results.filter(group="1960s blocks").savings()`. A value
 that is not complete, for example because a price is missing, is a dash and never zero.
 
 `compare(first, second)` sets the simulated and the declared heating of one building or

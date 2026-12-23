@@ -133,6 +133,8 @@ def _check_names_used(names, seen, what="labels"):
         raise ValueError(
             f"{what} name buildings that are not in the stock: "
             + ", ".join(unknown[:5])
+            + ". Use the Database identifiers as keys; for a column of a pandas table, "
+            "set them as its index first: table.set_index('building_id')"
         )
 
 

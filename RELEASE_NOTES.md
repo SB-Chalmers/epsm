@@ -48,7 +48,7 @@ A study compared with energy declarations now takes a few lines and no helper co
   was chosen by (#311).
 - `results.compare("House A", "1960s blocks")` compares the simulated and declared heating
   of two buildings or groups (#306), and `from_stock(groups=...)` sets groups once for
-  every table (#314).
+  every table (#314). `results.filter(group=...)` keeps one group (#317).
 - **Changed:** `from_stock(detail="record")` keeps the construction year on the building,
   so replacing its existing windows and equipment is counted, as on the simple route.
   Climate impact and global cost are higher than before for these buildings, the
