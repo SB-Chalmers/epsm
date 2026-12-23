@@ -22,6 +22,7 @@ __all__ = ["PortfolioResults", "Table", "COLUMNS", "LIMITS"]
 COLUMNS = {
     "building": "Building identifier",
     "package": "Package name; 'Baseline' is the existing building",
+    "package_id": "Catalogue name of a ready-made package, such as windows_ftx",
     "stage": "0 for the baseline, then 1, 2, ... in the order the stages are carried out",
     "stage_name": "Name of the package applied in this stage",
     "year": "Calendar year of the stage (start of the period when undated)",
@@ -39,6 +40,8 @@ COLUMNS = {
     "electricity_kwh": "Electricity delivered per year, fans included, kWh",
     "fuel_kwh": "Fuel delivered per year, kWh",
     "space_heating_kwh": "Delivered energy per year for space heating alone, without fans, kWh",
+    "heating_kwh_m2": "Heating per year and m² to compare between buildings and with energy declarations: space heating and the next column",
+    "heating_added_kwh_m2": "Part of heating_kwh_m2 added for window airing and hot-water circulation, which are not simulated",
     "energy_saving_kwh": "Baseline delivered energy minus this state's, kWh per year",
     "carbon_a1_a5_kgco2e": "Production, transport and installation of the work so far",
     "carbon_b4_kgco2e": "Replacements of that work within the period",
@@ -204,6 +207,23 @@ _GROUP_VALUES = {
     "carbon_total_kgco2e_m2": "carbon_total_kgco2e",
     "global_cost_m2": "global_cost",
 }
+_WITHOUT_GROUP = "Buildings without a group, not included: {}."
+
+
+def _per_m2(column):
+    def value(row):
+        total, area = row[column], row["reference_area_m2"]
+        return None if total is None or not area else total / area
+
+    return value
+
+
+#: What ``savings`` compares, by name and unit, with the value per m² of one row.
+_SAVINGS = {
+    ("heating", "kwh_m2"): lambda row: row.get("heating_kwh_m2"),
+    ("carbon", "kgco2e_m2"): _per_m2("carbon_total_kgco2e"),
+    ("cost", "m2"): _per_m2("global_cost"),
+}
 _PLOTS = {
     "epc": "Heating, kWh/m² per year",
     "carbon": "Climate impact over the period, kg CO2e/m²",
@@ -306,6 +326,17 @@ def _text(value):
     return str(value)
 
 
+def _pandas():
+    try:
+        import pandas
+    except ImportError as error:
+        raise ImportError(
+            "to_dataframe() needs pandas: pip install pandas. "
+            "table() and export() work without it."
+        ) from error
+    return pandas
+
+
 class Table(list):
     """Rows of a results view: a list of dicts that prints as a table.
 
@@ -313,7 +344,8 @@ class Table(list):
     HTML; ``print(table)`` gives aligned text. Missing values show as a dash.
     ``heading`` lines are printed above the table, such as how many buildings
     were left out. ``notes`` are printed under it, such as the known limits of
-    the rows shown.
+    the rows shown. ``table["column"]`` gives one column as a pandas Series, so
+    ``table["column"].mean()`` works, and ``to_dataframe()`` gives all of them.
     """
 
     def __init__(self, rows, columns, notes=(), heading=()):
@@ -321,6 +353,36 @@ class Table(list):
         self.columns = tuple(columns)
         self.notes = tuple(notes)
         self.heading = tuple(heading)
+
+    def to_dataframe(self):
+        """Return every value of the rows as a pandas DataFrame.
+
+        Values are not rounded, and columns the printed table leaves out are
+        included. Lists are joined with ``"; "``. Needs pandas.
+        """
+        pandas = _pandas()
+        return pandas.DataFrame(
+            [
+                {
+                    name: "; ".join(map(str, value))
+                    if isinstance(value, (tuple, list))
+                    else value
+                    for name, value in row.items()
+                }
+                for row in self
+            ],
+            columns=list(self[0]) if self else list(self.columns),
+        )
+
+    def __getitem__(self, key):
+        """A row by number, or a whole column by name as a pandas Series."""
+        if isinstance(key, str):
+            if self and key not in self[0]:
+                raise KeyError(
+                    f"No column {key!r}; choose from {', '.join(map(str, self[0]))}"
+                )
+            return self.to_dataframe()[key]
+        return super().__getitem__(key)
 
     def _cells(self):
         return [[_text(row.get(column)) for column in self.columns] for row in self]
@@ -434,7 +496,7 @@ class PortfolioResults(Sequence):
         ----------
         building, package, status : str, optional
             Keep rows with this building identifier, package name or status. A
-            ready-made package can also be named by its catalogue id, such as
+            ready-made package can also be named by its catalogue name, such as
             ``"windows_ftx"``.
 
         Raises
@@ -489,11 +551,13 @@ class PortfolioResults(Sequence):
             declaration, with one row per building from ``Portfolio.from_stock``;
             ``epsm.portfolio_results.EPC_COLUMNS`` explains its columns. The
             printed table shows the main ones and each row holds them all.
-        groups : mapping of str to str, optional
-            Group of each building, such as ``{"House A": "1960s blocks"}``.
-            Gives one row per group instead of per building, with means weighted
-            by floor area. For ``'summary'`` and ``'epc'``. Buildings that are not
-            named are left out, and a line above the table counts them.
+        groups : True or mapping of str to str, optional
+            One row per group instead of per building, with means weighted by
+            floor area, for ``'summary'`` and ``'epc'``. ``True`` uses the groups
+            given to ``Portfolio.from_stock(groups=...)``. A mapping or pandas
+            Series gives others by building name: ``{"House A": "1960s blocks"}``.
+            Buildings without a group are left out, and a line above the table
+            counts them.
 
         Returns
         -------
@@ -612,18 +676,12 @@ class PortfolioResults(Sequence):
         """One row per group, with means weighted by floor area."""
         if view not in ("summary", "epc"):
             raise ValueError(f"groups work with 'summary' and 'epc'; got {view!r}")
-        groups = {str(name): str(group) for name, group in dict(groups).items()}
-        unknown = [name for name in groups if name not in self.buildings]
-        if unknown:
-            raise ValueError(
-                f"groups name buildings that are not in these results: "
-                f"{', '.join(unknown[:5])}; choose from {', '.join(self.buildings)}"
-            )
+        groups = self._groups(groups)
         order = tuple(dict.fromkeys(groups.values()))
         outside = len(self.buildings) - len(groups)
         heading = list(self._left_out())
         if outside:
-            heading.append(f"Buildings without a group, not included: {outside}.")
+            heading.append(_WITHOUT_GROUP.format(outside))
         means = "Means are weighted by reference floor area."
         if view == "epc":
             table = self._epc_table()
@@ -657,11 +715,7 @@ class PortfolioResults(Sequence):
             return Table(rows, _EPC_GROUP_COLUMNS, ("", note), heading)
         # A building without a simulated baseline is out of every row of its group,
         # so the packages of a group always cover the same buildings.
-        ready = {
-            row["building"]
-            for row in self._rows
-            if not row["stage"] and row["delivered_kwh"] is not None
-        }
+        ready = self._simulated()
         found = {}
         for row in self._rows:
             group = groups.get(row["building"])
@@ -685,11 +739,7 @@ class PortfolioResults(Sequence):
                     **{
                         column: _weighted(
                             used,
-                            lambda row, total=total: (
-                                row[total] / row["reference_area_m2"]
-                                if row[total] is not None and row["reference_area_m2"]
-                                else None
-                            ),
+                            _per_m2(total),
                         )
                         for column, total in _GROUP_VALUES.items()
                     },
@@ -701,6 +751,243 @@ class PortfolioResults(Sequence):
             "least one building of the group has no complete value."
         )
         return Table(rows, _GROUP_COLUMNS, ("", note, *self._notes(view)), heading)
+
+    def _groups(self, groups):
+        """Group names by building, from the study or given for one call."""
+        if groups is True:
+            stored = self._settings.get("groups")
+            if not stored:
+                raise ValueError(
+                    "groups=True needs groups from Portfolio.from_stock(groups=...); "
+                    "or pass them here: groups={'House A': '1960s blocks'}"
+                )
+            return {name: stored[name] for name in self.buildings if name in stored}
+        groups = {str(name): str(group) for name, group in dict(groups).items()}
+        unknown = [name for name in groups if name not in self.buildings]
+        if unknown:
+            raise ValueError(
+                f"groups name buildings that are not in these results: "
+                f"{', '.join(unknown[:5])}; choose from {', '.join(self.buildings)}"
+            )
+        return groups
+
+    def _simulated(self):
+        """Buildings with a simulated baseline."""
+        return {
+            row["building"]
+            for row in self._rows
+            if not row["stage"] and row["delivered_kwh"] is not None
+        }
+
+    def savings(self, groups=None):
+        """What each package saves against the existing building, per m².
+
+        Parameters
+        ----------
+        groups : True or mapping of str to str, optional
+            One row per group instead of per building, as in ``table``.
+
+        Returns
+        -------
+        Table
+            One row per building or group and package. Heating is per year.
+            Climate impact and cost are totals over the period, and cost is the
+            global cost: investment, energy and replacements. Each has the saving
+            per m² of floor area and in percent of the existing building. A
+            negative saving is an increase. A value that is not complete, for
+            example because a price is missing, shows as a dash and never as zero.
+
+        Notes
+        -----
+        Heating is ``heating_kwh_m2``: the energy bought for space heating, with
+        window airing and hot-water circulation added for the buildings that
+        ``table("epc")`` adds them for. It is the same for every package, so the
+        packages compare with each other and with energy declarations.
+
+        Examples
+        --------
+        >>> results = portfolio.evaluate(["envelope", "deep"])   # doctest: +SKIP
+        >>> savings = results.savings()                          # doctest: +SKIP
+        >>> savings["heating_saving_percent"].mean()             # doctest: +SKIP
+        """
+        if groups is None:
+            unit, members = "building", {name: name for name in self.buildings}
+        else:
+            unit, members = "group", self._groups(groups)
+        ready = self._simulated()
+        found = {}
+        for row in self._rows:
+            if row["building"] in members:
+                key = (members[row["building"]], row["package"], row["stage"])
+                found.setdefault(key, []).append(row)
+        base = {row["building"]: row for row in self._rows if not row["stage"]}
+        staged = any(row["stage"] > 1 for row in self._rows)
+        order = tuple(dict.fromkeys(members.values()))
+        rows = []
+        for (name, package, stage), all_rows in sorted(
+            found.items(), key=lambda item: order.index(item[0][0])
+        ):
+            if not stage:
+                continue
+            used = [row for row in all_rows if row["building"] in ready]
+            before = [base[row["building"]] for row in used]
+            values = {
+                unit: name,
+                **(
+                    {}
+                    if groups is None
+                    else {"buildings": f"{len(used)} of {len(all_rows)}"}
+                ),
+                "package": package,
+                **({"stage_name": all_rows[0]["stage_name"]} if staged else {}),
+            }
+            for title, value in _SAVINGS.items():
+                old, new = _weighted(before, value), _weighted(used, value)
+                saving = None if old is None or new is None else old - new
+                quantity, unit_name = title
+                values[f"{quantity}_saving_{unit_name}"] = saving
+                values[f"{quantity}_saving_percent"] = (
+                    100 * saving / old if saving is not None and old else None
+                )
+            rows.append(values)
+        heading = list(self._left_out())
+        outside = len(self.buildings) - len(members)
+        if outside:
+            heading.append(_WITHOUT_GROUP.format(outside))
+        currency = self._settings.get("currency", "SEK")
+        years = self._settings.get("period_years")
+        notes = [
+            "Compared with the existing building. A negative saving is an increase.",
+            self._heating_note(members),
+            f"Climate impact and cost ({currency}, investment included) are for the "
+            f"whole period{f' of {years} years' if years else ''}.",
+        ]
+        if any(value is None for row in rows for value in row.values()):
+            notes.append(
+                "A dash means that a value is not complete. .table('trust') gives "
+                "the reasons."
+            )
+        columns = list(rows[0]) if rows else [unit, "package"]
+        return Table(rows, columns, ("", *notes, *self._notes("summary")), heading)
+
+    def _heating_note(self, buildings):
+        """What heating_kwh_m2 covers for the named buildings."""
+        base = [r for r in self._rows if not r["stage"] and r["building"] in buildings]
+        added = sum(bool(row.get("heating_added_kwh_m2")) for row in base)
+        text = "Heating is the energy bought for space heating"
+        if not added:
+            return f"{text}, without window airing and hot-water circulation."
+        return (
+            f"{text}. Window airing and hot-water circulation are added for "
+            f"{added} of {len(base)} buildings, the same way for every package."
+        )
+
+    def compare(self, first, second, *, package=None, groups=True):
+        """Compare the heating of one building or group with another.
+
+        Parameters
+        ----------
+        first, second : str
+            Names of two buildings or groups. The difference is ``first``
+            against ``second``.
+        package : str, optional
+            Simulate ``first`` with this package and ``second`` as it is, for
+            example to set a planned renovation beside similar houses that are not
+            renovated. Without it, both are the existing buildings.
+        groups : True or mapping of str to str, optional
+            Where group names come from, as in ``table``. By default the groups
+            given to ``Portfolio.from_stock(groups=...)``.
+
+        Returns
+        -------
+        Table
+            One row for simulated and one for declared heating, per m² and year,
+            with the difference in kWh/m² and in percent. Both include window
+            airing and hot-water circulation where ``table("epc")`` adds them.
+
+        Examples
+        --------
+        >>> results.compare("House A", "1960s blocks")            # doctest: +SKIP
+        >>> results.compare("House A", "House B", package="deep") # doctest: +SKIP
+        """
+        if groups is True and not self._settings.get("groups"):
+            members = {}
+        else:
+            members = self._groups(groups)
+        package = self._package_name(package)
+        ready, last = self._simulated(), {}
+        for row in self._rows:  # the last stage of a staged package is its result
+            last[row["building"], row["package"]] = row
+        declared = {
+            row["building"]: row
+            for row in self._epc_table()
+            if row["declared_heating_kwh_m2"] is not None
+            and row["difference_percent"] is not None
+        }
+        names = [str(first), str(second)]
+        if names[0] == names[1]:
+            raise ValueError("compare needs two different buildings or groups")
+        found, notes, compared = [], [], []
+        for position, name in enumerate(names):
+            if name in self.buildings:
+                chosen = [name]
+            else:
+                chosen = [b for b, group in members.items() if group == name]
+            if not chosen:
+                choices = (*self.buildings, *dict.fromkeys(members.values()))
+                raise ValueError(
+                    f"No building or group {name!r} in these results; choose from "
+                    + ", ".join(choices)
+                )
+            compared += chosen
+            usable = [b for b in chosen if b in ready]
+            state = package if package and not position else "Baseline"
+            simulated = [last[b, state] for b in usable]
+            known = [declared[b] for b in chosen if b in declared]
+            found.append(
+                (
+                    _weighted(simulated, lambda row: row.get("heating_kwh_m2")),
+                    _weighted(known, lambda row: row["declared_heating_kwh_m2"]),
+                )
+            )
+            for left, text in (
+                ([b for b in chosen if b not in ready], "not simulated"),
+                (
+                    [b for b in chosen if b not in declared],
+                    "without a declaration to compare",
+                ),
+            ):
+                if left:
+                    more = f" and {len(left) - 3} more" if len(left) > 3 else ""
+                    notes.append(f"{name}, {text}: {', '.join(left[:3])}{more}.")
+        rows = []
+        for label, a, b in zip(("simulated", "declared"), *found):
+            both = a is not None and b is not None
+            rows.append(
+                {
+                    "heating_kwh_m2": label,
+                    names[0]: a,
+                    names[1]: b,
+                    "difference": a - b if both else None,
+                    "difference_percent": 100 * (a / b - 1) if both and b else None,
+                }
+            )
+        notes.insert(0, self._heating_note(compared))
+        if package:
+            notes.insert(
+                0,
+                f"Simulated: {names[0]} with {package}, {names[1]} as it is. Declared: "
+                "both as they were when their declarations were made.",
+            )
+        if len(compared) > 2:
+            notes.append("Group values are means weighted by reference floor area.")
+        columns = (
+            "heating_kwh_m2",
+            *names,
+            "difference",
+            "difference_percent",
+        )
+        return Table(rows, columns, ("", *notes))
 
     def _left_out(self):
         """Lines above a table when some buildings have no results."""
@@ -760,13 +1047,7 @@ class PortfolioResults(Sequence):
         Lists are joined with ``"; "`` and coverage has one column per part, as
         in ``export``. Missing values are NaN or None. Needs pandas.
         """
-        try:
-            import pandas
-        except ImportError as error:
-            raise ImportError(
-                "to_dataframe() needs pandas: pip install pandas. "
-                "table() and export() work without it."
-            ) from error
+        pandas = _pandas()
         return pandas.DataFrame(
             [_flat(row) for row in self._rows], columns=list(COLUMNS)
         )

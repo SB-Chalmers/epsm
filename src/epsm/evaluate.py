@@ -14,7 +14,7 @@ from functools import lru_cache
 from pathlib import Path
 from tempfile import mkdtemp
 
-from ._declared_energy import compare_with_declaration
+from ._declared_energy import compare_with_declaration, heating_to_compare
 from ._defaults import DEFAULT_PERIOD
 from ._engines import ENGINES, engine_name, resolve_engine_options
 from ._logging import context_logger
@@ -286,6 +286,7 @@ def _empty_row(building, package, stage, stage_name, year, plan, **values):
     row = dict(
         building=building.identifier,
         package=package,
+        package_id=None,
         stage=stage,
         stage_name=stage_name,
         year=year,
@@ -301,6 +302,8 @@ def _empty_row(building, package, stage, stage_name, year, plan, **values):
         delivered_by_carrier=None,
         **dict.fromkeys(CARRIER_COLUMNS.values()),
         space_heating_kwh=None,
+        heating_kwh_m2=None,
+        heating_added_kwh_m2=None,
         energy_saving_kwh=None,
         carbon_a1_a5_kgco2e=None,
         carbon_b4_kgco2e=None,
@@ -675,6 +678,16 @@ def _equipment_prices(found, renovations, cost_settings, plan, *, priced):
     ), notes
 
 
+def _heating_values(building, evaluation):
+    """Heating per m² on the basis of an energy declaration, the same for every state."""
+    declared = (building._source_record or {}).get("declared_energy") or {}
+    heating, added, _ = heating_to_compare(declared, building, evaluation.energy)
+    if heating is None:
+        return {}
+    extra = sum(added.values())
+    return dict(heating_kwh_m2=heating + extra, heating_added_kwh_m2=extra)
+
+
 def _energy_values(evaluation, baseline):
     energy = evaluation.energy
     delivered = energy.annual_delivered_energy_kwh
@@ -708,6 +721,14 @@ def _energy_values(evaluation, baseline):
 def _finish(row, plan, building, evaluations):
     """Set the row status, shared assumptions and a provenance identity."""
     settings_id = row.pop("settings_id", None)
+    row["package_id"] = next(
+        (
+            getattr(package, "package_id", None)
+            for package in plan.packages
+            if package.name == row["package"]
+        ),
+        None,
+    )
     incomplete = [k for k, v in row["coverage"].items() if v == "incomplete"]
     if row["status"] not in {"not applicable", "not ready", "failed"}:
         row["status"] = "incomplete" if incomplete or row["missing"] else "complete"
@@ -847,6 +868,7 @@ def evaluate_building(building, plan):
                 plan.start_year,
                 plan,
                 **_energy_values(baseline, None),
+                **_heating_values(building, baseline),
                 **assessed,
                 **epc,
             ),
@@ -858,7 +880,7 @@ def evaluate_building(building, plan):
     design = plan.design_outdoor_temperature_c
     for package in plan.packages:
         state, evaluations, step_rows, stage_years = building, [baseline], [], []
-        failed = None
+        states, failed = [building], None
         for number, (year, part) in enumerate(package.stages, 1):
             dated = year if year is not None else plan.start_year
             row = _empty_row(building, package.name, number, part.name, dated, plan)
@@ -879,6 +901,7 @@ def evaluate_building(building, plan):
                     try:
                         evaluations.append(simulate(applied.building))
                         state = applied.building
+                        states.append(state)
                         stage_years.append(dated)
                         row["core_step"] = len(evaluations) - 1
                     except Exception as error:
@@ -907,6 +930,7 @@ def evaluate_building(building, plan):
             step = row.pop("core_step", None)
             if step is not None:
                 row.update(_energy_values(evaluations[step], baseline))
+                row.update(_heating_values(states[step], evaluations[step]))
                 extra = assessed[step]
                 row["assumptions"] = extra.pop("assumptions")
                 row.update(extra)
@@ -983,6 +1007,7 @@ def evaluate(
     assessment=None,
     assumptions=None,
     skipped=(),
+    groups=None,
 ):
     """Evaluate every building with every package; see ``Portfolio.evaluate``."""
     from epsm_core import Weather
@@ -990,19 +1015,19 @@ def evaluate(
     from .portfolio_results import PortfolioResults
 
     buildings = list(buildings)
-    if isinstance(packages, (RenovationPackage, StagedPackage)):
+    if isinstance(packages, (str, RenovationPackage, StagedPackage)):
         packages = [packages]
-    packages = tuple(packages)
+    packages = tuple(
+        RenovationPackage.standard(package, renovations=renovations)
+        if isinstance(package, str)
+        else package
+        for package in packages
+    )
     for package in packages:
         if not isinstance(package, (RenovationPackage, StagedPackage)):
-            hint = (
-                f"; for a ready-made package write epsm.RenovationPackage.standard({package!r})"
-                if isinstance(package, str)
-                else ""
-            )
             raise TypeError(
-                "packages are RenovationPackage or StagedPackage objects, "
-                f"not {type(package).__name__}{hint}"
+                "packages are RenovationPackage or StagedPackage objects, or names of "
+                f"ready-made packages, not {type(package).__name__}"
             )
     names = [package.name for package in packages]
     if len(set(names)) != len(names) or BASELINE in names:
@@ -1075,15 +1100,15 @@ def evaluate(
         building_assumptions=dict(assumptions or {}),
     )
     if workers == 1 or len(buildings) < 2:
-        groups = [evaluate_building(building, plan) for building in buildings]
+        per_building = [evaluate_building(building, plan) for building in buildings]
     else:
         from concurrent.futures import ProcessPoolExecutor
 
         payloads = [(building.to_dict(), plan) for building in buildings]
         with ProcessPoolExecutor(max_workers=min(workers, len(buildings))) as pool:
-            groups = list(pool.map(_worker, payloads))
+            per_building = list(pool.map(_worker, payloads))
     return PortfolioResults(
-        [row for group in groups for row in group],
+        [row for group in per_building for row in group],
         settings=dict(
             engine=key,
             period_years=years,
@@ -1094,6 +1119,7 @@ def evaluate(
             replacements=plan.replacements,
             weather=_weather_settings(weather, buildings),
             **({"skipped": [dict(item) for item in skipped]} if skipped else {}),
+            **({"groups": dict(groups)} if groups else {}),
         ),
         directory=directory,
     )

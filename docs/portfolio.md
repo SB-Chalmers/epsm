@@ -59,18 +59,37 @@ reports heat demand only, so pass `heating=` when the EPC does not give one.
 
 ```python
 import epsm
+import pandas as pd
 from epsm_db import Database
 
-stock = Database().stock(building_ids=ids)
+# One row per building: its Database identifier, a name and a group
+buildings = pd.read_csv("buildings.csv", index_col="building_id")
+
+# Get the buildings and set up the study
+stock = Database().stock(building_ids=buildings.index)
 portfolio = epsm.Portfolio.from_stock(
-    stock, weather="site-2022.epw", detail="record", use="measured", labels=names
+    stock,
+    weather="site-2022.epw",
+    detail="record",
+    use="measured",
+    labels=buildings["name"],
+    groups=buildings["group"],
 )
 portfolio.check()
 
-results = portfolio.evaluate([epsm.RenovationPackage.standard("deep")])
-results.table("epc")   # simulated and declared heating, one row per building
+# Simulate the buildings as they are and with two packages
+results = portfolio.evaluate(["windows_ftx", "deep"])
+
+# Does the model agree with the energy declarations?
+results.table("epc")
 results.plot("epc")
-results.table()        # energy, climate impact and cost per package
+
+# What does each package save?
+results.savings()
+results.savings(groups=True)
+
+# How does one building compare with others?
+results.compare("House A", "1960s blocks")
 ```
 
 `use="measured"` runs the buildings with Data's observed use of the existing stock,
@@ -93,14 +112,23 @@ The printed table has the main columns, and each row holds them all:
 `results.table("epc")[0]`. When buildings are compared at normal use, a line above the
 table and in the plot says how many.
 
-For averages, give each building a group. Means are weighted by floor area, and the
-`buildings` column says how many are in them:
+`savings()` compares each package with the existing building: heating per year, and
+climate impact and global cost over the period, per m² and in percent. Its heating has
+airing and hot-water circulation added as in `table("epc")`, for every package. A value
+that is not complete, for example because a price is missing, is a dash and never zero.
 
-```python
-groups = {"House A": "1960s blocks", "House B": "1960s blocks", "House C": "Terraces"}
-results.table("epc", groups=groups)   # declared and simulated heating per group
-results.table(groups=groups)          # energy, climate impact and cost per m²
-```
+`compare(first, second)` sets the simulated and the declared heating of one building or
+group against another. With `package="deep"` the first is simulated with that package and
+the second as it is, for example a planned renovation beside similar houses.
+
+`labels` and `groups` take a dict or a pandas Series, by Database identifier. Group values
+are means weighted by floor area, and the `buildings` column says how many are in them.
+`results.table("epc", groups=True)` and `results.table(groups=True)` give the same groups.
+For another grouping, pass one by building name:
+`results.savings(groups={"House A": "Brick", "House B": "Concrete"})`.
+
+To calculate further, take a column by its name, `savings["heating_saving_percent"].mean()`,
+or the whole table with `savings.to_dataframe()`. Both have full precision.
 
 `labels` gives the buildings readable names in tables, plots and exports, which then
 don't show their Database identifiers. The settings in JSON and Excel exports then also
@@ -119,6 +147,7 @@ years differ.
 
 ## Packages
 
+`evaluate(["envelope", "deep"])` takes ready-made packages by name.
 `RenovationPackage.standard(id)` gives one of the ready-made packages from the
 Data renovation catalogue: `envelope`, `windows_ftx`, `deep` and `heat_pump`.
 Build your own from catalogue measure IDs:

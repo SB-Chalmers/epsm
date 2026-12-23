@@ -27,13 +27,20 @@ def declared_energy(record):
     """What a record's own energy declaration says about heating, as plain values.
 
     Returns None for records that carry no declarations at all. A declaration that
-    is shared between buildings, or ambiguous, gives only a ``reasons`` entry,
+    is shared between buildings, or ambiguous, gives no energy, only ``reasons``,
     because its energy can't be assigned to one building.
     """
     if not getattr(record, "certificates", ()):
         return None
+    place = {
+        "building_type": getattr(record.type, "value", record.type),
+        "municipality_code": (record.facts or {}).get("municipality_code"),
+    }
     if not record.single_building_epc:
-        return {"reasons": ["no single declaration covers this building alone"]}
+        return {
+            **place,
+            "reasons": ["no single declaration covers this building alone"],
+        }
     from epsm_db.epc_heating import heating_target_from_record
 
     target = heating_target_from_record(record)
@@ -43,8 +50,7 @@ def declared_energy(record):
         last = (end.year, end.month - 1) if end.month > 1 else (end.year - 1, 12)
         period = f"{target.period_start:%Y-%m} to {last[0]}-{last[1]:02d}"
     return {
-        "building_type": getattr(record.type, "value", record.type),
-        "municipality_code": (record.facts or {}).get("municipality_code"),
+        **place,
         "carrier": target.carrier,
         "period": period,
         "atemp_m2": record.atemp_m2,
@@ -76,13 +82,29 @@ def _added_terms(declared):
     }, None
 
 
-def compare_with_declaration(declared, building, energy):
-    """One building's declared and simulated heating per m², with the terms added.
+def heating_to_compare(declared, building, energy):
+    """Bought heating per m² of one state, with the terms a declaration includes.
 
-    The added terms are heat the building needs, so they pass through the same
-    heating system as the simulated heat: they are divided by its efficiency or
-    seasonal COP.
+    Returns the space heating, the added terms by name, and why the terms are
+    unknown. The added terms are heat the building needs, so they pass through the
+    same heating system as the simulated heat: they are divided by its efficiency
+    or seasonal COP. Space heating is None when the simulation has none.
     """
+    area = building.effective_load_reference_area_m2
+    demand = energy.scalars.get("space_heating_demand_kwh")
+    bought = energy.scalars.get("space_heating_carrier_input_kwh")
+    if not energy.complete or not area or not demand or not bought:
+        return None, {}, None
+    terms, unknown = _added_terms(declared)
+    return (
+        bought / area,
+        {name: value * bought / demand for name, value in terms.items()},
+        unknown,
+    )
+
+
+def compare_with_declaration(declared, building, energy):
+    """One building's declared and simulated heating per m², with the terms added."""
     reasons = list(declared["reasons"])
     atemp = declared.get("atemp_m2")
     values = {
@@ -103,20 +125,16 @@ def compare_with_declaration(declared, building, energy):
     elif "heating_kwh" in declared:
         reasons.append("the declaration has no heated area (Atemp)")
 
-    area = building.effective_load_reference_area_m2
-    demand = energy.scalars.get("space_heating_demand_kwh")
-    bought = energy.scalars.get("space_heating_carrier_input_kwh")
-    if not energy.complete or not area or not demand or not bought:
+    heating, added, unknown = heating_to_compare(declared, building, energy)
+    if heating is None:
         reasons.append("the simulation has no delivered heating")
     else:
-        values["space_heating_kwh_m2"] = bought / area
-        terms, unknown = _added_terms(declared)
+        values["space_heating_kwh_m2"] = heating
         if unknown:
             reasons.append(unknown)
         else:
-            added = {name: value * bought / demand for name, value in terms.items()}
             values.update(added)
-            values["simulated_heating_kwh_m2"] = bought / area + sum(added.values())
+            values["simulated_heating_kwh_m2"] = heating + sum(added.values())
 
     heating = getattr(building.hvac.delivery, "heating", None)
     modelled = getattr(heating, "carrier", None)
