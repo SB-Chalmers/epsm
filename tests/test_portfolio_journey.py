@@ -1139,7 +1139,9 @@ def test_labels_and_the_declared_construction_year(weather):
     assert any(
         "1977 from the energy declaration" in n for n in built.assumptions["Flats"]
     )
-    with pytest.raises(ValueError, match="1 of 1 labels are for buildings that are not in the"):
+    with pytest.raises(
+        ValueError, match="1 of 1 labels are for buildings that are not in the"
+    ):
         Portfolio.from_stock([record], weather=weather, labels={"id-2": "Other"})
     with pytest.raises(ValueError, match="use is 'normal'"):
         Portfolio.from_stock([record], weather=weather, use="real")
