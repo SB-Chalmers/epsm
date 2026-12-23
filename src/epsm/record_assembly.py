@@ -68,6 +68,9 @@ class ModelPolicy:
     typical_floor_height_m: float = 3.0
     minimum_full_floor_height_m: float = 2.0
     maximum_full_floor_height_m: float = 5.0
+    # A non-residential building reported with one storey keeps it up to this height,
+    # as a hall; a taller one is split into storeys of the typical height.
+    maximum_hall_height_m: float = 15.0
     basement_depth_m: float = 2.5
     basement_setpoint_c: float = 18.0
     default_roof_pitch_deg: float = 30.0
@@ -886,8 +889,21 @@ def _geometry(record, policy, receipt, overrides):
             and _positive(eave)
             and (not _positive(ridge) or ridge - eave >= policy.minimum_pitched_rise_m)
         )
-        height = h.get("eave_height_m") if pitched else h.get("representative_height_m")
         representative = h.get("representative_height_m")
+        home = record.type.value.startswith(("single", "multi"))
+        if (
+            pitched
+            and not home
+            and _positive(ridge)
+            and _positive(representative)
+            and representative > ridge + HEIGHT_TOLERANCE_M
+        ):
+            pitched = False
+            receipt.assumptions.append(
+                f"Component {i}: measured roof height {representative:.1f} m is above the "
+                f"recorded ridge at {ridge:.1f} m, so the ridge and eaves are not used"
+            )
+        height = eave if pitched else representative
         reported_count_recovered = (
             pitched
             and n is not None
@@ -933,7 +949,18 @@ def _geometry(record, policy, receipt, overrides):
             )
         count = n
         storey_source = "override" if "storeys" in overrides else "epc"
-        if given_height is None and (
+        hall = (
+            count == 1
+            and not home
+            and policy.maximum_full_floor_height_m
+            < height
+            <= policy.maximum_hall_height_m
+        )
+        if hall and given_height is None:
+            receipt.assumptions.append(
+                f"Component {i}: one storey of {height:.1f} m kept as reported, as a hall"
+            )
+        elif given_height is None and (
             count is None
             or not policy.minimum_full_floor_height_m
             <= height / count
@@ -978,10 +1005,14 @@ def _geometry(record, policy, receipt, overrides):
                     height = implied * policy.typical_floor_height_m
                     pitched = False
         count = int(count)
-        if given_height is None and (
-            not policy.minimum_full_floor_height_m
-            <= height / count
-            <= policy.maximum_full_floor_height_m
+        if (
+            given_height is None
+            and not hall
+            and (
+                not policy.minimum_full_floor_height_m
+                <= height / count
+                <= policy.maximum_full_floor_height_m
+            )
         ):
             raise ValueError("No reasonable full-floor geometry under this policy")
         if given_height is None:
@@ -991,7 +1022,7 @@ def _geometry(record, policy, receipt, overrides):
                 count=count,
                 reported=n,
                 pitched=pitched,
-                home=record.type.value.startswith(("single", "multi")),
+                home=home,
             )
             if doubts:
                 receipt.identities.setdefault("height_doubts", []).extend(doubts)
