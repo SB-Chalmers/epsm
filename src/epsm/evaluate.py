@@ -258,13 +258,35 @@ def _empty_row(building, package, stage, stage_name, year, plan, **values):
     return row
 
 
-def _assess(final, evaluations, plan, stage_years, found=None):
+def _authored_lives(package):
+    """Service lives stated on a package's own ``RenovationMeasure`` records.
+
+    LCA reads the lives of catalogue measures from the catalogue. An authored
+    measure is not in it, and Core keeps only its operations, so its life is
+    passed by measure ID. A measure without one stays reported as missing.
+    """
+    from epsm_lca.replacement import ServiceLife
+
+    return {
+        step.measure_id: ServiceLife(
+            step.service_life_years,
+            "; ".join(("authored measure service_life_years", *step.source_references)),
+        )
+        for _, part in package.stages
+        for step in part.measures
+        if getattr(step, "service_life_years", None) is not None
+    }
+
+
+def _assess(final, evaluations, plan, stage_years, found=None, lives=None):
     """LCA and LCC rows for the baseline and each Core step of one pathway.
 
     Returns one partial row per Core step (0 is the baseline), each with carbon
     by module group, cost, coverage and the reasons anything is missing.
     ``found`` is the building before any step; its windows and equipment are
     replaced when their service lives end, until a step takes them out.
+    ``lives`` are the service lives of authored measures, by measure ID; lives
+    given in ``assessment`` replace them.
     """
     from epsm_lca import AssessmentSettings, CostSettings, assess_pathway
 
@@ -292,12 +314,14 @@ def _assess(final, evaluations, plan, stage_years, found=None):
     existing, notes = _existing_components(found, plan)
     if existing is not None:
         choices["existing"] = existing
+    choices.update(plan.assessment)
+    choices["service_lives"] = {**(lives or {}), **choices.get("service_lives", {})}
     settings = AssessmentSettings.from_building(
         final,
         period_years=plan.years,
         catalogue=catalogue,
         renovations=renovations,
-        **{**choices, **plan.assessment},
+        **choices,
     )
     energy, energy_gaps = {}, {}
     for step, evaluation in enumerate(evaluations):
@@ -788,6 +812,7 @@ def evaluate_building(building, plan):
                 plan,
                 years if len(years) == len(stage_years) else (),
                 found=building,
+                lives=_authored_lives(package),
             )
         for row in step_rows:
             step = row.pop("core_step", None)

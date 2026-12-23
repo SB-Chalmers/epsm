@@ -74,6 +74,11 @@ IDs. A measure that does not fit a building, such as attic insulation on a flat
 roof, is skipped for that building and reported in the `not_applicable` column.
 When no measure of a package fits, the row has the status `not applicable`.
 
+A package can also hold your own `epsm_data.RenovationMeasure`. Set its
+`service_life_years`: its replacements within the period then count towards climate
+impact, as a catalogue measure's do. Without it the row's total is shown as missing.
+Your own measures are not priced, so their investment and global cost stay incomplete.
+
 `StagedPackage(name, [(year, package), ...])` carries out packages in the given
 calendar years. Each stage gets its own row. Its energy counts from that year,
 and its materials and investment are dated to that year.

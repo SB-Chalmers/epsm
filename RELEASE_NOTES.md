@@ -2,6 +2,13 @@
 
 Changes on `dev` since 0.8.0rc1. Physical model inputs are unchanged unless a section says otherwise.
 
+## Your own measures keep their service life
+
+`evaluate()` now uses the `service_life_years` of a `RenovationMeasure` you define
+yourself, so its replacements count towards climate impact. Before, the life was ignored
+and the row's replacement carbon and climate total were shown as missing. A service life
+passed in `assessment={"service_lives": ...}` still takes precedence (#275).
+
 ## New platform and data model figures
 
 The two figures in the README and the platform guide are redrawn around a building
