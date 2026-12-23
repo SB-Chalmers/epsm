@@ -187,3 +187,69 @@ def test_parallel_script_without_a_main_guard_says_what_to_do(tmp_path):
         [sys.executable, str(script)], capture_output=True, text=True, timeout=300
     )
     assert run.returncode and 'under if __name__ == "__main__":' in run.stderr
+
+
+def _courtyard_and_plain(weather):
+    courtyard = box(0, 0, 40, 40).difference(box(12, 12, 28, 28))
+    shape = dict(construction_year=1975, storeys=2, storey_height_m=3.0)
+    return Portfolio.from_archetypes(
+        [
+            dict(footprint=courtyard, identifier="courtyard", **shape),
+            dict(footprint=box(0, 0, 40, 20), identifier="plain", **shape),
+        ],
+        weather=weather,
+        category="multi_family",
+    )
+
+
+def test_a_foundation_iso_13370_cannot_describe_runs_and_says_so(weather, tmp_path):
+    portfolio = _courtyard_and_plain(weather)
+    warnings = {row["building"]: row["warnings"] for row in portfolio.check().rows}
+    assert "simplified model" in warnings["courtyard"][0]
+    assert warnings["plain"] == ()
+    results = portfolio.evaluate(["envelope"], directory=tmp_path / "runs")
+    assert [row["status"] for row in results.rows] == ["complete"] * 4
+    for row in results.rows:
+        said = any("simplified model" in text for text in row["assumptions"])
+        assert said == (row["building"] == "courtyard")
+    alone = portfolio["courtyard"].simulate(weather=weather, directory=tmp_path / "one")
+    assert "simplified model" in alone.diagnostics["engine_assumptions"][-1]
+
+
+def test_chosen_ground_settings_are_never_replaced(weather, tmp_path):
+    settings = resolve_engine_options("epsm_rc", {})[0]["settings"]
+    building = _courtyard_and_plain(weather)["courtyard"]
+    with pytest.raises(ValueError, match="cannot contain holes"):
+        building.simulate(weather=weather, directory=tmp_path, settings=settings)
+
+
+@pytest.mark.parametrize("detail", ["simple", "record"])
+def test_records_are_read_before_any_building_is_made(weather, detail, monkeypatch):
+    open_connection = []
+
+    class Stock:
+        def iter_records(self):
+            open_connection.append(True)
+            yield from _schools("s-1", "s-2")
+            open_connection.clear()
+
+    from epsm import portfolio, record_assembly
+
+    def made_while_connected(original):
+        def make(*args, **options):
+            assert not open_connection
+            return original(*args, **options)
+
+        return make
+
+    monkeypatch.setattr(
+        portfolio,
+        "building_from_archetype",
+        made_while_connected(portfolio.building_from_archetype),
+    )
+    monkeypatch.setattr(
+        record_assembly.EPSMBuilding,
+        "from_record",
+        made_while_connected(record_assembly.EPSMBuilding.from_record),
+    )
+    assert len(Portfolio.from_stock(Stock(), weather=weather, detail=detail)) == 2

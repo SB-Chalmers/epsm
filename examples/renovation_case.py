@@ -118,13 +118,10 @@ def make_case():
 
 
 def rc_settings():
-    """Explicitly select unlimited sensible airflow and a ground approximation.
+    """RC's own default settings, to show them or to pass them on.
 
-    The thermal model and solar options are RC's defaults (ISO 52016-1).
+    ``evaluate()`` and ``simulate()`` use them when you give no settings.
     """
-    from epsm_rc import RCSettings
+    from epsm_rc.engine import RCEngine
 
-    return RCSettings(
-        airflow_policy="sensible_only_unlimited_supply",
-        ground_policy="conductance_multiplier",
-    )
+    return RCEngine().settings

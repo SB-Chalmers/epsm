@@ -13,6 +13,12 @@ from collections.abc import Sequence
 from dataclasses import dataclass
 
 from ._defaults import DEFAULT_PERIOD
+from ._engines import (
+    engine_name,
+    fallback_settings,
+    ground_settings,
+    resolve_engine_options,
+)
 from .portfolio_results import Table
 
 __all__ = ["Portfolio", "CheckReport", "building_from_archetype"]
@@ -160,6 +166,12 @@ def _area_caution(building):
     )
 
 
+def _ground_caution(building, settings, fallback, weather):
+    """A sentence when RC's default ground model can't describe the foundation."""
+    note = ground_settings(building, settings, fallback, weather)[1]
+    return () if note is None else (note,)
+
+
 def _calendar(category, year, active_dates):
     """The days a building is in use, and the assumption they rest on."""
     if year is None:
@@ -236,6 +248,15 @@ def _hide(texts, record, name):
             text = text.replace(f": {part}", "")
         hidden.append(text)
     return tuple(hidden)
+
+
+def _all_records(stock):
+    """Every record, read before any building is made.
+
+    Building a model takes far longer than reading its record. A database closes
+    a connection that is left waiting in the meantime.
+    """
+    return tuple(stock.iter_records() if hasattr(stock, "iter_records") else stock)
 
 
 def _names(given, what="labels"):
@@ -813,7 +834,7 @@ class Portfolio(Sequence):
         if not isinstance(weather, Weather):
             weather = Weather.from_epw(weather)
         defaults.setdefault("calendar_year", weather.climate.calendar_year)
-        records = stock.iter_records() if hasattr(stock, "iter_records") else stock
+        records = _all_records(stock)
         built, skipped, seen = [], [], set()
         for record in records:
             identifier = str(getattr(record, "building_id", "record"))
@@ -916,7 +937,7 @@ class Portfolio(Sequence):
 
         if not isinstance(weather, Weather):
             weather = Weather.from_epw(weather)
-        records = stock.iter_records() if hasattr(stock, "iter_records") else stock
+        records = _all_records(stock)
         policy = ModelPolicy(operating_standard=USES[use])
         built, skipped, seen = [], [], set()
         for record in records:
@@ -1024,9 +1045,11 @@ class Portfolio(Sequence):
             table starts with warnings about buildings that can be simulated but
             may give misleading results. No simulation runs and nothing is written.
         """
-        from .evaluate import engine_name, readiness_with_weather
+        from .evaluate import readiness_with_weather
 
         key = engine_name(engine)
+        fallback = fallback_settings(key, {})
+        settings = resolve_engine_options(key, {})[0].get("settings")
         rows = []
         for building in self._buildings:
             readiness = readiness_with_weather(building, key, self.weather)
@@ -1036,7 +1059,11 @@ class Portfolio(Sequence):
                     ready=readiness.ready,
                     missing=tuple(readiness.missing),
                     unsupported=tuple(readiness.unsupported),
-                    warnings=(*building._cautions, *_area_caution(building)),
+                    warnings=(
+                        *building._cautions,
+                        *_area_caution(building),
+                        *_ground_caution(building, settings, fallback, self.weather),
+                    ),
                 )
             )
         return CheckReport(key, tuple(rows), self.skipped)

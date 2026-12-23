@@ -162,6 +162,8 @@ them. These buildings can be simulated, but the results may mislead:
 - Measured use was asked for, and there are no measured values for that building type.
 - The heated area (Atemp) is less than 0.75 or more than 1.25 times the model's floor
   area. About 0.88 is usual. A wrong area changes every value per m².
+- RC's ISO 13370 ground model can't describe the foundation, for example around a
+  courtyard. A simplified ground model is used, and heating is less certain.
 - The building is a school. Its use is that of a primary or secondary school. There are
   no values for preschools or universities, and records often don't tell them apart.
 

@@ -16,7 +16,13 @@ from tempfile import mkdtemp
 
 from ._declared_energy import compare_with_declaration, heating_to_compare
 from ._defaults import DEFAULT_PERIOD
-from ._engines import ENGINES, engine_name, resolve_engine_options
+from ._engines import (
+    ENGINES,
+    engine_name,
+    fallback_settings,
+    ground_settings,
+    resolve_engine_options,
+)
 from ._logging import context_logger
 from .packages import RenovationPackage, StagedPackage
 from .provenance import implementation_identity
@@ -246,6 +252,7 @@ class Plan:
     packages: tuple
     engine: str
     engine_options: dict
+    ground_fallback: object
     weather_path: str
     weather_year: int | None
     start_year: int
@@ -795,12 +802,22 @@ def evaluate_building(building, plan):
             for name, stage, stage_name, year in _labels(plan)
         ]
 
-    building, equipment_notes = _with_existing_equipment(building, renovations, plan)
-    if equipment_notes:
+    building, notes = _with_existing_equipment(building, renovations, plan)
+    if plan.ground_fallback is not None:
+        # Chosen once, so that every package is compared on the same ground model.
+        settings, ground_note = ground_settings(
+            building, plan.engine_options["settings"], plan.ground_fallback, weather
+        )
+        if ground_note:
+            notes = (*notes, f"Check: {ground_note}")
+            plan = replace(
+                plan, engine_options={**plan.engine_options, "settings": settings}
+            )
+    if notes:
         noted = dict(plan.building_assumptions)
         noted[building.identifier] = (
             *noted.get(building.identifier, ()),
-            *equipment_notes,
+            *notes,
         )
         plan = replace(plan, building_assumptions=noted)
 
@@ -1082,6 +1099,7 @@ def evaluate(
         packages=packages,
         engine=key,
         engine_options=options,
+        ground_fallback=fallback_settings(key, engine_options),
         weather_path=str(weather.path),
         weather_year=weather.climate.calendar_year,
         start_year=start_year,

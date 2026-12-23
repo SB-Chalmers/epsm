@@ -16,7 +16,12 @@ from epsm_lca import AssessmentSettings, LCAResult, assess
 from epsm._logging import bind_context, call_with_context, context_logger
 from epsm._logging import operation as logged_operation
 
-from ._engines import engine_name, resolve_engine_options
+from ._engines import (
+    engine_name,
+    fallback_settings,
+    ground_settings,
+    resolve_engine_options,
+)
 from .cache import EvaluationCache
 from .energy import cached_energy_matches, normalize_energy, run_times, timeout_from
 from .provenance import evaluation_identity, implementation_identity
@@ -270,10 +275,18 @@ class Building(CoreBuilding):
         if preparation_cache is not None and engine != "epsm_rc":
             raise ValueError("preparation_cache applies to the RC engine only")
         engine_assumptions = ()
+        fallback = None
         if engine == "epsm_rc" and options.get("settings") is None:
+            fallback = fallback_settings(engine, options)
             options, engine_assumptions = resolve_engine_options(engine, options)
         if not isinstance(weather, Weather):
             weather = Weather.from_epw(weather)
+        if fallback is not None:
+            options["settings"], note = ground_settings(
+                self, options["settings"], fallback, weather
+            )
+            if note:
+                engine_assumptions = (*engine_assumptions, note)
         self.readiness(engine=engine).require()
         snapshot = self.snapshot()
         application_records = [
