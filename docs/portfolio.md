@@ -167,6 +167,11 @@ them. These buildings can be simulated, but the results may mislead:
 - The building is a school. Its use is that of a primary or secondary school unless you
   say `preschool=True`, and records often don't tell them apart. There are no values for
   universities.
+- With `detail="record"`, the model may have the wrong height. The recorded heights
+  contradict each other, a non-residential building's walls end at eaves far below its
+  roof, or a tall storey was split into several. A sports hall that is open to its roof
+  is a typical case. Give what you know:
+  `overrides={building_id: {"storeys": 1, "storey_height_m": 7.5}}`.
 - EPSM has no profile for a part of the building, such as a sports hall that the energy
   declaration lists as a bath, a shop or a restaurant. A generic weekday use stands in
   there, and options for schools don't change it.
