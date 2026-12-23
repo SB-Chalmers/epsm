@@ -229,6 +229,6 @@ both engines, the weather, the archetypes and the costs.
 `provenance_id` identifies the inputs of a row: the building states, the energy
 runs, the assessment settings and the package versions. Two rows with the same
 ID were calculated from the same inputs. `evaluation_id` names the saved energy
-run in the `directory` you gave, so a row can be traced back to its engine
+run in `results.directory` (the `directory` you gave, or a temporary folder), so a row can be traced back to its engine
 output. The export's settings sheet records the engine, period, factors, prices
 and package versions for the whole result.

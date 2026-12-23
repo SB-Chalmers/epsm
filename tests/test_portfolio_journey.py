@@ -174,7 +174,11 @@ def test_portfolio_from_stock_records_and_skipped_records(weather):
     built = Portfolio.from_stock(stock, weather=weather)
     assert [b.identifier for b in built] == ["r1"]
     assert built.skipped == (
-        {"building": "r2", "reason": "the record has no construction year"},
+        {
+            "building": "r2",
+            "reason": "the record has no construction year; detail='record' reads "
+            "more of the record and may build it",
+        },
     )
     assert "1 records skipped" in repr(built)
     assert built["r1"].load_reference_area_m2 == 950
@@ -955,3 +959,195 @@ def test_an_authored_measure_keeps_its_service_life(portfolio, tmp_path):
     unknown = replacement(windows(None), "unknown")
     assert unknown["carbon_b4_kgco2e"] is None
     assert "own.windows: service life is missing" in unknown["missing"]
+
+
+def _declared(record, identifier, certificate="efter_v260:1", **fields):
+    """The synthetic record with a measured twelve-month declaration of its own."""
+    from dataclasses import replace
+
+    fields = {
+        "EgiBeraknatVarde": "Nej",
+        "EgiForstaArManad": "2207",
+        "EgiSistaArManad": "2306",
+        **fields,
+    }
+    return replace(
+        record,
+        building_id=identifier,
+        facts={**record.facts, "municipality_code": "1480"},
+        certificates=tuple(
+            {**c, "certificate_id": certificate} for c in record.certificates
+        ),
+        observations=(
+            *({**o, "certificate_id": certificate} for o in record.observations),
+            *(
+                {
+                    "certificate_id": certificate,
+                    "source_field": name,
+                    "raw_values": [str(value)],
+                    "mapping_status": "verified",
+                }
+                for name, value in fields.items()
+            ),
+        ),
+    )
+
+
+def _declared_records():
+    pytest.importorskip("epsm_db")
+    from dataclasses import replace
+
+    from test_record_building import _record
+
+    flats = _record("multi_family", 1977, storeys=3)
+    return [
+        _declared(flats, "one", EgiFjarrvarmeUPPV=27000, EgiFjarrvarmeVV=5400),
+        _declared(flats, "two", "fore_v260:2", EgiFjarrvarme=32400, EgiVVBered=5400),
+        _declared(flats, "pump", EgiPumpMarkUPPV=9000),
+        _declared(flats, "calculated", EgiBeraknatVarde="Ja", EgiFjarrvarmeUPPV=9000),
+        replace(flats, building_id="undeclared", certificates=(), observations=()),
+        replace(flats, building_id="broken", geometry=None),
+    ]
+
+
+@pytest.mark.parametrize("detail", ["simple", "record"])
+def test_measured_use_and_declared_heating_need_no_helper_code(
+    weather, tmp_path, detail
+):
+    from epsm_data.profiles import select_epc_comparison_terms
+
+    records = _declared_records()[:3]
+    options = {"weather": weather, "detail": detail, "heating": "district_heat"}
+    normal = Portfolio.from_stock(records[:1], **options)
+    measured = Portfolio.from_stock(
+        records, use="measured", labels={"one": "House A"}, **options
+    )
+    assert any("Sveby normal use" in note for note in normal.assumptions["one"])
+    assert any("Measured use" in note for note in measured.assumptions["House A"])
+
+    plain = normal.evaluate([], directory=tmp_path).rows[0]
+    results = measured.evaluate([], directory=tmp_path)
+    assert plain["use"] == "normal" and results.rows[0]["use"] == "measured"
+    assert plain["heating_setpoint_c"] == 21
+    assert results.rows[0]["heating_setpoint_c"] == 22.5
+    assert results.rows[0]["space_heating_kwh"] > plain["space_heating_kwh"]
+
+    first = results.rows[0]
+    assert first["space_heating_kwh"] == first["district_heat_kwh"]
+    assert first["electricity_kwh"] > 0  # fans
+
+    table = results.table("epc")
+    one, two, pump = table
+    assert one["building"] == "House A"
+    assert one["declared_heating_kwh_m2"] == two["declared_heating_kwh_m2"] == 100
+    assert one["declared_hot_water_kwh_m2"] == two["declared_hot_water_kwh_m2"] == 20
+    assert one["declared_period"] == "2022-07 to 2023-06"
+    terms = select_epc_comparison_terms("multi_family", municipality_code="1480").values
+    airing = terms["window_airing_kwh_m2_year"]
+    circulation = terms["hot_water_circulation_kwh_m2_year"]
+    assert one["window_airing_kwh_m2"] == pytest.approx(airing)
+    assert one["simulated_heating_kwh_m2"] == pytest.approx(
+        results.rows[0]["space_heating_kwh"] / 270 + airing + circulation
+    )
+    assert one["difference_percent"] == pytest.approx(
+        one["simulated_heating_kwh_m2"] - 100
+    )
+    assert pump["difference_percent"] is None
+    assert "heat pump, the model's is district heat" in pump["not_compared"][0]
+    assert any("Weather is not corrected" in note for note in table.notes)
+    assert not any("use='measured'" in note for note in table.notes)
+    normal_table = normal.evaluate([], directory=tmp_path).table("epc")
+    assert any("use='measured'" in n for n in normal_table.notes)
+
+
+def test_added_terms_pass_through_the_heating_system(weather, tmp_path):
+    records = [_declared_records()[2]]
+    row = Portfolio.from_stock(records, weather=weather, detail="record").evaluate(
+        [], directory=tmp_path
+    )
+    pump = row.table("epc")[0]
+    airing_as_heat = 3.6
+    assert pump["difference_percent"] is not None
+    assert 0 < pump["window_airing_kwh_m2"] < airing_as_heat / 2
+
+
+def test_buildings_without_a_usable_declaration_say_why(weather, tmp_path):
+    records = _declared_records()
+    results = Portfolio.from_stock(
+        records[3:], weather=weather, detail="simple", storey_height_m=3
+    )
+    # Without a declaration the storey count is unknown, so the simple route skips it.
+    assert [item["building"] for item in results.skipped] == ["undeclared", "broken"]
+    assert "1 of 3 buildings ready" in repr(results.check())
+    assert results.check().table()[1]["ready"] == "left out"
+    results = results.evaluate([], directory=tmp_path)
+    row = results.table("epc")[0]
+    assert row["difference_percent"] is None
+    assert "the declared energy is calculated, not measured" in row["not_compared"]
+    assert results.table().heading[0] == "1 of 3 buildings simulated."
+    openpyxl = pytest.importorskip("openpyxl")
+    book = openpyxl.load_workbook(results.export(tmp_path / "epc.xlsx"))
+    assert book.sheetnames[-1] == "epc" and book["epc"].max_row == 2
+
+
+def test_epc_view_and_plot(results, weather, tmp_path):
+    none = results.table("epc")
+    assert [row["building"] for row in none] == ["house", "block"]
+    assert none[0]["not_compared"] == (
+        "no energy declaration is stored with this building",
+    )
+    pytest.importorskip("matplotlib")
+    compared = Portfolio.from_stock(_declared_records()[:3], weather=weather)
+    figure = compared.evaluate([], directory=tmp_path).plot("epc")
+    texts = [text.get_text() for text in figure.axes[0].texts]
+    assert texts[2] == "not compared" and texts[0].endswith(" %")
+
+
+def test_each_carrier_has_its_own_column(results):
+    rows = results.rows
+    for row in rows:
+        carriers = row["delivered_by_carrier"]
+        assert row["district_heat_kwh"] == carriers.get("district_heat", 0.0)
+        assert row["electricity_kwh"] == carriers.get("electricity", 0.0)
+        assert row["fuel_kwh"] == 0.0
+    block = next(row for row in rows if row["building"] == "block")
+    assert block["space_heating_kwh"] == block["district_heat_kwh"]
+    assert rows[-1]["space_heating_kwh"] <= rows[-1]["electricity_kwh"]
+    old = [{k: v for k, v in row.items() if k != "fuel_kwh"} for row in rows]
+    assert PortfolioResults(old).table("energy")[0]["fuel_kwh"] is None
+
+
+def test_run_files_stay_out_of_the_working_folder(portfolio, tmp_path, monkeypatch):
+    monkeypatch.chdir(tmp_path)
+    results = Portfolio([portfolio["house"]], weather=portfolio.weather).evaluate([])
+    assert not list(tmp_path.iterdir())
+    assert list(results.directory.rglob("evaluation.json"))
+    assert results.filter(building="house").directory == results.directory
+
+
+def test_labels_and_the_declared_construction_year(weather):
+    from dataclasses import replace
+
+    record = _declared_records()[0]
+    record = replace(
+        record, facts={**record.facts, "construction_year": None}, building_id="id-1"
+    )
+    built = Portfolio.from_stock([record], weather=weather, labels={"id-1": "Flats"})
+    assert built["Flats"].construction_year == 1977
+    assert built["Flats"].to_dict()["source_record"]["building_id"] == "id-1"
+    assert any(
+        "1977 from the energy declaration" in n for n in built.assumptions["Flats"]
+    )
+    with pytest.raises(ValueError, match="not in the stock: id-2"):
+        Portfolio.from_stock([record], weather=weather, labels={"id-2": "Other"})
+    with pytest.raises(ValueError, match="use is 'normal'"):
+        Portfolio.from_stock([record], weather=weather, use="real")
+
+
+def test_worker_processes_keep_the_declaration(weather, tmp_path):
+    portfolio = Portfolio.from_stock(
+        _declared_records()[:2], weather=weather, use="measured"
+    )
+    here = portfolio.evaluate([], directory=tmp_path / "a").table("epc")
+    there = portfolio.evaluate([], workers=2, directory=tmp_path / "b").table("epc")
+    assert list(here) == list(there)

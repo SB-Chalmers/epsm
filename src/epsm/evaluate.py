@@ -12,7 +12,9 @@ from __future__ import annotations
 from dataclasses import dataclass, field, replace
 from functools import lru_cache
 from pathlib import Path
+from tempfile import mkdtemp
 
+from ._declared_energy import compare_with_declaration
 from ._defaults import DEFAULT_PERIOD
 from ._engines import ENGINES, engine_name, resolve_engine_options
 from ._logging import context_logger
@@ -32,6 +34,12 @@ _SCENARIO_CARRIERS = {
     "fuel": "fuel",
 }
 BASELINE = "Baseline"
+#: Energy carriers with their own column, by the name the energy result uses.
+CARRIER_COLUMNS = {
+    "district_heat": "district_heat_kwh",
+    "electricity": "electricity_kwh",
+    "fuel": "fuel_kwh",
+}
 
 
 def _schedule_years(value):
@@ -262,6 +270,18 @@ def _weather(plan):
     return Weather.from_epw(plan.weather_path, calendar_year=plan.weather_year)
 
 
+def _mean_setpoint(building, year):
+    """Heating setpoint of the building's main use, averaged over the year's hours."""
+    schedule = getattr(building.operation, "heating_setpoint", None)
+    if schedule is None:
+        return None
+    try:
+        hours = schedule.hourly(year)
+    except ValueError:  # schedules of another year; readiness reports it
+        return None
+    return round(sum(hours) / len(hours), 2)
+
+
 def _empty_row(building, package, stage, stage_name, year, plan, **values):
     row = dict(
         building=building.identifier,
@@ -272,11 +292,15 @@ def _empty_row(building, package, stage, stage_name, year, plan, **values):
         measures=(),
         status="incomplete",
         engine=plan.engine,
+        use=building._use,
+        heating_setpoint_c=_mean_setpoint(building, plan.weather_year),
         energy_boundary=None,
         reference_area_m2=building.effective_load_reference_area_m2,
         delivered_kwh=None,
         delivered_kwh_m2=None,
         delivered_by_carrier=None,
+        **dict.fromkeys(CARRIER_COLUMNS.values()),
+        space_heating_kwh=None,
         energy_saving_kwh=None,
         carbon_a1_a5_kgco2e=None,
         carbon_b4_kgco2e=None,
@@ -664,6 +688,16 @@ def _energy_values(evaluation, baseline):
         delivered_by_carrier=dict(energy.delivered_by_carrier)
         if energy.complete
         else None,
+        # Zero is a result here: a complete building buys none of that carrier.
+        **{
+            column: energy.delivered_by_carrier.get(carrier, 0.0)
+            if energy.complete
+            else None
+            for carrier, column in CARRIER_COLUMNS.items()
+        },
+        space_heating_kwh=energy.scalars.get("space_heating_carrier_input_kwh")
+        if energy.complete
+        else None,
         energy_saving_kwh=None
         if delivered is None or before is None or evaluation is baseline
         else before - delivered,
@@ -796,6 +830,12 @@ def evaluate_building(building, plan):
             for name, stage, stage_name, year in _labels(plan)
         ]
     rows = []
+    declared = (building._source_record or {}).get("declared_energy")
+    epc = (
+        {}
+        if declared is None
+        else {"epc": compare_with_declaration(declared, building, baseline.energy)}
+    )
     assessed = _assess(building, [baseline], plan, ())[0]
     rows.append(
         _finish(
@@ -808,6 +848,7 @@ def evaluate_building(building, plan):
                 plan,
                 **_energy_values(baseline, None),
                 **assessed,
+                **epc,
             ),
             plan,
             building,
@@ -941,6 +982,7 @@ def evaluate(
     renovations=None,
     assessment=None,
     assumptions=None,
+    skipped=(),
 ):
     """Evaluate every building with every package; see ``Portfolio.evaluate``."""
     from epsm_core import Weather
@@ -1008,6 +1050,9 @@ def evaluate(
     price_year, note = _price_year(price_year)
     if note:
         shared.append(note)
+    # Run files carry building identifiers, so they never land in the working folder
+    # unless the caller chose it.
+    directory = mkdtemp(prefix="epsm-") if directory is None else directory
     plan = Plan(
         packages=packages,
         engine=key,
@@ -1023,7 +1068,7 @@ def evaluate(
         price_year=price_year,
         replacements=bool(replacements),
         design_outdoor_temperature_c=design_outdoor_temperature_c,
-        directory=None if directory is None else str(directory),
+        directory=str(directory),
         renovations=chosen,
         assessment=dict(assessment or {}),
         assumptions=tuple(shared),
@@ -1048,7 +1093,9 @@ def evaluate(
             currency=currency,
             replacements=plan.replacements,
             weather=weather.to_dict(),
+            **({"skipped": [dict(item) for item in skipped]} if skipped else {}),
         ),
+        directory=directory,
     )
 
 

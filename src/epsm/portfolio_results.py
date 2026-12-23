@@ -28,11 +28,17 @@ COLUMNS = {
     "status": "complete, incomplete, not applicable, not ready or failed",
     "measures": "Measure IDs applied in this stage, including companions",
     "engine": "Energy engine: epsm_rc or energyplus",
+    "use": "How the building is used: normal (Sveby normal use) or measured (observed use of the stock)",
+    "heating_setpoint_c": "Heating setpoint of the main use, averaged over the year, °C",
     "energy_boundary": "End uses the delivered energy covers",
     "reference_area_m2": "Floor area the per-m² values use (Atemp where known)",
     "delivered_kwh": "Delivered energy per year, kWh",
     "delivered_kwh_m2": "Delivered energy per year and m² of reference area",
     "delivered_by_carrier": "Delivered energy per year by carrier, kWh",
+    "district_heat_kwh": "District heat delivered per year, kWh",
+    "electricity_kwh": "Electricity delivered per year, fans included, kWh",
+    "fuel_kwh": "Fuel delivered per year, kWh",
+    "space_heating_kwh": "Delivered energy per year for space heating alone, without fans, kWh",
     "energy_saving_kwh": "Baseline delivered energy minus this state's, kWh per year",
     "carbon_a1_a5_kgco2e": "Production, transport and installation of the work so far",
     "carbon_b4_kgco2e": "Replacements of that work within the period",
@@ -111,9 +117,14 @@ _VIEWS = {
         "stage_name",
         "year",
         "engine",
+        "use",
+        "heating_setpoint_c",
         "energy_boundary",
         "delivered_kwh",
         "delivered_kwh_m2",
+        "district_heat_kwh",
+        "electricity_kwh",
+        "fuel_kwh",
         "energy_saving_kwh",
         "coverage_energy",
     ),
@@ -158,7 +169,23 @@ _VIEWS = {
         "provenance_id",
     ),
 }
+#: Columns of the ``"epc"`` view: one row per building, all energy per m² and year.
+EPC_COLUMNS = {
+    "building": "Building identifier",
+    "declared_heating_kwh_m2": "Measured heating in the energy declaration, without hot water",
+    "simulated_heating_kwh_m2": "Simulated heating to compare: the next three columns together",
+    "difference_percent": "Simulated minus declared, as a share of declared",
+    "space_heating_kwh_m2": "Simulated space heating, as delivered energy",
+    "window_airing_kwh_m2": "Added for airing through windows, which is not simulated",
+    "hot_water_circulation_kwh_m2": "Added for hot-water circulation losses, which are not simulated",
+    "declared_hot_water_kwh_m2": "Hot water in the declaration; not part of the comparison",
+    "declared_period": "Twelve months the declaration was measured over",
+    "use": COLUMNS["use"],
+    "heating_setpoint_c": COLUMNS["heating_setpoint_c"],
+    "not_compared": "Why there is no difference to show",
+}
 _PLOTS = {
+    "epc": "Heating, kWh/m² per year",
     "carbon": "Climate impact over the period, kg CO2e/m²",
     "cost": "Global cost over the period, {currency}/m²",
     "energy": "Delivered energy, kWh/m² per year",
@@ -191,7 +218,7 @@ def _flat(row):
             value = row[name]
             flat[name] = None if value is None else json.dumps(value, sort_keys=True)
         else:
-            flat[name] = row[name]
+            flat[name] = row.get(name)  # rows saved before a column was added lack it
     return flat
 
 
@@ -224,14 +251,16 @@ class Table(list):
 
     ``columns`` gives the column order. In a notebook the table renders as
     HTML; ``print(table)`` gives aligned text. Missing values show as a dash.
-    ``notes`` are lines printed under the table, such as the known limits of
+    ``heading`` lines are printed above the table, such as how many buildings
+    were left out. ``notes`` are printed under it, such as the known limits of
     the rows shown.
     """
 
-    def __init__(self, rows, columns, notes=()):
+    def __init__(self, rows, columns, notes=(), heading=()):
         super().__init__(rows)
         self.columns = tuple(columns)
         self.notes = tuple(notes)
+        self.heading = tuple(heading)
 
     def _cells(self):
         return [[_text(row.get(column)) for column in self.columns] for row in self]
@@ -258,6 +287,7 @@ class Table(list):
 
         return "\n".join(
             [
+                *self.heading,
                 line(self.columns),
                 line(["-" * w for w in widths]),
                 *map(line, cells),
@@ -271,10 +301,9 @@ class Table(list):
             "<tr>" + "".join(f"<td>{escape(cell)}</td>" for cell in line) + "</tr>"
             for line in self._cells()
         )
+        heading = "".join(f"<p>{escape(note)}</p>" for note in self.heading)
         notes = "".join(f"<p>{escape(note)}</p>" for note in self.notes)
-        return (
-            f"<table><thead><tr>{head}</tr></thead><tbody>{body}</tbody></table>{notes}"
-        )
+        return f"{heading}<table><thead><tr>{head}</tr></thead><tbody>{body}</tbody></table>{notes}"
 
 
 class PortfolioResults(Sequence):
@@ -290,7 +319,8 @@ class PortfolioResults(Sequence):
     ``epsm.portfolio_results.COLUMNS``. A value that could not be calculated is
     None, with the reason in ``missing`` and the affected part marked
     ``incomplete`` in ``coverage``. Climate impacts are kg CO2e over the
-    assessment period; energy is per year.
+    assessment period; energy is per year. The baseline row of a building with an
+    energy declaration also has ``epc``, the values behind ``table("epc")``.
 
     Examples
     --------
@@ -299,9 +329,10 @@ class PortfolioResults(Sequence):
     PortfolioResults(0 rows; evaluate a Portfolio to fill it)
     """
 
-    def __init__(self, rows, *, settings=None):
+    def __init__(self, rows, *, settings=None, directory=None):
         self._rows = tuple(deepcopy(dict(row)) for row in rows)
         self._settings = deepcopy(dict(settings or {}))
+        self._directory = None if directory is None else Path(directory)
 
     def __len__(self):
         return len(self._rows)
@@ -318,6 +349,11 @@ class PortfolioResults(Sequence):
     def settings(self):
         """Engine, period, discount rate, currency and weather used by every row."""
         return deepcopy(self._settings)
+
+    @property
+    def directory(self):
+        """Folder with the saved energy runs, or None for results read from a file."""
+        return self._directory
 
     @property
     def buildings(self):
@@ -346,18 +382,23 @@ class PortfolioResults(Sequence):
             and (package is None or row["package"] == package)
             and (status is None or row["status"] == status)
         ]
-        return PortfolioResults(chosen, settings=self._settings)
+        return PortfolioResults(
+            chosen, settings=self._settings, directory=self._directory
+        )
 
     def table(self, view="summary"):
         """Return rows as a table that prints in a notebook or a terminal.
 
         Parameters
         ----------
-        view : {'summary', 'energy', 'carbon', 'cost', 'trust', 'all'}, optional
+        view : {'summary', 'energy', 'carbon', 'cost', 'trust', 'epc', 'all'}, optional
             Which columns to show. ``'summary'`` has the headline value of each
             kind and one coverage column. ``'trust'`` lists coverage, missing
             information, skipped measures, assumptions and the provenance
-            identity. ``'all'`` has every column of the export.
+            identity. ``'all'`` has every column of the export. ``'epc'``
+            compares each baseline's heating with the building's own energy
+            declaration, with one row per building from ``Portfolio.from_stock``;
+            ``epsm.portfolio_results.EPC_COLUMNS`` explains its columns.
 
         Returns
         -------
@@ -366,10 +407,17 @@ class PortfolioResults(Sequence):
             None and print as a dash.
         """
         if view == "all":
-            return Table([_flat(row) for row in self._rows], COLUMNS, self._notes(view))
+            return Table(
+                [_flat(row) for row in self._rows],
+                COLUMNS,
+                self._notes(view),
+                self._left_out(),
+            )
+        if view == "epc":
+            return self._epc_table()
         if view not in _VIEWS:
             raise ValueError(
-                f"view is one of {', '.join([*_VIEWS, 'all'])}; got {view!r}"
+                f"view is one of {', '.join([*_VIEWS, 'epc', 'all'])}; got {view!r}"
             )
         columns = _VIEWS[view]
         rows = []
@@ -380,7 +428,74 @@ class PortfolioResults(Sequence):
                 flat[name] = row[name]
             flat["limits"] = row.get("limits", ())
             rows.append({column: flat[column] for column in columns})
-        return Table(rows, columns, self._notes(view))
+        return Table(rows, columns, self._notes(view), self._left_out())
+
+    def _epc_table(self):
+        """One row per baseline: declared heating beside the simulated value to match."""
+        rows = []
+        for row in self._rows:
+            if row["stage"]:
+                continue
+            found = row.get("epc")
+            if found is None:
+                reason = (
+                    "no energy declaration is stored with this building"
+                    if row["delivered_kwh"] is not None
+                    else f"the baseline is {row['status']}"
+                )
+                found = {"not_compared": (reason,)}
+            values = {**row, **found, "not_compared": tuple(found["not_compared"])}
+            rows.append({name: values.get(name) for name in EPC_COLUMNS})
+        notes = []
+        compared = [r for r in rows if r["difference_percent"] is not None]
+        if any(r["window_airing_kwh_m2"] is not None for r in rows):
+            notes.append(
+                "Simulated heating includes sourced values for window airing and "
+                "hot-water circulation, which a declaration's heating includes and the "
+                "simulation does not."
+            )
+        if any(r["window_airing_kwh_m2"] is None for r in compared):
+            notes.append(
+                "A dash for airing and circulation means that none is added: epsm_data "
+                "applies them to multi-family buildings only."
+            )
+        if compared:
+            notes.append(
+                "Weather is not corrected: declared heating is for the period shown, "
+                "simulated heating for the year of the weather file."
+            )
+        if any(r["use"] == "normal" for r in compared):
+            notes.append(
+                "Buildings marked normal are simulated with Sveby normal use, but a "
+                "declaration reflects actual use. Build the portfolio with "
+                "use='measured' to compare them; types without measured values stay "
+                "at normal."
+            )
+        return Table(rows, EPC_COLUMNS, ("", *notes), self._left_out())
+
+    def _left_out(self):
+        """Lines above a table when some buildings have no results."""
+        skipped = self._settings.get("skipped") or ()
+        empty = [
+            row["building"]
+            for row in self._rows
+            if not row["stage"] and row["status"] in ("not ready", "failed")
+        ]
+        if not skipped and not empty:
+            return ()
+        total = len(self.buildings) + len(skipped)
+        lines = [f"{total - len(skipped) - len(empty)} of {total} buildings simulated."]
+        for names, text in (
+            (empty, "Not ready or failed: {}. .table('trust') gives the reasons."),
+            (
+                [item["building"] for item in skipped],
+                "Left out by from_stock: {}. portfolio.skipped gives the reasons.",
+            ),
+        ):
+            if names:
+                more = f" and {len(names) - 3} more" if len(names) > 3 else ""
+                lines.append(text.format(", ".join(names[:3]) + more))
+        return tuple(lines)
 
     @property
     def limits(self):
@@ -448,8 +563,8 @@ class PortfolioResults(Sequence):
         -----
         The file is written completely before it appears at ``path``. CSV is
         UTF-8 with one header row. Excel has a ``results`` sheet, a ``columns``
-        sheet explaining each column and a ``settings`` sheet; it needs
-        openpyxl. JSON keeps the nested rows and the settings. Missing values
+        sheet explaining each column and a ``settings`` sheet, and an ``epc``
+        sheet when buildings have energy declarations; it needs openpyxl. JSON keeps the nested rows and the settings. Missing values
         are empty cells, never zero.
         """
         path = Path(path).resolve()
@@ -527,6 +642,19 @@ class PortfolioResults(Sequence):
                     else json.dumps(value, sort_keys=True, default=str),
                 ]
             )
+        if any(row.get("epc") for row in self._rows):
+            sheet = book.create_sheet("epc")
+            sheet.append(list(EPC_COLUMNS))
+            for row in self._epc_table():
+                sheet.append(
+                    [
+                        "; ".join(value) if isinstance(value, tuple) else value
+                        for value in row.values()
+                    ]
+                )
+            for name, meaning in EPC_COLUMNS.items():
+                if name not in COLUMNS:
+                    columns.append([f"{name} (epc sheet)", meaning])
         with path.open("wb") as stream:
             book.save(stream)
 
@@ -535,13 +663,15 @@ class PortfolioResults(Sequence):
 
         Parameters
         ----------
-        kind : {'carbon', 'cost', 'energy'}, optional
+        kind : {'carbon', 'cost', 'energy', 'epc'}, optional
             ``'carbon'`` stacks climate impact over the period by life-cycle
             part. ``'cost'`` stacks the present value of investment, energy and
             replacements, with residual value below zero and a line at the
             global cost. ``'energy'``
-            shows delivered energy per year. All three are per m² of each
-            building's reference area, so buildings of different size compare.
+            shows delivered energy per year. ``'epc'`` puts each baseline's
+            heating beside its energy declaration, all buildings in one panel.
+            All are per m² of each building's reference area, so buildings of
+            different size compare.
         ax : matplotlib.axes.Axes, optional
             Draw into this axis. Only for results of a single building.
 
@@ -569,6 +699,8 @@ class PortfolioResults(Sequence):
             raise ImportError(
                 "plot() needs matplotlib: pip install 'epsm[examples]'"
             ) from error
+        if kind == "epc":
+            return self._plot_epc(ax)
         buildings = self.buildings
         if ax is not None and len(buildings) != 1:
             raise ValueError(
@@ -619,6 +751,80 @@ class PortfolioResults(Sequence):
                 figure.tight_layout()
         if ax is None:
             pyplot.close(figure)  # the caller holds the Figure; do not display it twice
+        return figure
+
+    def _plot_epc(self, ax=None):
+        """Declared and simulated heating as paired bars, one pair per building."""
+        import matplotlib
+        from matplotlib import pyplot
+
+        rows = self._epc_table()
+        with matplotlib.rc_context(
+            {"axes.spines.top": False, "axes.spines.right": False}
+        ):
+            if ax is None:
+                figure, axis = pyplot.subplots(
+                    figsize=(max(4.5, 1.5 + 1.1 * len(rows)), 4.2)
+                )
+            else:
+                figure, axis = ax.figure, ax
+            parts = (
+                ("space_heating_kwh_m2", "Simulated space heating", "#0072B2"),
+                ("window_airing_kwh_m2", "Window airing, added", "#56B4E9"),
+                (
+                    "hot_water_circulation_kwh_m2",
+                    "Hot-water circulation, added",
+                    "#E69F00",
+                ),
+            )
+            for x, row in enumerate(rows):
+                declared = row["declared_heating_kwh_m2"]
+                if declared is not None:
+                    axis.bar(
+                        x - 0.2, declared, 0.38, color=_MISSING_COLOUR, label="Declared"
+                    )
+                top = 0.0
+                for column, label, colour in parts:
+                    value = row[column]
+                    if value:
+                        axis.bar(
+                            x + 0.2, value, 0.38, bottom=top, color=colour, label=label
+                        )
+                        top += value
+                difference = row["difference_percent"]
+                axis.annotate(
+                    "not compared" if difference is None else f"{difference:+.0f} %",
+                    (x, max(top, declared or 0.0)),
+                    xytext=(0, 3),
+                    textcoords="offset points",
+                    ha="center",
+                    va="bottom",
+                    fontsize=8,
+                    color=_MISSING_COLOUR,
+                )
+            axis.set_xticks(range(len(rows)))
+            axis.set_xticklabels(
+                [row["building"] for row in rows], rotation=35, ha="right", fontsize=8
+            )
+            axis.set_ylabel(_PLOTS["epc"])
+            axis.margins(y=0.12)
+            axis.grid(axis="y", color="#E5E7EB", linewidth=0.8)
+            axis.set_axisbelow(True)
+            handles, labels = axis.get_legend_handles_labels()
+            unique = dict(zip(labels, handles))
+            if ax is None:
+                figure.legend(
+                    unique.values(),
+                    unique.keys(),
+                    loc="lower center",
+                    ncol=2,
+                    fontsize=8,
+                    frameon=False,
+                )
+                figure.tight_layout(rect=(0, 0.12, 1, 1))
+                pyplot.close(figure)
+            else:
+                axis.legend(unique.values(), unique.keys(), fontsize=8, frameon=False)
         return figure
 
     @staticmethod
