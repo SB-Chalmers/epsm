@@ -1139,7 +1139,9 @@ def test_labels_and_the_declared_construction_year(weather):
     assert any(
         "1977 from the energy declaration" in n for n in built.assumptions["Flats"]
     )
-    with pytest.raises(ValueError, match="not in the stock: id-2"):
+    with pytest.raises(
+        ValueError, match="1 of 1 labels are for buildings that are not in the"
+    ):
         Portfolio.from_stock([record], weather=weather, labels={"id-2": "Other"})
     with pytest.raises(ValueError, match="use is 'normal'"):
         Portfolio.from_stock([record], weather=weather, use="real")
@@ -1426,7 +1428,7 @@ def test_groups_given_once_serve_every_table(street, results, weather):
     assert any("not the heat demand" in note for note in street.savings().notes)
     with pytest.raises(ValueError, match=r"from_stock\(groups="):
         results.savings(groups=True)
-    with pytest.raises(ValueError, match="groups name buildings.*id-9.*set_index"):
+    with pytest.raises(ValueError, match="1 of 1 groups.*set_index"):
         Portfolio.from_stock(
             _declared_records()[:1], weather=weather, groups={"id-9": "North"}
         )

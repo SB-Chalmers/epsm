@@ -131,11 +131,16 @@ are means weighted by floor area, and the `buildings` column says how many are i
 For another grouping, pass one by building name:
 `results.savings(groups={"House A": "Brick", "House B": "Concrete"})`.
 
+When you know more about a building than its record does, say so for that building:
+`from_stock(..., overrides={building_id: {"atemp_m2": 1200, "storeys": 3}})`. The other
+buildings keep their own values, and the change is listed in `building.assumptions`.
+
 To calculate further, take a column by its name, `savings["heating_saving_percent"].mean()`,
 or the whole table with `savings.to_dataframe()`. Both have full precision.
 
 `labels` gives the buildings readable names in tables, plots and exports, which then
-don't show their Database identifiers. The settings in JSON and Excel exports then also
+don't show their Database identifiers. The table can name more buildings than the stock
+holds, as long as every building in the stock has a name. The settings in JSON and Excel exports then also
 leave out the weather file's name, source and coordinates, and keep its year and
 checksum. A checksum can still be matched with a public weather file. The run files in `results.directory` hold the
 full models, so don't share those. Records that can't
@@ -148,6 +153,24 @@ of the weather file, so an actual-year file for 2022 or a leap year such as 2024
 as it is. Those buildings belong to that year: to run them with weather for another
 year, build the portfolio again with that weather. `portfolio.check()` says so when the
 years differ.
+
+### Warnings to read before you evaluate
+
+`portfolio.check()` says how many buildings have warnings, and its table starts with
+them. These buildings can be simulated, but the results may mislead:
+
+- Measured use was asked for, and there are no measured values for that building type.
+- The heated area (Atemp) is less than 0.75 or more than 1.25 times the model's floor
+  area. About 0.88 is usual. A wrong area changes every value per m².
+- The building is a school. Its use is that of a primary or secondary school. There are
+  no values for preschools or universities, and records often don't tell them apart.
+
+### Schools and offices
+
+Their use follows a calendar: 220 days for a school and 225 for an office. When you don't
+give `active_dates`, weekdays spread evenly over the year are assumed, and a school is
+closed from 24 June to 4 August. Pass your own list of dates to `from_archetypes`:
+`active_dates=["2023-01-10", ...]`.
 
 ## Packages
 
@@ -192,7 +215,7 @@ and assesses climate impact and cost over the period.
 | `discount_rate` | `0.03` | Real discount rate for present values, as in the EU cost-optimal method. Pass `0` for undiscounted costs |
 | `price_year` | latest index year | Price level for the cost estimates. Each is moved from its own year with Data's construction cost indices |
 | `replacements` | `True` | Count replacements within the period (B4 and its cost): the new components, and the existing windows and equipment the building keeps |
-| `workers` | `1` | Buildings evaluated in parallel processes |
+| `workers` | `1` | Buildings evaluated in parallel processes. In a script, put the code under `if __name__ == "__main__":`. A notebook doesn't need it |
 | `directory` | a new temporary folder | Where the energy runs are saved; `results.directory` names it. Choose a folder to keep them |
 
 Without `factors` or `prices`, Data's sourced constant values are used and each
