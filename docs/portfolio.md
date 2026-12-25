@@ -169,7 +169,8 @@ them. These buildings can be simulated, but the results may mislead:
   universities.
 - With `detail="record"`, the model may have the wrong height. The recorded heights
   contradict each other, a non-residential building's walls end at eaves far below its
-  roof, or a tall storey was split into several. A sports hall that is open to its roof
+  roof, a tall storey was split into several, or the recorded storeys and heated area
+  disagree. A sports hall that is open to its roof
   is a typical case. Give what you know:
   `overrides={building_id: {"storeys": 1, "storey_height_m": 7.5}}`.
 - EPSM has no profile for a part of the building, such as a sports hall that the energy
