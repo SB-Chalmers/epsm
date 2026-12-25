@@ -57,15 +57,22 @@ def test_a_hall_open_to_its_roof_is_pointed_out(weather):
 
 def test_heights_that_contradict_each_other_are_pointed_out(weather):
     hall = _hall("h", form="pitched_ridge", eave=4, representative=7, ridge=6)
+    assert _wall_height(_portfolio(weather, hall)) == 7
     assert "7.0 m, above its own ridge at 6.0 m" in _warnings(_portfolio(weather, hall))
     hall = _hall("h", form="pitched_ridge", eave=4, representative=3, ridge=6)
     assert "3.0 m, below its own eaves at 4.0 m" in _warnings(_portfolio(weather, hall))
 
 
-def test_a_tall_storey_split_into_several_is_pointed_out(weather):
+def test_a_hall_keeps_its_one_storey(weather):
     portfolio = _portfolio(weather, _hall("h", form="flat", representative=8))
-    assert portfolio["h"].geometry.parts[0].floors == 3
-    assert "storey count of 1, but the model has 3" in _warnings(portfolio)
+    assert portfolio["h"].geometry.parts[0].storey_elevations_m == (0, 8)
+    assert "height" not in _warnings(portfolio)
+
+
+def test_a_storey_too_tall_for_a_hall_is_split_and_pointed_out(weather):
+    portfolio = _portfolio(weather, _hall("h", form="flat", representative=18))
+    assert portfolio["h"].geometry.parts[0].floors == 6
+    assert "storey count of 1, but the model has 6" in _warnings(portfolio)
 
 
 def test_an_ordinary_school_has_no_height_warning(weather):

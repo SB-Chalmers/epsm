@@ -27,6 +27,10 @@ Changes on `dev` since 0.8.0rc1. Physical model inputs are unchanged unless a se
 - `portfolio.check()` says when a record model's height is doubtful, such as a sports hall
   modelled only up to its eaves. `storey_height_m` in `from_stock` and its `overrides` sets
   the height of a record model, under a flat roof. Results do not change without it (#343).
+- **Results of some record models change.** A non-residential building whose measured roof
+  height is above its recorded ridge uses the measured height, under a flat roof. One
+  reported storey stays one storey up to 15 m, as in a sports hall, and is no longer split
+  into several (#344).
 - RC's default ground model, ISO 13370, no longer depends on epsm_rc's install metadata.
   With old or missing metadata, epsm used a conductance multiplier without saying so
   clearly, which made heating of large buildings on a slab far too high. Such an install
