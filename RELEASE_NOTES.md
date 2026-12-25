@@ -29,8 +29,10 @@ Changes on `dev` since 0.8.0rc1. Physical model inputs are unchanged unless a se
   the height of a record model, under a flat roof. Results do not change without it (#343).
 - **Results of some record models change.** A non-residential building whose measured roof
   height is above its recorded ridge uses the measured height, under a flat roof. One
-  reported storey stays one storey up to 15 m, as in a sports hall, and is no longer split
-  into several (#344).
+  reported storey stays one storey up to 15 m, as in a sports hall, when the heated area
+  (Atemp) is less than 1.5 times the footprint. With a larger Atemp, or none, storeys are
+  still inferred from the height (#344, #348).
+- `portfolio.check()` says when a non-residential record's storeys and Atemp disagree (#348).
 - RC's default ground model, ISO 13370, no longer depends on epsm_rc's install metadata.
   With old or missing metadata, epsm used a conductance multiplier without saying so
   clearly, which made heating of large buildings on a slab far too high. Such an install

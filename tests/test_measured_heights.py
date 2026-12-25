@@ -33,6 +33,17 @@ def _hall(identifier, *, form, representative, eave=None, ridge=None):
     return replace(record, heights=heights)
 
 
+def _with_values(record, **values):
+    """The record with other values in its energy declaration."""
+    rows = tuple(
+        {**row, "raw_values": [str(values[row["source_field"]])]}
+        if row["source_field"] in values
+        else row
+        for row in record.observations
+    )
+    return replace(record, observations=rows)
+
+
 def _portfolio(weather, *records, **options):
     return Portfolio.from_stock(records, weather=weather, detail="record", **options)
 
@@ -67,6 +78,37 @@ def test_a_hall_keeps_its_one_storey(weather):
     portfolio = _portfolio(weather, _hall("h", form="flat", representative=8))
     assert portfolio["h"].geometry.parts[0].storey_elevations_m == (0, 8)
     assert "height" not in _warnings(portfolio)
+
+
+@pytest.mark.parametrize("form", ["flat", "pitched_ridge"])
+def test_a_school_wrongly_recorded_with_one_storey_gets_its_storeys(weather, form):
+    school = _hall("s", form=form, eave=9, representative=9, ridge=11)
+    portfolio = _portfolio(weather, school)
+    assert portfolio["s"].geometry.parts[0].floors == 1  # Atemp 90 m² on 100 m²
+
+    school = _with_values(school, EgenAtemp=270)
+    portfolio = _portfolio(weather, school)
+    assert portfolio["s"].geometry.parts[0].floors == 3
+    assert "storeys and heated area disagree" in _warnings(portfolio)
+    portfolio = _portfolio(weather, school, storeys=1)
+    assert portfolio["s"].geometry.parts[0].floors == 1  # the user knows better
+
+
+def test_a_heated_basement_does_not_make_a_hall_two_storeys(weather):
+    hall = _hall("h", form="flat", representative=8)
+    hall = _with_values(hall, EgenAtemp=178, EgenAntalKallarplan=1)
+    portfolio = _portfolio(weather, hall)
+    assert portfolio["h"].geometry.parts[0].floors == 1
+    assert "disagree" not in _warnings(portfolio)
+
+
+def test_without_atemp_storeys_come_from_the_height(weather):
+    hall = _hall("h", form="flat", representative=8)
+    rows = [r for r in hall.observations if r["source_field"] != "EgenAtemp"]
+    hall = replace(hall, observations=tuple(rows))
+    assert hall.atemp_m2 is None
+    models = _portfolio(weather, hall)
+    assert models["h"].geometry.parts[0].floors == 3
 
 
 def test_a_storey_too_tall_for_a_hall_is_split_and_pointed_out(weather):

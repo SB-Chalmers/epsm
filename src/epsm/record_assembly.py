@@ -69,8 +69,11 @@ class ModelPolicy:
     minimum_full_floor_height_m: float = 2.0
     maximum_full_floor_height_m: float = 5.0
     # A non-residential building reported with one storey keeps it up to this height,
-    # as a hall; a taller one is split into storeys of the typical height.
+    # as a hall, when its Atemp above ground is less than 1.5 times the footprint. A
+    # larger Atemp shows that the record misses storeys. Those buildings, taller ones and
+    # ones without Atemp are split into storeys of the typical height.
     maximum_hall_height_m: float = 15.0
+    maximum_hall_area_ratio: float = 1.5
     basement_depth_m: float = 2.5
     basement_setpoint_c: float = 18.0
     default_roof_pitch_deg: float = 30.0
@@ -426,6 +429,29 @@ def _height_doubts(h, *, height, count, reported, pitched, home):
             f"the measured height is {height:.1f} m"
         )
     return doubts
+
+
+def _floors_of_atemp(record, policy, overrides):
+    """Atemp above ground over the footprint: about 0.9 for each storey, None without Atemp."""
+    atemp = overrides.get("atemp_m2", record.atemp_m2)
+    if not _positive(atemp):
+        return None
+    area = float(atemp)
+    if overrides.get("basement_storeys", record.basement_storeys) == 1:
+        # A heated basement is part of Atemp but not of the storeys above ground.
+        area -= policy.atemp_net_to_gross_area * record.geometry.area
+    return area / record.geometry.area
+
+
+def _storeys_doubt(reported, floors):
+    """A sentence when the recorded storeys and Atemp can't both be right."""
+    if not reported or floors is None or 0.5 <= floors / reported <= 1.5:
+        return []
+    return [
+        f"the recorded storeys and heated area disagree: the storey count is "
+        f"{reported:g}, but the heated area (Atemp) above ground is {floors:.1f} times "
+        "the footprint"
+    ]
 
 
 def _field(receipt, name, value, state, assumption=None):
@@ -820,6 +846,9 @@ def _geometry(record, policy, receipt, overrides):
     indexed = {h["component_id"]: h for h in record.heights}
     n = overrides.get("storeys", record.storeys)
     given_height = overrides.get("storey_height_m")
+    home = record.type.value.startswith(("single", "multi"))
+    floors = _floors_of_atemp(record, policy, overrides)
+    fits_one_floor = floors is not None and floors < policy.maximum_hall_area_ratio
     if n is not None and (isinstance(n, bool) or not float(n).is_integer() or n <= 0):
         n = None
     parts = []
@@ -890,7 +919,6 @@ def _geometry(record, policy, receipt, overrides):
             and (not _positive(ridge) or ridge - eave >= policy.minimum_pitched_rise_m)
         )
         representative = h.get("representative_height_m")
-        home = record.type.value.startswith(("single", "multi"))
         if (
             pitched
             and not home
@@ -952,6 +980,7 @@ def _geometry(record, policy, receipt, overrides):
         hall = (
             count == 1
             and not home
+            and ("storeys" in overrides or fits_one_floor)
             and policy.maximum_full_floor_height_m
             < height
             <= policy.maximum_hall_height_m
@@ -1077,6 +1106,10 @@ def _geometry(record, policy, receipt, overrides):
         counts.append(count)
         heights.append(height)
         storey_sources.append(storey_source)
+    if "storeys" not in overrides and not home:
+        doubts = _storeys_doubt(n, floors)
+        if doubts:
+            receipt.identities.setdefault("height_doubts", []).extend(doubts)
     parts = _resolve_component_overlaps(parts, policy, receipt)
     basement = overrides.get("basement_storeys", record.basement_storeys)
     if isinstance(basement, bool) or basement not in (None, 0, 1, 2):
