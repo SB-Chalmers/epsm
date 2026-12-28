@@ -45,6 +45,13 @@ from epsm_db.records import (
     json_default,
 )
 
+from ._school_use import (
+    SCHOOL_OPTIONS,
+    check_school_options,
+    school_calendar,
+    use_notes,
+    use_profile,
+)
 from ._solar_shading import solar_shading_factor, validate_solar_shading
 
 
@@ -61,6 +68,12 @@ class ModelPolicy:
     typical_floor_height_m: float = 3.0
     minimum_full_floor_height_m: float = 2.0
     maximum_full_floor_height_m: float = 5.0
+    # A non-residential building reported with one storey keeps it up to this height,
+    # as a hall, when its Atemp above ground is less than 1.5 times the footprint. A
+    # larger Atemp shows that the record misses storeys. Those buildings, taller ones and
+    # ones without Atemp are split into storeys of the typical height.
+    maximum_hall_height_m: float = 15.0
+    maximum_hall_area_ratio: float = 1.5
     basement_depth_m: float = 2.5
     basement_setpoint_c: float = 18.0
     default_roof_pitch_deg: float = 30.0
@@ -335,9 +348,13 @@ def _register_living_area(record):
     return None
 
 
+#: Heights of one roof that differ by less than this are taken to agree.
+HEIGHT_TOLERANCE_M = 0.5
+
+
 def _storey_area_anchor(record, overrides):
     """Floor area that bounds a single-family storey count: EPC Atemp, else register living area."""
-    atemp = record.atemp_m2
+    atemp = overrides.get("atemp_m2", record.atemp_m2)
     if _positive(atemp):
         return float(atemp), "EPC Atemp"
     living = _register_living_area(record)
@@ -379,6 +396,64 @@ def _height_evidence(record, component, height):
     )
 
 
+def _height_doubts(h, *, height, count, reported, pitched, home):
+    """What a researcher should know about one component's height, in sentences.
+
+    ``height`` and ``count`` are the model's; ``reported`` is the storey count the
+    record gives. The heated walls of a pitched roof end at the eaves.
+    """
+    doubts = []
+    eave, ridge = h.get("eave_height_m"), h.get("ridge_height_m")
+    measured = h.get("representative_height_m")
+    if h.get("roof_form") == "pitched_ridge" and _positive(measured):
+        if _positive(ridge) and measured > ridge + HEIGHT_TOLERANCE_M:
+            doubts.append(
+                f"the recorded heights contradict each other: the measured "
+                f"roof height is {measured:.1f} m, above its own ridge at {ridge:.1f} m"
+            )
+        elif _positive(eave) and measured < eave - HEIGHT_TOLERANCE_M:
+            doubts.append(
+                f"the recorded heights contradict each other: the measured "
+                f"roof height is {measured:.1f} m, below its own eaves at {eave:.1f} m"
+            )
+    if pitched and not home and _positive(measured) and measured > 1.5 * height:
+        doubts.append(
+            f"the heated rooms are {height:.1f} m high, up to the eaves, while the "
+            f"measured roof height is {measured:.1f} m. The space under the roof is modelled as "
+            "an unheated attic, so heating is too low if the rooms are open to the roof, "
+            "as in a sports hall"
+        )
+    if reported and count != reported and not home:
+        doubts.append(
+            f"the record gives a storey count of {reported:g}, but the model has {count} because "
+            f"the measured height is {height:.1f} m"
+        )
+    return doubts
+
+
+def _floors_of_atemp(record, policy, overrides):
+    """Atemp above ground over the footprint: about 0.9 for each storey, None without Atemp."""
+    atemp = overrides.get("atemp_m2", record.atemp_m2)
+    if not _positive(atemp):
+        return None
+    area = float(atemp)
+    if overrides.get("basement_storeys", record.basement_storeys) == 1:
+        # A heated basement is part of Atemp but not of the storeys above ground.
+        area -= policy.atemp_net_to_gross_area * record.geometry.area
+    return area / record.geometry.area
+
+
+def _storeys_doubt(reported, floors):
+    """A sentence when the recorded storeys and Atemp can't both be right."""
+    if not reported or floors is None or 0.5 <= floors / reported <= 1.5:
+        return []
+    return [
+        f"the recorded storeys and heated area disagree: the storey count is "
+        f"{reported:g}, but the heated area (Atemp) above ground is {floors:.1f} times "
+        "the footprint"
+    ]
+
+
 def _field(receipt, name, value, state, assumption=None):
     receipt.fields.setdefault(name, {})
     receipt.fields[name].update(model_value=value, model_state=state)
@@ -386,12 +461,11 @@ def _field(receipt, name, value, state, assumption=None):
         receipt.assumptions.append(assumption)
 
 
-def _active_dates(year, count, *, school=False):
+def _active_dates(year, count):
     current = date(year, 1, 1)
     weekdays = []
     while current.year == year:
-        closed = school and (6, 24) <= (current.month, current.day) <= (8, 4)
-        if current.weekday() < 5 and not closed:
+        if current.weekday() < 5:
             weekdays.append(current.isoformat())
         current += timedelta(days=1)
     if len(weekdays) < count:
@@ -771,6 +845,10 @@ def _geometry(record, policy, receipt, overrides):
         raise ValueError("Resolved component geometry is required")
     indexed = {h["component_id"]: h for h in record.heights}
     n = overrides.get("storeys", record.storeys)
+    given_height = overrides.get("storey_height_m")
+    home = record.type.value.startswith(("single", "multi"))
+    floors = _floors_of_atemp(record, policy, overrides)
+    fits_one_floor = floors is not None and floors < policy.maximum_hall_area_ratio
     if n is not None and (isinstance(n, bool) or not float(n).is_integer() or n <= 0):
         n = None
     parts = []
@@ -840,8 +918,20 @@ def _geometry(record, policy, receipt, overrides):
             and _positive(eave)
             and (not _positive(ridge) or ridge - eave >= policy.minimum_pitched_rise_m)
         )
-        height = h.get("eave_height_m") if pitched else h.get("representative_height_m")
         representative = h.get("representative_height_m")
+        if (
+            pitched
+            and not home
+            and _positive(ridge)
+            and _positive(representative)
+            and representative > ridge + HEIGHT_TOLERANCE_M
+        ):
+            pitched = False
+            receipt.assumptions.append(
+                f"Component {i}: measured roof height {representative:.1f} m is above the "
+                f"recorded ridge at {ridge:.1f} m, so the ridge and eaves are not used"
+            )
+        height = eave if pitched else representative
         reported_count_recovered = (
             pitched
             and n is not None
@@ -870,13 +960,36 @@ def _geometry(record, policy, receipt, overrides):
         if not _positive(height):
             raise ValueError("No usable positive existing body height")
         height = float(height)
-        if measured_form != "flat" and not pitched:
+        if given_height is not None:
+            if n is None:
+                raise ValueError(
+                    "storey_height_m needs the number of storeys: give storeys"
+                )
+            pitched = False
+            height = float(given_height) * n
+            receipt.assumptions.append(
+                f"Component {i}: storey height {given_height:g} m given; {n:g} storeys "
+                "under a flat roof, without an attic"
+            )
+        elif measured_form != "flat" and not pitched:
             receipt.assumptions.append(
                 f"Component {i}: unclear/missing-eave roof completed as compact flat roof at representative height"
             )
         count = n
         storey_source = "override" if "storeys" in overrides else "epc"
-        if (
+        hall = (
+            count == 1
+            and not home
+            and ("storeys" in overrides or fits_one_floor)
+            and policy.maximum_full_floor_height_m
+            < height
+            <= policy.maximum_hall_height_m
+        )
+        if hall and given_height is None:
+            receipt.assumptions.append(
+                f"Component {i}: one storey of {height:.1f} m kept as reported, as a hall"
+            )
+        elif given_height is None and (
             count is None
             or not policy.minimum_full_floor_height_m
             <= height / count
@@ -922,11 +1035,26 @@ def _geometry(record, policy, receipt, overrides):
                     pitched = False
         count = int(count)
         if (
-            not policy.minimum_full_floor_height_m
-            <= height / count
-            <= policy.maximum_full_floor_height_m
+            given_height is None
+            and not hall
+            and (
+                not policy.minimum_full_floor_height_m
+                <= height / count
+                <= policy.maximum_full_floor_height_m
+            )
         ):
             raise ValueError("No reasonable full-floor geometry under this policy")
+        if given_height is None:
+            doubts = _height_doubts(
+                h,
+                height=height,
+                count=count,
+                reported=n,
+                pitched=pitched,
+                home=home,
+            )
+            if doubts:
+                receipt.identities.setdefault("height_doubts", []).extend(doubts)
         prepared = prepare_geometry(component["geometry"])
         if prepared.status != "accepted":
             raise ValueError(
@@ -978,6 +1106,10 @@ def _geometry(record, policy, receipt, overrides):
         counts.append(count)
         heights.append(height)
         storey_sources.append(storey_source)
+    if "storeys" not in overrides and not home:
+        doubts = _storeys_doubt(n, floors)
+        if doubts:
+            receipt.identities.setdefault("height_doubts", []).extend(doubts)
     parts = _resolve_component_overlaps(parts, policy, receipt)
     basement = overrides.get("basement_storeys", record.basement_storeys)
     if isinstance(basement, bool) or basement not in (None, 0, 1, 2):
@@ -997,7 +1129,8 @@ def _geometry(record, policy, receipt, overrides):
         )
     else:
         above_ground_area = sum(p.footprint.area_m2 * p.floors for p in parts)
-        if not _positive(record.atemp_m2) or record.atemp_m2 > above_ground_area * 1.1:
+        atemp = overrides.get("atemp_m2", record.atemp_m2)
+        if not _positive(atemp) or atemp > above_ground_area * 1.1:
             raise ValueError(
                 "Two reported basement levels require explicit heating evidence when Atemp exceeds above-ground geometry"
             )
@@ -1202,6 +1335,7 @@ def _operation(
     receipt,
     era=None,
     residential_type="single_family",
+    options=None,
 ):
     from epsm_core.profile_resolution import resolve_operating_profile
     from epsm_core.self_draught import natural_exchange_for_total
@@ -1228,7 +1362,8 @@ def _operation(
         dhw = select_dhw_profile(residential_type, purpose="epc_normal_use")
         use = resolve_operating_profile(dhw, previous=use).operation
         receipt.assumptions.append(
-            f"Residential DHW uses {dhw.profile_id}; standardized normal use, not measured consumption"
+            f"Hot water uses {dhw.profile_id}: standardized normal use, also when the rest "
+            "of the building runs at measured use"
         )
         if (
             residential_type == "single_family"
@@ -1257,19 +1392,33 @@ def _operation(
         flow = resolved.assumptions["airflow"]["mechanical_vent_l_s_m2"]
         fraction = ScheduleSpec.constant(1)
     elif name in {"office", "school"}:
-        profile = selected(name)
-        dates = _active_dates(
-            year, profile.values["reference_active_days"], school=name == "school"
-        )
-        resolved = resolve_operating_profile(
-            profile,
-            calendar={
+        given_dates = (options or {}).get("active_dates")
+        if name == "school":
+            profile = use_profile("school", policy.operating_standard, era, options)
+            receipt.assumptions.extend(use_notes(profile, policy.operating_standard))
+            calendar, notes = school_calendar(
+                profile, year, given_dates, options=options
+            )
+            receipt.assumptions.extend(notes)
+        else:
+            profile = selected(name)
+            count = profile.values["reference_active_days"]
+            calendar = {
                 "calendar_year": year,
-                "active_dates": dates,
+                "active_dates": _active_dates(year, count),
                 "calendar_source": "ubem_v1: assumed evenly distributed weekdays; school summer closure",
-            },
-            **({"zone_role": "classrooms"} if name == "school" else {}),
-        )
+            }
+            if given_dates is not None:
+                calendar.update(
+                    active_dates=given_dates,
+                    calendar_source="given by the user",
+                    # Core checks Sveby's number of days only for a calendar that has it.
+                    normal_use=len(given_dates) == count,
+                )
+                receipt.assumptions.append(
+                    f"In use on the {len(given_dates)} days given"
+                )
+        resolved = resolve_operating_profile(profile, calendar=calendar)
         use = resolved.operation
         inputs = resolved.assumptions
         flow = inputs["airflow"]["mechanical_vent_l_s_m2"]
@@ -1277,7 +1426,8 @@ def _operation(
             inputs["airflow"]["mechanical_vent_fraction"]
         )
         receipt.assumptions.append(
-            f"{name}: versioned Sveby equivalent programme with assumed calendar"
+            f"{name}: versioned Sveby equivalent programme with "
+            f"{'assumed' if given_dates is None else 'given'} calendar"
         )
     else:
         profile = load_operating_profile("generic_other")
@@ -1422,6 +1572,24 @@ def _context(record, policy, receipt, geometry, rows):
     return context
 
 
+#: Values ``EPSMBuilding.from_record(overrides=...)`` takes in place of the record's.
+OVERRIDES = (
+    "heating",
+    "ventilation",
+    "construction_year",
+    "storeys",
+    "storey_height_m",
+    "basement_storeys",
+    "atemp_m2",
+    "wwr",
+    "climate_zone",
+    "renovation_state",
+    "component_states",
+    "component_sources",
+    "context_rows",
+    "active_dates",
+    *SCHOOL_OPTIONS,
+)
 HEATING_CARRIERS = ("district_heat", "electric_direct", "heat_pump", "fuel")
 """Carrier families a caller can name with the ``heating`` override (epsm_db's EPC families)."""
 
@@ -1693,20 +1861,23 @@ def _record_omitted_openings(report, receipt):
 def _record_weather(weather, calendar_year):
     """Read and check the EPW for one building; return Core's climate and its identity.
 
-    ``weather`` is an EPW path, or an object with ``epw_path``, ``calendar_year`` and
-    ``sha256`` (such as an older ``epsm_db.weather.WeatherReference``), whose year and
-    checksum are then kept. smhi2epw reads the file, places it on the calendar year and
+    ``weather`` is an EPW path, an ``epsm_core.Weather``, or an object with ``epw_path``,
+    ``calendar_year`` and ``sha256`` (such as an older ``epsm_db.weather.WeatherReference``).
+    The year and checksum of an object are kept; a path uses ``calendar_year``. smhi2epw reads the file, places it on the calendar year and
     requires every field EnergyPlus needs; a changed checksum is an error. The identity
     has the same keys the receipt used before: ``epw_path``, ``calendar_year`` and
     ``sha256``.
     """
-    from epsm_core.weather import climate_from_epw
+    from epsm_core.weather import Weather, climate_from_epw
     from smhi2epw import read_epw
     from smhi2epw.errors import ValidationError
     from smhi2epw.reader import ENERGYPLUS_REQUIRED_FIELDS
 
     expected = None
-    if hasattr(weather, "epw_path") and hasattr(weather, "sha256"):
+    if isinstance(weather, Weather):
+        expected, calendar_year = weather.sha256, weather.calendar_year
+        weather = weather.path
+    elif hasattr(weather, "epw_path") and hasattr(weather, "sha256"):
         expected = weather.sha256
         calendar_year = weather.calendar_year
         weather = weather.epw_path
@@ -1937,24 +2108,26 @@ class EPSMBuilding:
             from .catalogue_application import resolve_building_archetype
 
             overrides = dict(overrides or {})
-            if set(overrides) - {
-                "storeys",
-                "basement_storeys",
-                "construction_year",
-                "ventilation",
-                "wwr",
-                "climate_zone",
-                "renovation_state",
-                "component_states",
-                "component_sources",
-                "context_rows",
-                "heating",
-            }:
-                raise ValueError("Unknown model override")
+            unknown = sorted(set(overrides) - set(OVERRIDES))
+            if unknown:
+                raise ValueError(
+                    f"Unknown model override {', '.join(unknown)}; choose from "
+                    + ", ".join(OVERRIDES)
+                )
             if overrides.get("heating") not in (None, *HEATING_CARRIERS):
                 raise ValueError(
                     "heating must be one of " + ", ".join(HEATING_CARRIERS)
                 )
+            given_height = overrides.get("storey_height_m")
+            if given_height is not None and not _positive(given_height):
+                raise ValueError("storey_height_m must be a positive height in m")
+            if "atemp_m2" in overrides and not _positive(overrides["atemp_m2"]):
+                raise ValueError("atemp_m2 must be a positive floor area in m²")
+            check_school_options(overrides)
+            if overrides.get("active_dates") is not None:
+                overrides["active_dates"] = [
+                    str(day) for day in overrides["active_dates"]
+                ]
             context_rows = overrides.pop("context_rows", None)
             renovation_state = overrides.get("renovation_state")
             if renovation_state not in (None, "existing", "standard", "advanced"):
@@ -2005,8 +2178,16 @@ class EPSMBuilding:
                     )
             elif renovation_state is None:
                 renovation_state = "existing"
-            area = record.atemp_m2
-            if not _positive(area):
+            area = overrides.get("atemp_m2", record.atemp_m2)
+            if "atemp_m2" in overrides:
+                _field(
+                    receipt,
+                    "atemp_m2",
+                    area,
+                    "assumed",
+                    f"Atemp {area:g} m² is given in place of the record's",
+                )
+            elif not _positive(area):
                 area = geometry.conditioned_floor_area_m2
                 _field(
                     receipt,
@@ -2146,6 +2327,7 @@ class EPSMBuilding:
                     residential_type="single_family"
                     if record.type == BuildingType.RESIDENTIAL_SINGLE_FAMILY
                     else "multi_family",
+                    options=overrides,
                 )
                 for name in shares
             }
@@ -2163,6 +2345,7 @@ class EPSMBuilding:
                 residential_type="single_family"
                 if record.type == BuildingType.RESIDENTIAL_SINGLE_FAMILY
                 else "multi_family",
+                options=overrides,
             )
             blend = ProgramBlend(
                 source="ubem_v1: EPC heated-area shares after documented sub-threshold allocation; effective zones with primary-use controls and common building ventilation",
@@ -2263,9 +2446,6 @@ class EPSMBuilding:
                 geometry.conditioned_floor_area_m2,
                 "derived_model_geometry",
             )
-            receipt.assumptions.append(
-                "Baseline has no shading neighbours or reviewed party-wall assignments; these can be supplied through native Core inputs"
-            )
             if not 0.75 <= area / geometry.conditioned_floor_area_m2 <= 1.25:
                 receipt.quality.append(
                     "Atemp/geometric conditioned area outside provisional 0.75–1.25 screen; review heated extent"
@@ -2311,6 +2491,13 @@ class EPSMBuilding:
                 ),
             ]
             context = _context(record, policy, receipt, geometry, context_rows)
+            receipt.assumptions.append(
+                f"Neighbouring building parts that shade this one: "
+                f"{len(context.buildings)}; walls shared with a neighbour are treated "
+                "as exposed"
+                if context.buildings
+                else "No shading neighbours or shared walls are modelled"
+            )
             spec = BuildingSpec(
                 identifier=record.building_id,
                 geometry=geometry,

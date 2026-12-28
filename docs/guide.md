@@ -46,7 +46,11 @@ load reference area must be supplied or explicitly selected through a preset.
 `simulate()`, `evaluate()` and `Portfolio.evaluate()` all use RC unless you pass
 `engine="energyplus"`. Without `settings=`, RC uses the same default `RCSettings`
 as `evaluate()`: the ISO 52016-1 hourly model, sensible-only heat recovery without
-a supply-temperature limit, and ISO 13370 ground. They are
+a supply-temperature limit, and ISO 13370 ground. RC's ISO 13370 model can't describe
+some foundations, such as one around a courtyard. Those buildings run with a simplified
+ground model, the conductance multiplier, and both `portfolio.check()` and the building's
+assumptions say so. Don't choose `ground_policy="conductance_multiplier"` yourself for
+other buildings: it can be far off for a large slab or a heated basement. The settings are
 listed in `result.diagnostics["engine_assumptions"]`; pass
 `settings=RCSettings(...)` to choose them yourself. RC modelling settings are
 separate from climate assessment settings. Unsupported features remain errors
@@ -178,22 +182,15 @@ In SE.07 this changes 381 of 897 houses and moves the median Atemp ÷ modelled a
 same model in either engine, turn it into an authoring `epsm.Building`:
 
 ```python
-from epsm_rc import RCSettings
-
 model, receipt = EPSMBuilding.from_record(record, weather="weather.epw")
 building = model.to_building()
-rc = RCSettings(
-    airflow_policy="sensible_only_unlimited_supply",
-    ground_policy="conductance_multiplier",
-)
-evaluation = building.simulate(engine="epsm_rc", weather="weather.epw", settings=rc)
+result = building.simulate(weather="weather.epw")
+print(result.diagnostics["engine_assumptions"])  # the RC settings it used
 ```
 
 The Building carries the record model's geometry, facade, Atemp, foundation,
 operation, airflow, delivery and attic or basement exchange, and the catalogue
-construction set behind its envelope. RC's simplifications are always stated in
-`RCSettings`: it rejects Kiva ground, unstated airflow and some cold-attic and
-shading inputs unless a policy is chosen.
+construction set behind its envelope. RC's default settings suit a record model.
 
 `epsm.record_assembly.record_building_differences(model, weather)` lists every value
 where `building.to_spec(weather)` differs from `model.spec`, leaving out layer names,

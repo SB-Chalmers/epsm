@@ -53,7 +53,10 @@ assessment. The existing function names remain during the coordinated migration.
 
 ## Measured stock operation
 
-Sveby normal use is the default on both routes. To compare a model with measured
+Sveby normal use is the default on both routes. In a portfolio, `use="measured"` in
+`Portfolio.from_stock` or `from_archetypes` is all you need
+([a study compared with declarations](portfolio.md#a-study-of-known-buildings-compared-with-their-energy-declarations)).
+When you assemble one model yourself and compare it with measured
 energy, select Data's observed stock operation explicitly, with
 `ModelPolicy(operating_standard="measured")` on the `ubem_v1` route or
 `resolve_building_archetype(..., operating_standard="measured")` on the maintained

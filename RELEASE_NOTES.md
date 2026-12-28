@@ -2,6 +2,144 @@
 
 Changes on `dev` since 0.8.0rc1. Physical model inputs are unchanged unless a section says otherwise.
 
+## Schools and preschools are used on the right days
+
+- **Results of schools change.** A school in normal use is now closed on public holidays,
+  between Christmas and Epiphany and in the summer. It used to be open on some of those
+  days, because its 220 days were spread evenly over the weekdays outside 24 June to
+  4 August. Heating falls by 1 to 2 % in a two-storey example in Gothenburg; yearly
+  electricity does not change (#337).
+- `active_dates` takes any number of days for a school or an office, and also works in
+  `from_stock` and its `overrides`. It used to require exactly Sveby's 220 or 225 (#337).
+- `preschool=True` gives a school building the use of a preschool, from Sveby (#336).
+- `night_setpoint_c` and `closed_setpoint_c` lower a school's heating at night and on
+  closed days. `systems_run="weekdays"` keeps heating and ventilation on a weekday timer
+  in the breaks. The heating stays on without them (#335).
+- `use="measured"` gives a school a typical Swedish school year with its breaks, a day that
+  builds up and tapers off, and some electricity at night. These are EPSM assumptions that
+  keep Sveby's yearly electricity, and `check()` says so (#338).
+
+## Results that may mislead are announced
+
+- `portfolio.check()` says which parts of a building have a use without a profile of its
+  own, such as a bath, a shop or a restaurant. A generic weekday use stands in there.
+  Results do not change (#340).
+- `portfolio.check()` says when a record model's height is doubtful, such as a sports hall
+  modelled only up to its eaves. `storey_height_m` in `from_stock` and its `overrides` sets
+  the height of a record model, under a flat roof. Results do not change without it (#343).
+- **Results of some record models change.** A non-residential building whose measured roof
+  height is above its recorded ridge uses the measured height, under a flat roof. One
+  reported storey stays one storey up to 15 m, as in a sports hall, when the heated area
+  (Atemp) is less than 1.5 times the footprint. With a larger Atemp, or none, storeys are
+  still inferred from the height (#344, #348).
+- `portfolio.check()` says when a non-residential record's storeys and Atemp disagree (#348).
+- RC's default ground model, ISO 13370, no longer depends on epsm_rc's install metadata.
+  With old or missing metadata, epsm used a conductance multiplier without saying so
+  clearly, which made heating of large buildings on a slab far too high. Such an install
+  now gives the same results as a complete one, or an error that says how to install
+  epsm_rc again. **If you ran studies in an environment that was updated piece by piece,
+  run them again.** Results of a complete install do not change (#320).
+- A foundation that RC's ISO 13370 model can't describe, such as one around a courtyard,
+  runs with the simplified ground model, and `check()` and the assumptions say so. Those
+  buildings used to fail (#331). The guide and examples use RC's defaults instead of the
+  simplified ground model (#332).
+- `from_stock` reads all records before it builds the models, so a database that closes
+  idle connections no longer interrupts it (#333).
+- `portfolio.check()` lists warnings: measured use that is not available for a building
+  type (#322), school use for preschools and universities (#323), and a heated area that
+  does not fit the building (#324).
+- `from_archetypes` and the simple route of `from_stock` build schools and offices, with
+  assumed days in use or your own `active_dates` (#321).
+- `from_stock(..., overrides={building_id: {"atemp_m2": 1200}})` replaces values of single
+  buildings, the heated area included (#325).
+- The error for labels or groups that match no building shows no Database identifiers, and
+  one table of names can serve a part of the stock (#326).
+- `evaluate(workers=...)` in a script without `if __name__ == "__main__":` says what to do
+  (#327).
+
+## Studies of real buildings need less code
+
+A study compared with energy declarations now takes a few lines and no helper code; see
+[docs/portfolio.md](docs/portfolio.md#a-study-of-known-buildings-compared-with-their-energy-declarations).
+
+- `Portfolio.from_stock(..., use="measured")` and `from_archetypes` run buildings with
+  observed use of the existing stock instead of normal use. The default stays
+  `"normal"`, and its results do not change (#278).
+- `results.table("epc")` and `results.plot("epc")` compare each baseline's heating with
+  the building's own energy declaration, with airing and hot-water circulation added in
+  their own columns, or say why a building can't be compared (#280).
+- Rows show `use` and `heating_setpoint_c` (#279), and have one column per energy
+  carrier: `district_heat_kwh`, `electricity_kwh`, `fuel_kwh`, and `space_heating_kwh`
+  without fans (#281).
+- `from_stock(..., labels={building_id: name})` shows your own names in tables and
+  plots (#284).
+- Tables and `portfolio.check()` start with how many buildings they cover when some were
+  left out (#285).
+- The simple route takes the construction year from the energy declaration when the
+  register has none, so fewer records are skipped (#283).
+- A mistyped option to `from_stock` gives one error that lists the valid options, not
+  one failure per record (#291).
+- `results.filter(package="windows_ftx")` works as well as the package's name, and a
+  building or package that is not in the results raises an error that lists the names,
+  instead of returning an empty table (#292).
+- `results.table(groups={building: group})` and `results.table("epc", groups=...)` give
+  one row per group, with means weighted by floor area, space heating alone included
+  (#305). `table("epc")` shows the floor area (#286).
+- A building named with `labels=` no longer shows its Database identifier in any table,
+  export or skipped reason. JSON and Excel exports name the weather file without its
+  folder (#298), and with `labels=` leave out its name, source and coordinates (#304).
+- `table("epc")` and `plot("epc")` say up front when buildings are compared at normal
+  use (#299). The printed table is narrower, its rows keep every value, and a note names
+  buildings simulated far above their declaration (#301). The plot stays readable with
+  many buildings.
+- Record models no longer say that they have no shading neighbours when they do, and the
+  note on normal use now says that it is about hot water (#300).
+- `evaluate(["envelope", "deep"])` takes ready-made packages by name (#308),
+  `from_stock(labels=...)` takes a pandas Series (#309), and every results table has
+  `to_dataframe()` and gives a column by name, `table["difference_percent"]` (#310).
+- `results.savings()` shows what each package saves in heating, climate impact and global
+  cost, per building or group (#313). Rows have `heating_kwh_m2`, on the same basis as
+  `table("epc")` for every package (#312), and `package_id`, the name a ready-made package
+  was chosen by (#311).
+- `results.compare("House A", "1960s blocks")` compares the simulated and declared heating
+  of two buildings or groups (#306), and `from_stock(groups=...)` sets groups once for
+  every table (#314). `results.filter(group=...)` keeps one group (#317).
+- **Changed:** `from_stock(detail="record")` keeps the construction year on the building,
+  so replacing its existing windows and equipment is counted, as on the simple route.
+  Climate impact and global cost are higher than before for these buildings, the
+  baseline included. Energy results do not change (#297).
+- **Changed:** without `directory=`, `evaluate()` saves its run files in a new temporary
+  folder, as the guide says, not in `outputs/epsm` in the working folder.
+  `results.directory` names it. `Building.simulate()` is unchanged (#282).
+
+## Portfolios run with weather for any calendar year
+
+`Portfolio.from_stock(..., detail="record")` now builds its record models for the
+calendar year of the weather file. It used to assume 2023, so weather for another year
+failed: a leap year gave no buildings, and any other year failed in the simulation.
+`EPSMBuilding.from_record` also accepts an `epsm_core.Weather` and keeps its year.
+Results with 2023 weather do not change (#273).
+
+`Portfolio.check()`, `Building.check(weather=...)` and `evaluate()` now say so when a
+building's operating schedules belong to another year than the weather, and how to fix
+it. Before, the check passed and the simulation then failed (#274).
+
+## Your own measures keep their service life
+
+`evaluate()` now uses the `service_life_years` of a `RenovationMeasure` you define
+yourself, so its replacements count towards climate impact. Before, the life was ignored
+and the row's replacement carbon and climate total were shown as missing. A service life
+passed in `assessment={"service_lives": ...}` still takes precedence (#275).
+
+## New platform and data model figures
+
+The two figures in the README and the platform guide are redrawn around a building
+cutaway and a wall pulled apart into its layers. They now show renovation packages,
+staging and cost, with real results for a sample building instead of schematic bars.
+The scripts that draw them are in `scripts/figures/` (#267). The platform figure explains
+its terms for general readers and shows the planned AI surrogate, which is not part of
+this release (#269). The data model figure explains its terms in the same style (#271).
+
 ## Rehearse a fresh install locally
 
 `scripts/rehearse_fresh_install.sh WORK_DIR` builds every package's wheel at the

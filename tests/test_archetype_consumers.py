@@ -36,11 +36,11 @@ BASELINES = {
     (
         "school",
         2023,
-    ): "89250820931150b24f303917cc42dedc5012c6cb60caee9c694dfb555bbd0e5f",
+    ): "6ce7e9c77dbc725c390f61f411e3a395bc99f386f7d920a949414bc50c335ea6",
     (
         "school",
         2024,
-    ): "9577bf3ed22c9557abcda9b64026a96cb255bd9d739b6339fc7065609a2de9c5",
+    ): "b1489b39e9ee9ed37bbd59ee2b09c807caf3b724b1026663afef2f744b1120b7",
     ("other", 2023): "3575dca5259247ae0a1a00d13e7a5d98110f19a2aeb068be114530fc3f27104c",
     ("other", 2024): "3575dca5259247ae0a1a00d13e7a5d98110f19a2aeb068be114530fc3f27104c",
 }

@@ -12,9 +12,17 @@ from __future__ import annotations
 from dataclasses import dataclass, field, replace
 from functools import lru_cache
 from pathlib import Path
+from tempfile import mkdtemp
 
+from ._declared_energy import compare_with_declaration, heating_to_compare
 from ._defaults import DEFAULT_PERIOD
-from ._engines import ENGINES, engine_name, resolve_engine_options
+from ._engines import (
+    ENGINES,
+    engine_name,
+    fallback_settings,
+    ground_settings,
+    resolve_engine_options,
+)
 from ._logging import context_logger
 from .packages import RenovationPackage, StagedPackage
 from .provenance import implementation_identity
@@ -32,6 +40,60 @@ _SCENARIO_CARRIERS = {
     "fuel": "fuel",
 }
 BASELINE = "Baseline"
+#: Energy carriers with their own column, by the name the energy result uses.
+CARRIER_COLUMNS = {
+    "district_heat": "district_heat_kwh",
+    "electricity": "electricity_kwh",
+    "fuel": "fuel_kwh",
+}
+
+
+def _schedule_years(value):
+    """Calendar years named by the schedules inside one Core input."""
+    from epsm_core.specs import ScheduleSpec
+    from pydantic import BaseModel
+
+    if isinstance(value, ScheduleSpec):
+        return set(value.declared_years)
+    if isinstance(value, BaseModel):
+        items = (getattr(value, name) for name in type(value).model_fields)
+    elif isinstance(value, dict):
+        items = value.values()
+    elif isinstance(value, (list, tuple)):
+        items = value
+    else:
+        return set()
+    return set().union(*map(_schedule_years, items))
+
+
+def readiness_with_weather(building, engine, weather):
+    """Core's readiness, plus whether the schedules belong to the weather year.
+
+    Schedules with a value per hour or dated periods hold for one calendar year,
+    and an engine refuses to run them with weather for another.
+    """
+    readiness = building.readiness(engine=engine)
+    years = _schedule_years(
+        (
+            building.operation,
+            building.hvac,
+            building.zone_uses,
+            building.unconditioned_exchange,
+        )
+    ) - {weather.calendar_year}
+    if not years:
+        return readiness
+    written = ", ".join(map(str, sorted(years)))
+    return replace(
+        readiness,
+        unsupported=(
+            *readiness.unsupported,
+            f"operating schedules for {written} with weather for "
+            f"{weather.calendar_year}: build the building again with this weather "
+            "(calendar_year= in building_from_archetype), or use weather for "
+            f"{written}",
+        ),
+    )
 
 
 def design_temperature_from_weather(weather):
@@ -190,6 +252,7 @@ class Plan:
     packages: tuple
     engine: str
     engine_options: dict
+    ground_fallback: object
     weather_path: str
     weather_year: int | None
     start_year: int
@@ -214,21 +277,40 @@ def _weather(plan):
     return Weather.from_epw(plan.weather_path, calendar_year=plan.weather_year)
 
 
+def _mean_setpoint(building, year):
+    """Heating setpoint of the building's main use, averaged over the year's hours."""
+    schedule = getattr(building.operation, "heating_setpoint", None)
+    if schedule is None:
+        return None
+    try:
+        hours = schedule.hourly(year)
+    except ValueError:  # schedules of another year; readiness reports it
+        return None
+    return round(sum(hours) / len(hours), 2)
+
+
 def _empty_row(building, package, stage, stage_name, year, plan, **values):
     row = dict(
         building=building.identifier,
         package=package,
+        package_id=None,
         stage=stage,
         stage_name=stage_name,
         year=year,
         measures=(),
         status="incomplete",
         engine=plan.engine,
+        use=building._use,
+        heating_setpoint_c=_mean_setpoint(building, plan.weather_year),
         energy_boundary=None,
         reference_area_m2=building.effective_load_reference_area_m2,
         delivered_kwh=None,
         delivered_kwh_m2=None,
         delivered_by_carrier=None,
+        **dict.fromkeys(CARRIER_COLUMNS.values()),
+        space_heating_kwh=None,
+        heating_kwh_m2=None,
+        heating_added_kwh_m2=None,
         energy_saving_kwh=None,
         carbon_a1_a5_kgco2e=None,
         carbon_b4_kgco2e=None,
@@ -258,13 +340,35 @@ def _empty_row(building, package, stage, stage_name, year, plan, **values):
     return row
 
 
-def _assess(final, evaluations, plan, stage_years, found=None):
+def _authored_lives(package):
+    """Service lives stated on a package's own ``RenovationMeasure`` records.
+
+    LCA reads the lives of catalogue measures from the catalogue. An authored
+    measure is not in it, and Core keeps only its operations, so its life is
+    passed by measure ID. A measure without one stays reported as missing.
+    """
+    from epsm_lca.replacement import ServiceLife
+
+    return {
+        step.measure_id: ServiceLife(
+            step.service_life_years,
+            "; ".join(("authored measure service_life_years", *step.source_references)),
+        )
+        for _, part in package.stages
+        for step in part.measures
+        if getattr(step, "service_life_years", None) is not None
+    }
+
+
+def _assess(final, evaluations, plan, stage_years, found=None, lives=None):
     """LCA and LCC rows for the baseline and each Core step of one pathway.
 
     Returns one partial row per Core step (0 is the baseline), each with carbon
     by module group, cost, coverage and the reasons anything is missing.
     ``found`` is the building before any step; its windows and equipment are
     replaced when their service lives end, until a step takes them out.
+    ``lives`` are the service lives of authored measures, by measure ID; lives
+    given in ``assessment`` replace them.
     """
     from epsm_lca import AssessmentSettings, CostSettings, assess_pathway
 
@@ -292,12 +396,14 @@ def _assess(final, evaluations, plan, stage_years, found=None):
     existing, notes = _existing_components(found, plan)
     if existing is not None:
         choices["existing"] = existing
+    choices.update(plan.assessment)
+    choices["service_lives"] = {**(lives or {}), **choices.get("service_lives", {})}
     settings = AssessmentSettings.from_building(
         final,
         period_years=plan.years,
         catalogue=catalogue,
         renovations=renovations,
-        **{**choices, **plan.assessment},
+        **choices,
     )
     energy, energy_gaps = {}, {}
     for step, evaluation in enumerate(evaluations):
@@ -579,6 +685,16 @@ def _equipment_prices(found, renovations, cost_settings, plan, *, priced):
     ), notes
 
 
+def _heating_values(building, evaluation):
+    """Heating per m² on the basis of an energy declaration, the same for every state."""
+    declared = (building._source_record or {}).get("declared_energy") or {}
+    heating, added, _ = heating_to_compare(declared, building, evaluation.energy)
+    if heating is None:
+        return {}
+    extra = sum(added.values())
+    return dict(heating_kwh_m2=heating + extra, heating_added_kwh_m2=extra)
+
+
 def _energy_values(evaluation, baseline):
     energy = evaluation.energy
     delivered = energy.annual_delivered_energy_kwh
@@ -592,6 +708,16 @@ def _energy_values(evaluation, baseline):
         delivered_by_carrier=dict(energy.delivered_by_carrier)
         if energy.complete
         else None,
+        # Zero is a result here: a complete building buys none of that carrier.
+        **{
+            column: energy.delivered_by_carrier.get(carrier, 0.0)
+            if energy.complete
+            else None
+            for carrier, column in CARRIER_COLUMNS.items()
+        },
+        space_heating_kwh=energy.scalars.get("space_heating_carrier_input_kwh")
+        if energy.complete
+        else None,
         energy_saving_kwh=None
         if delivered is None or before is None or evaluation is baseline
         else before - delivered,
@@ -602,6 +728,14 @@ def _energy_values(evaluation, baseline):
 def _finish(row, plan, building, evaluations):
     """Set the row status, shared assumptions and a provenance identity."""
     settings_id = row.pop("settings_id", None)
+    row["package_id"] = next(
+        (
+            getattr(package, "package_id", None)
+            for package in plan.packages
+            if package.name == row["package"]
+        ),
+        None,
+    )
     incomplete = [k for k, v in row["coverage"].items() if v == "incomplete"]
     if row["status"] not in {"not applicable", "not ready", "failed"}:
         row["status"] = "incomplete" if incomplete or row["missing"] else "complete"
@@ -643,7 +777,7 @@ def evaluate_building(building, plan):
     weather = _weather(plan)
     renovations = plan.renovations or _catalogues()[1]
     directory = Path(plan.directory) if plan.directory else None
-    readiness = building.readiness(engine=plan.engine)
+    readiness = readiness_with_weather(building, plan.engine, weather)
     if not readiness.ready:
         reasons = tuple(
             [f"Missing input: {m}" for m in readiness.missing]
@@ -668,12 +802,22 @@ def evaluate_building(building, plan):
             for name, stage, stage_name, year in _labels(plan)
         ]
 
-    building, equipment_notes = _with_existing_equipment(building, renovations, plan)
-    if equipment_notes:
+    building, notes = _with_existing_equipment(building, renovations, plan)
+    if plan.ground_fallback is not None:
+        # Chosen once, so that every package is compared on the same ground model.
+        settings, ground_note = ground_settings(
+            building, plan.engine_options["settings"], plan.ground_fallback, weather
+        )
+        if ground_note:
+            notes = (*notes, f"Check: {ground_note}")
+            plan = replace(
+                plan, engine_options={**plan.engine_options, "settings": settings}
+            )
+    if notes:
         noted = dict(plan.building_assumptions)
         noted[building.identifier] = (
             *noted.get(building.identifier, ()),
-            *equipment_notes,
+            *notes,
         )
         plan = replace(plan, building_assumptions=noted)
 
@@ -724,6 +868,12 @@ def evaluate_building(building, plan):
             for name, stage, stage_name, year in _labels(plan)
         ]
     rows = []
+    declared = (building._source_record or {}).get("declared_energy")
+    epc = (
+        {}
+        if declared is None
+        else {"epc": compare_with_declaration(declared, building, baseline.energy)}
+    )
     assessed = _assess(building, [baseline], plan, ())[0]
     rows.append(
         _finish(
@@ -735,7 +885,9 @@ def evaluate_building(building, plan):
                 plan.start_year,
                 plan,
                 **_energy_values(baseline, None),
+                **_heating_values(building, baseline),
                 **assessed,
+                **epc,
             ),
             plan,
             building,
@@ -745,7 +897,7 @@ def evaluate_building(building, plan):
     design = plan.design_outdoor_temperature_c
     for package in plan.packages:
         state, evaluations, step_rows, stage_years = building, [baseline], [], []
-        failed = None
+        states, failed = [building], None
         for number, (year, part) in enumerate(package.stages, 1):
             dated = year if year is not None else plan.start_year
             row = _empty_row(building, package.name, number, part.name, dated, plan)
@@ -766,6 +918,7 @@ def evaluate_building(building, plan):
                     try:
                         evaluations.append(simulate(applied.building))
                         state = applied.building
+                        states.append(state)
                         stage_years.append(dated)
                         row["core_step"] = len(evaluations) - 1
                     except Exception as error:
@@ -788,11 +941,13 @@ def evaluate_building(building, plan):
                 plan,
                 years if len(years) == len(stage_years) else (),
                 found=building,
+                lives=_authored_lives(package),
             )
         for row in step_rows:
             step = row.pop("core_step", None)
             if step is not None:
                 row.update(_energy_values(evaluations[step], baseline))
+                row.update(_heating_values(states[step], evaluations[step]))
                 extra = assessed[step]
                 row["assumptions"] = extra.pop("assumptions")
                 row.update(extra)
@@ -868,6 +1023,8 @@ def evaluate(
     renovations=None,
     assessment=None,
     assumptions=None,
+    skipped=(),
+    groups=None,
 ):
     """Evaluate every building with every package; see ``Portfolio.evaluate``."""
     from epsm_core import Weather
@@ -875,19 +1032,19 @@ def evaluate(
     from .portfolio_results import PortfolioResults
 
     buildings = list(buildings)
-    if isinstance(packages, (RenovationPackage, StagedPackage)):
+    if isinstance(packages, (str, RenovationPackage, StagedPackage)):
         packages = [packages]
-    packages = tuple(packages)
+    packages = tuple(
+        RenovationPackage.standard(package, renovations=renovations)
+        if isinstance(package, str)
+        else package
+        for package in packages
+    )
     for package in packages:
         if not isinstance(package, (RenovationPackage, StagedPackage)):
-            hint = (
-                f"; for a ready-made package write epsm.RenovationPackage.standard({package!r})"
-                if isinstance(package, str)
-                else ""
-            )
             raise TypeError(
-                "packages are RenovationPackage or StagedPackage objects, "
-                f"not {type(package).__name__}{hint}"
+                "packages are RenovationPackage or StagedPackage objects, or names of "
+                f"ready-made packages, not {type(package).__name__}"
             )
     names = [package.name for package in packages]
     if len(set(names)) != len(names) or BASELINE in names:
@@ -935,10 +1092,14 @@ def evaluate(
     price_year, note = _price_year(price_year)
     if note:
         shared.append(note)
+    # Run files carry building identifiers, so they never land in the working folder
+    # unless the caller chose it.
+    directory = mkdtemp(prefix="epsm-") if directory is None else directory
     plan = Plan(
         packages=packages,
         engine=key,
         engine_options=options,
+        ground_fallback=fallback_settings(key, engine_options),
         weather_path=str(weather.path),
         weather_year=weather.climate.calendar_year,
         start_year=start_year,
@@ -950,22 +1111,31 @@ def evaluate(
         price_year=price_year,
         replacements=bool(replacements),
         design_outdoor_temperature_c=design_outdoor_temperature_c,
-        directory=None if directory is None else str(directory),
+        directory=str(directory),
         renovations=chosen,
         assessment=dict(assessment or {}),
         assumptions=tuple(shared),
         building_assumptions=dict(assumptions or {}),
     )
     if workers == 1 or len(buildings) < 2:
-        groups = [evaluate_building(building, plan) for building in buildings]
+        per_building = [evaluate_building(building, plan) for building in buildings]
     else:
         from concurrent.futures import ProcessPoolExecutor
+        from concurrent.futures.process import BrokenProcessPool
 
         payloads = [(building.to_dict(), plan) for building in buildings]
-        with ProcessPoolExecutor(max_workers=min(workers, len(buildings))) as pool:
-            groups = list(pool.map(_worker, payloads))
+        try:
+            with ProcessPoolExecutor(max_workers=min(workers, len(buildings))) as pool:
+                per_building = list(pool.map(_worker, payloads))
+        except BrokenProcessPool as error:
+            raise RuntimeError(
+                "The parallel processes stopped before they were done. In a script, put "
+                'the code that calls evaluate() under if __name__ == "__main__":. If it '
+                "is there already, the computer may have run out of memory: use fewer "
+                "workers."
+            ) from error
     return PortfolioResults(
-        [row for group in groups for row in group],
+        [row for group in per_building for row in group],
         settings=dict(
             engine=key,
             period_years=years,
@@ -974,9 +1144,30 @@ def evaluate(
             price_year=price_year,
             currency=currency,
             replacements=plan.replacements,
-            weather=weather.to_dict(),
+            weather=_weather_settings(weather, buildings),
+            **({"skipped": [dict(item) for item in skipped]} if skipped else {}),
+            **({"groups": dict(groups)} if groups else {}),
         ),
+        directory=directory,
     )
+
+
+def _weather_settings(weather, buildings):
+    """The weather as results state it, without the place when buildings have own names.
+
+    A file name, a weather source or coordinates would show where a study is whose
+    building identifiers were replaced with ``from_stock(labels=...)``.
+    """
+    sources = [
+        (b.identifier, (b._source_record or {}).get("building_id")) for b in buildings
+    ]
+    if all(source is None or str(source) == name for name, source in sources):
+        return weather.to_dict()
+    return {
+        "calendar_year": weather.climate.calendar_year,
+        "weather_sha256": weather.sha256,
+        "note": "file name, source and coordinates left out because buildings have own names",
+    }
 
 
 def _price_year(price_year):

@@ -316,6 +316,9 @@ detailed = portfolio.evaluate(
 )
 ```
 
+In a script rather than a notebook, `workers` needs the code to be under
+`if __name__ == "__main__":`.
+
 [How far can I trust this?](trust.md#engines) explains how far the two engines
 agree.
 

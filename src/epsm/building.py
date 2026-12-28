@@ -16,7 +16,12 @@ from epsm_lca import AssessmentSettings, LCAResult, assess
 from epsm._logging import bind_context, call_with_context, context_logger
 from epsm._logging import operation as logged_operation
 
-from ._engines import engine_name, resolve_engine_options
+from ._engines import (
+    engine_name,
+    fallback_settings,
+    ground_settings,
+    resolve_engine_options,
+)
 from .cache import EvaluationCache
 from .energy import cached_energy_matches, normalize_energy, run_times, timeout_from
 from .provenance import evaluation_identity, implementation_identity
@@ -44,6 +49,8 @@ class Building(CoreBuilding):
         self._source_record = None
         self._archetype_applications = ()
         self._assumptions = ()
+        self._use = None
+        self._cautions = ()
 
     @property
     def assumptions(self):
@@ -89,6 +96,8 @@ class Building(CoreBuilding):
         child._source_record = deepcopy(self._source_record)
         child._archetype_applications = self.archetype_applications
         child._assumptions = self.assumptions
+        child._use = self._use
+        child._cautions = self._cautions
         child._baseline_inventory = deepcopy(
             self._baseline_inventory
             if self._baseline_inventory is not None
@@ -121,7 +130,8 @@ class Building(CoreBuilding):
         engine : {'rc', 'energyplus'}, optional
             Engine to check for; the reduced-order model by default.
         weather : epsm_core.Weather or path, optional
-            Weather to check with. Geometry and inputs are checked without it.
+            Also checks that the operating schedules belong to the weather year.
+            Geometry and inputs are checked without it.
 
         Returns
         -------
@@ -131,9 +141,13 @@ class Building(CoreBuilding):
         """
         from epsm_core import Weather
 
-        if weather is not None and not isinstance(weather, Weather):
+        if weather is None:
+            return self.readiness(engine=engine_name(engine))
+        if not isinstance(weather, Weather):
             weather = Weather.from_epw(weather)
-        return self.readiness(engine=engine_name(engine))
+        from .evaluate import readiness_with_weather
+
+        return readiness_with_weather(self, engine_name(engine), weather)
 
     def evaluate(self, packages, *, weather, **options):
         """Run energy, climate impact and cost for this building and each package.
@@ -143,7 +157,7 @@ class Building(CoreBuilding):
 
         Parameters
         ----------
-        packages : sequence of RenovationPackage or StagedPackage
+        packages : sequence of str, RenovationPackage or StagedPackage
             Packages to compare with the baseline.
         weather : epsm_core.Weather or path
             Annual weather for the simulations.
@@ -178,6 +192,7 @@ class Building(CoreBuilding):
             archetype_applications=[
                 report.to_dict() for report in self.archetype_applications
             ],
+            use=self._use,
         )
 
     @classmethod
@@ -194,6 +209,7 @@ class Building(CoreBuilding):
         )
         building._baseline_inventory = deepcopy(data.get("baseline_inventory"))
         building._source_record = deepcopy(data.get("source_record"))
+        building._use = data.get("use")
         from .archetypes import ArchetypeApplicationReport
 
         building._archetype_applications = tuple(
@@ -259,10 +275,18 @@ class Building(CoreBuilding):
         if preparation_cache is not None and engine != "epsm_rc":
             raise ValueError("preparation_cache applies to the RC engine only")
         engine_assumptions = ()
+        fallback = None
         if engine == "epsm_rc" and options.get("settings") is None:
+            fallback = fallback_settings(engine, options)
             options, engine_assumptions = resolve_engine_options(engine, options)
         if not isinstance(weather, Weather):
             weather = Weather.from_epw(weather)
+        if fallback is not None:
+            options["settings"], note = ground_settings(
+                self, options["settings"], fallback, weather
+            )
+            if note:
+                engine_assumptions = (*engine_assumptions, note)
         self.readiness(engine=engine).require()
         snapshot = self.snapshot()
         application_records = [
