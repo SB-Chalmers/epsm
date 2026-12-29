@@ -199,6 +199,8 @@ from other checks:
 | Airtightness reached by window and wall work at no extra product or cost | Page | Sealing measure's impact and cost |
 | Removal of an old heat generator or ventilation unit priced from assumed hours | Row | Removal labour cost |
 | Window frames give no solar gain | Page | Solar gain through windows |
+| Ventilation units sized for homes (280 kg per 300 l/s) and ducts on a layout for homes, also in schools and offices | Page | Production and replacement impact of new ventilation; a half to a third of CO2data's default for schools and offices |
+| Energy in a row is space heating and fans; hot water, lighting and equipment are left out | Row (`energy_boundary`) | Operating carbon and energy cost totals; savings are not affected |
 | Hot water heated by the space-heating system in the energy class | Class `assumptions` | The energy performance number and possibly the class |
 
 A value you can pass yourself (ventilation, Atemp, heating, factors, prices,
