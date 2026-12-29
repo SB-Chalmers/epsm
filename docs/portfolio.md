@@ -301,7 +301,7 @@ Savings and paybacks compare with the baseline.
 repaid the investment. It is blank when that does not happen within the period,
 and when the package does not lower the energy cost at all. That is common for
 envelope work on its own: on the sample's 1970s house the envelope package costs
-about 589,000 SEK and saves about 3,600 SEK a year, so it never repays, while
+about 713,000 SEK and saves about 5,200 SEK a year, so it never repays, while
 the heat pump package costs about 78,000 SEK, saves about 6,300 SEK a year and
 repays in 16 years. A blank payback is a result, not a gap: the `coverage`
 column says whether anything is missing. Compare `global_cost` with the baseline

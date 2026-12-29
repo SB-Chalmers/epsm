@@ -65,6 +65,9 @@ Changes on `dev` since 0.8.0rc1. Physical model inputs are unchanged unless a se
   one table of names can serve a part of the stock (#326).
 - `evaluate(workers=...)` in a script without `if __name__ == "__main__":` says what to do
   (#327).
+- The `envelope` and `deep` packages now include their roof step on flat roofs (Data's fix,
+  epsm_data#225). Their results change on the sample and on every flat-roofed building; the
+  verification, portfolio and trust pages give the new figures (#374).
 
 ## Studies of real buildings need less code
 
