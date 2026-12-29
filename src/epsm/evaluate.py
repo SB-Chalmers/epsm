@@ -1025,10 +1025,12 @@ def evaluate(
     assumptions=None,
     skipped=(),
     groups=None,
+    progress=None,
 ):
     """Evaluate every building with every package; see ``Portfolio.evaluate``."""
     from epsm_core import Weather
 
+    from ._progress import with_progress
     from .portfolio_results import PortfolioResults
 
     buildings = list(buildings)
@@ -1079,6 +1081,9 @@ def evaluate(
         chosen = renovations
     for package in packages:
         package.check(renovations)
+        for _, part in package.stages:
+            if part.catalogue(renovations) is not renovations:
+                renovations = chosen = part.catalogue(renovations)
     shared = list(engine_assumptions)
     given_design = design_outdoor_temperature_c is not None
     if design_outdoor_temperature_c is None:
@@ -1118,7 +1123,11 @@ def evaluate(
         building_assumptions=dict(assumptions or {}),
     )
     if workers == 1 or len(buildings) < 2:
-        per_building = [evaluate_building(building, plan) for building in buildings]
+        per_building = with_progress(
+            (evaluate_building(building, plan) for building in buildings),
+            len(buildings),
+            progress,
+        )
     else:
         from concurrent.futures import ProcessPoolExecutor
         from concurrent.futures.process import BrokenProcessPool
@@ -1126,7 +1135,9 @@ def evaluate(
         payloads = [(building.to_dict(), plan) for building in buildings]
         try:
             with ProcessPoolExecutor(max_workers=min(workers, len(buildings))) as pool:
-                per_building = list(pool.map(_worker, payloads))
+                per_building = with_progress(
+                    pool.map(_worker, payloads), len(buildings), progress
+                )
         except BrokenProcessPool as error:
             raise RuntimeError(
                 "The parallel processes stopped before they were done. In a script, put "

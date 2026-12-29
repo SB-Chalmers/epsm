@@ -27,6 +27,17 @@ _ROOTS = (
     "smhi2epw",
     "epsm_studies",
 )
+#: Steps repeated for every building. The console leaves out their INFO lines, so that
+#: the line on each building stands out; the log file keeps them.
+_REPEATED = (
+    "epsm.building",
+    "epsm.archetypes",
+    "epsm.catalogue_application",
+    "epsm_core.building",
+    "epsm_core.preparation",
+    "epsm_data",
+    "smhi2epw.reader",
+)
 _lock = threading.RLock()
 _saved = {}
 _handlers = []
@@ -164,6 +175,10 @@ def configure_logging(
 ):
     """Choose EPSM output; create ``directory/logs/study.jsonl`` only if supplied.
 
+    At INFO the console shows what each building is modelled as and each calculation,
+    but not the steps repeated for every building, such as reading the catalogue. The
+    file has them, and so has the console at DEBUG or with ``package_levels``.
+
     Console overrides use package/module names. ``enabled=False`` silences both outputs;
     console OFF retains a configured file. Existing foreign handlers cause a
     ValueError before settings change. Reconfiguration closes displaced files.
@@ -194,7 +209,20 @@ def configure_logging(
             if enabled and console_threshold <= logging.CRITICAL:
                 handler = logging.StreamHandler()
                 handler.setFormatter(ConsoleFormatter())
-                handler.addFilter(_ConsoleLevels(console_threshold, overrides))
+                quiet = (
+                    dict.fromkeys(_REPEATED, logging.WARNING)
+                    if console_threshold == logging.INFO
+                    else {}
+                )
+                # A level given for a package holds for its modules too.
+                quiet = {
+                    name: level
+                    for name, level in quiet.items()
+                    if not any(f"{name}.".startswith(f"{o}.") for o in overrides)
+                }
+                handler.addFilter(
+                    _ConsoleLevels(console_threshold, {**quiet, **overrides})
+                )
                 prepared.append(handler)
             if enabled and directory is not None and file_threshold <= logging.CRITICAL:
                 path = Path(directory) / "logs" / "study.jsonl"

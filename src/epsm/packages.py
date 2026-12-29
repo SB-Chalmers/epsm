@@ -25,11 +25,15 @@ def _step(entry):
     if isinstance(entry, str):
         entry = (entry,)
     if isinstance(entry, (tuple, list)):
-        alternatives = tuple(entry)
+        alternatives = tuple(getattr(item, "candidate_id", item) for item in entry)
         if not alternatives or any(
             not isinstance(item, str) or not item.strip() for item in alternatives
         ):
-            raise ValueError("A measure is a catalogue ID or a list of alternative IDs")
+            raise ValueError(
+                "A measure is a catalogue ID or an option from "
+                "epsm.renovation_options(), or a list of alternative IDs or options, "
+                "such as [attic, roof]"
+            )
         if len(set(alternatives)) != len(alternatives):
             raise ValueError(f"Repeated alternative in {list(alternatives)}")
         return alternatives
@@ -41,6 +45,14 @@ def _step(entry):
         "A measure is a catalogue ID, a list of alternative IDs, a catalogue "
         f"candidate or an authored measure, not {type(entry).__name__}"
     )
+
+
+def _candidates(measures):
+    """The options given as objects, also those inside a list of alternatives."""
+    for entry in measures:
+        for item in entry if isinstance(entry, (tuple, list)) else (entry,):
+            if hasattr(item, "candidate_id"):
+                yield item
 
 
 def _label(step):
@@ -88,10 +100,11 @@ class RenovationPackage:
 
         - a candidate ID from the Data renovation catalogue, such as
           ``"insulate_wall.stone_wool_100"``;
-        - a list of alternative candidate IDs, preferred first, for measures
-          that depend on the building (attic insulation, or roof boards on a
-          compact roof);
-        - a loaded ``epsm_data.renovation.RenovationCandidate``;
+        - an option from ``epsm.renovation_options()``, picked from the catalogue or
+          made from your own layers;
+        - a list of alternative IDs or options, preferred first, for measures
+          that depend on the building, such as ``[attic, roof]`` for attic
+          insulation, or roof boards on a flat roof;
         - an authored ``epsm_data.RenovationMeasure``.
     description : str, optional
         One sentence on what the package does.
@@ -117,10 +130,15 @@ class RenovationPackage:
     measures: tuple
     description: str = ""
     package_id: str | None = field(default=None, compare=False)
+    #: The candidates given as objects, so that your own can join the catalogue.
+    candidates: tuple = field(default=(), compare=False, repr=False)
 
     def __init__(self, name, measures, *, description="", package_id=None):
         if isinstance(measures, str):
             measures = (measures,)
+        elif hasattr(measures, "candidate_id") or hasattr(measures, "measure_id"):
+            measures = (measures,)
+        measures = tuple(measures)
         steps = tuple(_step(entry) for entry in measures)
         if not steps:
             raise ValueError("A package needs at least one measure")
@@ -131,6 +149,11 @@ class RenovationPackage:
         object.__setattr__(self, "measures", steps)
         object.__setattr__(self, "description", str(description))
         object.__setattr__(self, "package_id", package_id)
+        object.__setattr__(
+            self,
+            "candidates",
+            tuple(_candidates(measures)),
+        )
 
     @classmethod
     def standard(cls, package_id, *, renovations=None):
@@ -189,6 +212,11 @@ class RenovationPackage:
         """This package as one undated stage, the shape ``StagedPackage`` shares."""
         return ((None, self),)
 
+    def catalogue(self, renovations):
+        """The catalogue with this package's own candidates added, if it has any."""
+        own = [c for c in self.candidates if c.candidate_id not in renovations]
+        return renovations.with_candidates(*own) if own else renovations
+
     def check(self, renovations):
         """Raise ValueError when a measure ID is not in the renovation catalogue.
 
@@ -197,6 +225,7 @@ class RenovationPackage:
         renovations : epsm_data.RenovationCatalogue
             The loaded catalogue the package will be applied with.
         """
+        renovations = self.catalogue(renovations)
         known = [candidate.candidate_id for candidate in renovations]
         for step in self.measures:
             for candidate_id in step if isinstance(step, tuple) else ():
@@ -205,7 +234,7 @@ class RenovationPackage:
                     hint = (
                         f"; did you mean {', '.join(close)}?"
                         if close
-                        else "; list them with epsm_data.RenovationCatalogue.load(...)"
+                        else "; list them with epsm.renovation_options().table()"
                     )
                     raise ValueError(
                         f"Package {self.name!r}: no measure {candidate_id!r} in the "
@@ -238,6 +267,7 @@ class RenovationPackage:
         from epsm_core.measures import resolve_candidate, resolve_sealing
 
         self.check(renovations)
+        renovations = self.catalogue(renovations)
         geometry, hvac = building.geometry, building.hvac
         topology = (
             geometry.roof_for(geometry.parts[0]).topology
