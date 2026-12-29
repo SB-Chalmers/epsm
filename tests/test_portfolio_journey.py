@@ -1441,14 +1441,6 @@ def test_groups_given_once_serve_every_table(street, results, weather):
 
 def test_measure_without_example_price_is_priced_from_the_cost_model(weather, tmp_path):
     """A roof board has no example price; Data's fitted cost model gives one (#370)."""
-def test_archetype_office_needs_no_database_package(weather, monkeypatch):
-    """An office's calendar is spread weekdays, which epsm_db has no part in (#365)."""
-    import sys
-
-    for name in [n for n in sys.modules if n.split(".")[0] == "epsm_db"]:
-        monkeypatch.delitem(sys.modules, name)
-    monkeypatch.delitem(sys.modules, "epsm.record_assembly", raising=False)
-    monkeypatch.setitem(sys.modules, "epsm_db", None)
     office = dict(
         footprint=box(0, 0, 45, 15),
         category="office",
@@ -1456,7 +1448,6 @@ def test_archetype_office_needs_no_database_package(weather, monkeypatch):
         storeys=4,
         storey_height_m=3.3,
     )
-    pytest.importorskip("epsm_db")  # an archetype office needs it until #365
     portfolio = Portfolio.from_archetypes([office], weather=weather)
     board = "insulate_roof.roof_stone_wool_board_150"
     floor = "insulate_basement.floor_eps_45_screed_50"
@@ -1477,6 +1468,23 @@ def test_archetype_office_needs_no_database_package(weather, monkeypatch):
     ground = next(row for row in rows if row["package"] == "Floor")
     assert ground["status"] == "incomplete" and ground["investment"] is None
     assert any(f"no cost estimate for {floor}" in gap for gap in ground["missing"])
+
+
+def test_archetype_office_needs_no_database_package(weather, monkeypatch):
+    """An office's calendar is spread weekdays, which epsm_db has no part in (#365)."""
+    import sys
+
+    for name in [n for n in sys.modules if n.split(".")[0] == "epsm_db"]:
+        monkeypatch.delitem(sys.modules, name)
+    monkeypatch.delitem(sys.modules, "epsm.record_assembly", raising=False)
+    monkeypatch.setitem(sys.modules, "epsm_db", None)
+    office = dict(
+        footprint=box(0, 0, 45, 15),
+        category="office",
+        construction_year=1972,
+        storeys=4,
+        storey_height_m=3.3,
+    )
     portfolio = Portfolio.from_archetypes([office], weather=weather)
     notes = portfolio.assumptions["building-1"]
     assert any("225 weekdays spread evenly" in note for note in notes)
