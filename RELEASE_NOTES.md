@@ -71,6 +71,18 @@ Changes on `dev` since 0.8.0rc1. Physical model inputs are unchanged unless a se
 A study compared with energy declarations now takes a few lines and no helper code; see
 [docs/portfolio.md](docs/portfolio.md#a-study-of-known-buildings-compared-with-their-energy-declarations).
 
+- `Portfolio.from_stock(stock)` finds SMHI weather from the buildings' location and the
+  year of their energy declarations. `weather=2022` chooses the year, and a file or a
+  `Weather` works as before (#357).
+- `epsm.renovation_options()` lists the catalogue's measures. `.pick("wall",
+  material="stone wool", thickness_mm=100)` returns one for a `RenovationPackage`, and
+  `.insulate("wall", layers)` uses your own materials and thicknesses. A list of options,
+  such as `[[attic, flat_roof]]`, gives each building the first that fits (#358).
+- `evaluate()` shows in a notebook how many buildings are done. `from_stock` logs what
+  each building was built from and what was assumed, and its assumptions say the same.
+  The console leaves out steps repeated for every building; the log file keeps them (#362).
+- `building.view()` shows a building in 3D in a notebook, and `building.plot()` draws a
+  still picture for a paper or a shared notebook (#363).
 - `Portfolio.from_stock(..., use="measured")` and `from_archetypes` run buildings with
   observed use of the existing stock instead of normal use. The default stays
   `"normal"`, and its results do not change (#278).
