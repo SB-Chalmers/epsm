@@ -1196,7 +1196,7 @@ def evaluate(
                 "is there already, the computer may have run out of memory: use fewer "
                 "workers."
             ) from error
-    return PortfolioResults(
+    results = PortfolioResults(
         [row for group in per_building for row in group],
         settings=dict(
             engine=key,
@@ -1212,6 +1212,19 @@ def evaluate(
         ),
         directory=directory,
     )
+    by_measure = {}
+    for building, package, reason in results.measures_left_out:
+        by_measure.setdefault((package, reason.split(":")[0]), []).append(building)
+    for (package, measure), names in by_measure.items():
+        logger.warning(
+            "Package %r was applied without %s on %d of %d buildings, where it does "
+            "not fit; results.measures_left_out gives the reasons",
+            package,
+            measure,
+            len(set(names)),
+            len(buildings),
+        )
+    return results
 
 
 def _weather_settings(weather, buildings):
