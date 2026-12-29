@@ -1470,6 +1470,8 @@ def test_results_say_when_a_package_ran_without_a_measure(portfolio, tmp_path, c
     )
     alone = portfolio.evaluate([attic], factors=FACTORS, directory=tmp_path / "attic")
     assert alone.measures_left_out == ()
+
+
 def test_archetype_office_needs_no_database_package(weather, monkeypatch):
     """An office's calendar is spread weekdays, which epsm_db has no part in (#365)."""
     import sys
