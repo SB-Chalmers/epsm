@@ -760,7 +760,7 @@ def test_rows_and_tables_name_their_known_limits(results):
     # a view shows only the limits that concern it
     assert "uncalibrated costs" not in repr(results.table("carbon"))
     assert "proxy climate factors" not in repr(results.table("cost"))
-    assert results.table("energy").notes == ()
+    assert not any("Known limits" in note for note in results.table("energy").notes)
     assert "limits" in results.to_dataframe().columns
 
 
@@ -1437,6 +1437,39 @@ def test_groups_given_once_serve_every_table(street, results, weather):
         Portfolio.from_stock(
             _declared_records()[:1], weather=weather, groups={"id-9": "North"}
         )
+
+
+def test_results_say_when_a_package_ran_without_a_measure(portfolio, tmp_path, caplog):
+    """A complete row can lack a measure; the results must not be silent about it (#369)."""
+    package = RenovationPackage(
+        "Walls and attic",
+        ["insulate_wall.stone_wool_100", "insulate_roof.attic_loose_glass_wool_200"],
+    )
+    with caplog.at_level("WARNING"):
+        results = portfolio.evaluate([package], factors=FACTORS, directory=tmp_path)
+    left_out = results.measures_left_out
+    assert {building for building, _, _ in left_out} == {"house", "block"}
+    assert all(
+        name == "Walls and attic"
+        and reason.startswith("insulate_roof.attic_loose_glass_wool_200")
+        for _, name, reason in left_out
+    )
+    assert "2 with a measure left out" in repr(results)
+    for view in ("energy", "carbon", "cost", "trust"):
+        text = str(results.table(view))
+        assert "Measures left out because they do not fit the building" in text
+        assert "Walls and attic, on house, block: insulate_roof.attic" in text
+    assert any(
+        "'Walls and attic' was applied without insulate_roof.attic_loose_glass_wool_200"
+        " on 2 of 2 buildings" in record.getMessage()
+        for record in caplog.records
+    )
+    # A package that fits nowhere has its own row status and is not repeated here.
+    attic = RenovationPackage(
+        "Attic only", ["insulate_roof.attic_loose_glass_wool_200"]
+    )
+    alone = portfolio.evaluate([attic], factors=FACTORS, directory=tmp_path / "attic")
+    assert alone.measures_left_out == ()
 
 
 def test_archetype_office_needs_no_database_package(weather, monkeypatch):
