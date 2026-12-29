@@ -191,8 +191,8 @@ them. These buildings can be simulated, but the results may mislead:
 - Measured use was asked for, and there are no measured values for that building type.
 - The heated area (Atemp) is less than 0.75 or more than 1.25 times the model's floor
   area. About 0.88 is usual. A wrong area changes every value per m².
-- RC's ISO 13370 ground model can't describe the foundation, for example around a
-  courtyard. A simplified ground model is used, and heating is less certain.
+- RC's ISO 13370 ground model can't describe the foundation, for example with a
+  basement under several building parts. A simplified ground model is used, and heating is less certain.
 - The building is a school. Its use is that of a primary or secondary school unless you
   say `preschool=True`, and records often don't tell them apart. There are no values for
   universities.
@@ -201,7 +201,10 @@ them. These buildings can be simulated, but the results may mislead:
   roof, a tall storey was split into several, or the recorded storeys and heated area
   disagree. A sports hall that is open to its roof
   is a typical case. Give what you know:
-  `overrides={building_id: {"storeys": 1, "storey_height_m": 7.5}}`.
+  `overrides={building_id: {"storeys": 1, "storey_height_m": 7.5}}`. If the storeys
+  fit under the recorded eaves, the recorded pitched roof and its attic are kept. If
+  they reach above the eaves, as in a hall open to its roof, the model gets a flat roof
+  at the given height. The assumptions say which.
 - EPSM has no profile for a part of the building, such as a sports hall that the energy
   declaration lists as a bath, a shop or a restaurant. A generic weekday use stands in
   there, and options for schools don't change it.

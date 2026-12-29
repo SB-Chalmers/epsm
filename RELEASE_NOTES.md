@@ -2,6 +2,13 @@
 
 Changes on `dev` since 0.8.0rc1. Physical model inputs are unchanged unless a section says otherwise.
 
+## Courtyard buildings use RC's usual ground model
+
+- **Results of courtyard buildings change with RC.** Buildings with an enclosed courtyard
+  now use the ISO 13370 ground model, so `check()` no longer warns about them. The heating
+  of an example school from 1930 falls from 228 to 177 kWh/m² (EnergyPlus gives 177). An
+  example from 1995 changes by about 1 % (#353).
+
 ## Schools and preschools are used on the right days
 
 - **Results of schools change.** A school in normal use is now closed on public holidays,
@@ -26,7 +33,9 @@ Changes on `dev` since 0.8.0rc1. Physical model inputs are unchanged unless a se
   Results do not change (#340).
 - `portfolio.check()` says when a record model's height is doubtful, such as a sports hall
   modelled only up to its eaves. `storey_height_m` in `from_stock` and its `overrides` sets
-  the height of a record model, under a flat roof. Results do not change without it (#343).
+  the height of a record model. When the storeys fit under the recorded eaves, the recorded
+  pitched roof and its attic are kept; when they reach above them, the model gets a flat
+  roof. Results do not change without it (#343, #360).
 - **Results of some record models change.** A non-residential building whose measured roof
   height is above its recorded ridge uses the measured height, under a flat roof. One
   reported storey stays one storey up to 15 m, as in a sports hall, when the heated area
@@ -39,7 +48,7 @@ Changes on `dev` since 0.8.0rc1. Physical model inputs are unchanged unless a se
   now gives the same results as a complete one, or an error that says how to install
   epsm_rc again. **If you ran studies in an environment that was updated piece by piece,
   run them again.** Results of a complete install do not change (#320).
-- A foundation that RC's ISO 13370 model can't describe, such as one around a courtyard,
+- A foundation that RC's ISO 13370 model can't describe, such as one with a plinth,
   runs with the simplified ground model, and `check()` and the assumptions say so. Those
   buildings used to fail (#331). The guide and examples use RC's defaults instead of the
   simplified ground model (#332).
