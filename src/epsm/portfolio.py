@@ -850,8 +850,9 @@ class Portfolio(Sequence):
         Parameters
         ----------
         stock : epsm_db.Stock or iterable of epsm_db.BuildingRecord
-            A selection such as ``Database.stock(municipality=...)``, or records
-            from ``stock.records()``.
+            A selection such as ``Database().stock(municipality=...)``; its
+            records are read for you. A list of records works too, for example
+            when you have picked some out.
         weather : epsm_core.Weather or path
             Annual weather for every building.
         detail : {'simple', 'record'}, optional
