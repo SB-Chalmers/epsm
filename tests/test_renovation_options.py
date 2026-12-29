@@ -52,10 +52,13 @@ def test_every_option_is_listed_and_can_be_picked(options):
     table = options.table()
     assert len(table) == len(options) > 20
     assert {"wall", "attic", "window", "ventilation", "heating"} <= set(options.parts)
+    # Written like argument values, without spaces.
+    assert {"basement_wall", "basement_ceiling", "hot_water"} <= set(options.parts)
+    assert not any(" " in part for part in options.parts)
     walls = options.table("wall")
     assert {row["part"] for row in walls} == {"wall"}
     assert "outside" in repr(walls) and "insulation_mm" in repr(walls)
-    assert not any("seal_envelope" in row["option_id"] for row in table)
+    assert not any("seal_envelope" in row["candidate_id"] for row in table)
 
 
 def test_pick_by_material_thickness_side_and_u_value(options):

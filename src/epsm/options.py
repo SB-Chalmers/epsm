@@ -11,14 +11,14 @@ _PARTS = {
     "upgrade_window": "window",
     "upgrade_ventilation": "ventilation",
     "install_heat_pump": "heating",
-    "install_pv": "solar panels",
-    "reduce_dhw": "hot water",
+    "install_pv": "solar_panels",
+    "reduce_dhw": "hot_water",
 }
 _ELEMENTS = {
     "EXT_WALL": "wall",
     "TOP_FLOOR": "attic",
     "ROOF": "roof",
-    "BASEMENT_WALL": "basement wall",
+    "BASEMENT_WALL": "basement_wall",
     "GROUND_FLOOR": "floor",
 }
 _COLUMNS = (
@@ -29,7 +29,7 @@ _COLUMNS = (
     "u_value",
     "heat_recovery",
     "has_cost",
-    "option_id",
+    "candidate_id",
 )
 
 
@@ -67,7 +67,7 @@ def _part(candidate):
     if "Internal" in candidate.payload.target_boundaries and (
         candidate.role.value == "GROUND_FLOOR"
     ):
-        return "basement ceiling"
+        return "basement_ceiling"
     return _ELEMENTS[candidate.role.value]
 
 
@@ -83,7 +83,7 @@ def _row(candidate):
         "u_value": None if window is None else window.u_value,
         "heat_recovery": candidate.performance.get("sensible_recovery_effectiveness"),
         "has_cost": "yes" if candidate.cost is not None else "no",
-        "option_id": candidate.candidate_id,
+        "candidate_id": candidate.candidate_id,
     }
 
 
@@ -201,7 +201,7 @@ class RenovationOptions:
                 f"side or heat_recovery to choose one:\n{_lines(found)}"
             )
         own = ""
-        if part in _ELEMENTS.values() or part == "basement ceiling":
+        if part in _ELEMENTS.values() or part == "basement_ceiling":
             own = "\nFor another material or thickness, use options.insulate(...)."
         raise ValueError(
             f"No {part} option matches. These exist:\n{_lines(available)}{own}"
@@ -222,8 +222,8 @@ class RenovationOptions:
         Parameters
         ----------
         part : str
-            ``"wall"``, ``"attic"``, ``"roof"``, ``"basement wall"``, ``"floor"`` or
-            ``"basement ceiling"``.
+            ``"wall"``, ``"attic"``, ``"roof"``, ``"basement_wall"``, ``"floor"`` or
+            ``"basement_ceiling"``.
         layers : epsm_data.Layer or list of Layer
             The added layers from the outside to the inside of the building, made with
             ``material.layer(thickness_mm=...)``.

@@ -288,7 +288,7 @@ A material gets a thickness as a layer, and the layers are added to the wall:
 ```python
 from epsm_data import Material
 
-Material.search("hemp")
+Material.search_boverket("hemp")
 
 hemp = Material.from_boverket("6000000201")
 gypsum = Material.from_boverket("6000000020", conductivity=0.25)
