@@ -33,7 +33,6 @@ import importlib.metadata
 import math
 from copy import deepcopy
 from dataclasses import asdict, dataclass, field
-from datetime import date, timedelta
 from pathlib import Path
 
 from epsm_db.enums import BuildingType
@@ -49,6 +48,7 @@ from ._school_use import (
     SCHOOL_OPTIONS,
     check_school_options,
     school_calendar,
+    spread_weekdays,
     use_notes,
     use_profile,
 )
@@ -459,20 +459,6 @@ def _field(receipt, name, value, state, assumption=None):
     receipt.fields[name].update(model_value=value, model_state=state)
     if assumption:
         receipt.assumptions.append(assumption)
-
-
-def _active_dates(year, count):
-    current = date(year, 1, 1)
-    weekdays = []
-    while current.year == year:
-        if current.weekday() < 5:
-            weekdays.append(current.isoformat())
-        current += timedelta(days=1)
-    if len(weekdays) < count:
-        raise ValueError("Not enough weekdays for the normal-use calendar")
-    return tuple(
-        weekdays[round(i * (len(weekdays) - 1) / (count - 1))] for i in range(count)
-    )
 
 
 # Register purpose details (andamal) and their EPC programme names.
@@ -965,12 +951,25 @@ def _geometry(record, policy, receipt, overrides):
                 raise ValueError(
                     "storey_height_m needs the number of storeys: give storeys"
                 )
-            pitched = False
             height = float(given_height) * n
-            receipt.assumptions.append(
-                f"Component {i}: storey height {given_height:g} m given; {n:g} storeys "
-                "under a flat roof, without an attic"
-            )
+            if pitched and height <= eave + HEIGHT_TOLERANCE_M:
+                receipt.assumptions.append(
+                    f"Component {i}: storey height {given_height:g} m given; {n:g} storeys "
+                    f"fit under the recorded eaves at {eave:.1f} m, so the recorded "
+                    "pitched roof is kept"
+                )
+            else:
+                reason = (
+                    f"above the recorded eaves at {eave:.1f} m"
+                    if pitched
+                    else "and the record has no usable pitched roof"
+                )
+                pitched = False
+                receipt.assumptions.append(
+                    f"Component {i}: storey height {given_height:g} m given; {n:g} storeys "
+                    f"reach {height:.1f} m, {reason}, so they are modelled under a flat "
+                    "roof, without an attic"
+                )
         elif measured_form != "flat" and not pitched:
             receipt.assumptions.append(
                 f"Component {i}: unclear/missing-eave roof completed as compact flat roof at representative height"
@@ -1405,7 +1404,7 @@ def _operation(
             count = profile.values["reference_active_days"]
             calendar = {
                 "calendar_year": year,
-                "active_dates": _active_dates(year, count),
+                "active_dates": spread_weekdays(year, count),
                 "calendar_source": "ubem_v1: assumed evenly distributed weekdays; school summer closure",
             }
             if given_dates is not None:

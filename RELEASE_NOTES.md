@@ -2,6 +2,13 @@
 
 Changes on `dev` since 0.8.0rc1. Physical model inputs are unchanged unless a section says otherwise.
 
+## Courtyard buildings use RC's usual ground model
+
+- **Results of courtyard buildings change with RC.** Buildings with an enclosed courtyard
+  now use the ISO 13370 ground model, so `check()` no longer warns about them. The heating
+  of an example school from 1930 falls from 228 to 177 kWh/m² (EnergyPlus gives 177). An
+  example from 1995 changes by about 1 % (#353).
+
 ## Schools and preschools are used on the right days
 
 - **Results of schools change.** A school in normal use is now closed on public holidays,
@@ -26,7 +33,9 @@ Changes on `dev` since 0.8.0rc1. Physical model inputs are unchanged unless a se
   Results do not change (#340).
 - `portfolio.check()` says when a record model's height is doubtful, such as a sports hall
   modelled only up to its eaves. `storey_height_m` in `from_stock` and its `overrides` sets
-  the height of a record model, under a flat roof. Results do not change without it (#343).
+  the height of a record model. When the storeys fit under the recorded eaves, the recorded
+  pitched roof and its attic are kept; when they reach above them, the model gets a flat
+  roof. Results do not change without it (#343, #360).
 - **Results of some record models change.** A non-residential building whose measured roof
   height is above its recorded ridge uses the measured height, under a flat roof. One
   reported storey stays one storey up to 15 m, as in a sports hall, when the heated area
@@ -39,7 +48,7 @@ Changes on `dev` since 0.8.0rc1. Physical model inputs are unchanged unless a se
   now gives the same results as a complete one, or an error that says how to install
   epsm_rc again. **If you ran studies in an environment that was updated piece by piece,
   run them again.** Results of a complete install do not change (#320).
-- A foundation that RC's ISO 13370 model can't describe, such as one around a courtyard,
+- A foundation that RC's ISO 13370 model can't describe, such as one with a plinth,
   runs with the simplified ground model, and `check()` and the assumptions say so. Those
   buildings used to fail (#331). The guide and examples use RC's defaults instead of the
   simplified ground model (#332).
@@ -56,12 +65,27 @@ Changes on `dev` since 0.8.0rc1. Physical model inputs are unchanged unless a se
   one table of names can serve a part of the stock (#326).
 - `evaluate(workers=...)` in a script without `if __name__ == "__main__":` says what to do
   (#327).
+- The verification page has a carbon check on made-up schools, preschools and an office, with
+  what the results leave out for such buildings (#367).
+- An office made from an archetype no longer needs `epsm_db` for its calendar (#365).
 
 ## Studies of real buildings need less code
 
 A study compared with energy declarations now takes a few lines and no helper code; see
 [docs/portfolio.md](docs/portfolio.md#a-study-of-known-buildings-compared-with-their-energy-declarations).
 
+- `Portfolio.from_stock(stock)` finds SMHI weather from the buildings' location and the
+  year of their energy declarations. `weather=2022` chooses the year, and a file or a
+  `Weather` works as before (#357).
+- `epsm.renovation_options()` lists the catalogue's measures. `.pick("wall",
+  material="stone wool", thickness_mm=100)` returns one for a `RenovationPackage`, and
+  `.insulate("wall", layers)` uses your own materials and thicknesses. A list of options,
+  such as `[[attic, flat_roof]]`, gives each building the first that fits (#358).
+- `evaluate()` shows in a notebook how many buildings are done. `from_stock` logs what
+  each building was built from and what was assumed, and its assumptions say the same.
+  The console leaves out steps repeated for every building; the log file keeps them (#362).
+- `building.view()` shows a building in 3D in a notebook, and `building.plot()` draws a
+  still picture for a paper or a shared notebook (#363).
 - `Portfolio.from_stock(..., use="measured")` and `from_archetypes` run buildings with
   observed use of the existing stock instead of normal use. The default stays
   `"normal"`, and its results do not change (#278).

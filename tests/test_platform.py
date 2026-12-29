@@ -253,6 +253,7 @@ def test_top_level_holds_only_the_agreed_names():
             "Portfolio",
             "RenovationPackage",
             "StagedPackage",
+            "renovation_options",
             "sample",
             "configure_logging",
             "reset_logging",

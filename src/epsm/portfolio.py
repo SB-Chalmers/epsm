@@ -9,6 +9,7 @@ building into every result row.
 
 from __future__ import annotations
 
+import logging
 from collections.abc import Sequence
 from dataclasses import dataclass
 
@@ -23,12 +24,16 @@ from ._school_use import (
     SCHOOL_OPTIONS,
     check_school_options,
     school_calendar,
+    spread_weekdays,
     use_notes,
     use_profile,
 )
+from ._stock_weather import weather_for_records
 from .portfolio_results import Table
 
 __all__ = ["Portfolio", "CheckReport", "building_from_archetype"]
+
+logger = logging.getLogger(__name__)
 
 #: Share of the outer-outline floor area taken as Atemp when no Atemp is known.
 #: The record route reports the same factor (``ModelPolicy.atemp_net_to_gross_area``).
@@ -191,8 +196,7 @@ def _cautions(category, use, applied, purposes, school=None, blend=None):
             "when the building is open and its electricity at night are EPSM assumptions"
         )
     if category == "school" and not (school or {}).get("preschool"):
-        details = [str((p or {}).get("detail") or "").lower() for p in purposes]
-        if any("förskola" in d or "forskola" in d for d in details):
+        if _declared_preschool(purposes):
             cautions.append(
                 "this is a preschool, but it is simulated with the use of a primary or "
                 "secondary school; preschool=True, for this building in overrides=, "
@@ -205,6 +209,22 @@ def _cautions(category, use, applied, purposes, school=None, blend=None):
                 "are no values for universities"
             )
     return tuple(cautions)
+
+
+def _declared_preschool(purposes):
+    """Whether the energy declaration names a preschool among the building's uses."""
+    details = [str((p or {}).get("detail") or "").lower() for p in purposes or ()]
+    return any("förskola" in d or "forskola" in d for d in details)
+
+
+def _kind(category, school, purposes=()):
+    """The building type in words, with the kind of school when it is known."""
+    if category == "school":
+        if (school or {}).get("preschool"):
+            return "preschool"
+        if _declared_preschool(purposes):
+            return "preschool (simulated with the use of a school)"
+    return category.replace("_", "-")
 
 
 def _area_caution(building):
@@ -248,11 +268,9 @@ def _calendar(category, year, active_dates, profile, school):
             normal_use=len(dates) == count,
         )
         return calendar, (f"In use on the {len(dates)} days given",)
-    from .record_assembly import _active_dates
-
     source = f"assumed: {count} weekdays spread evenly over the year"
     calendar.update(
-        active_dates=_active_dates(int(year), count), calendar_source=source
+        active_dates=spread_weekdays(int(year), count), calendar_source=source
     )
     return calendar, (f"Days in use are {source}; active_dates= sets your own",)
 
@@ -308,6 +326,70 @@ def _hide(texts, record, name):
             text = text.replace(f": {part}", "")
         hidden.append(text)
     return tuple(hidden)
+
+
+def _model_summary(kind, year, archetype, state, ventilation, source, *, given=False):
+    """One sentence on the archetype and renovation state a model was built from."""
+    if state is None:
+        condition = "one state only, as built"
+    elif given:
+        condition = f"renovation state {state!r}, chosen by you"
+    else:
+        condition = (
+            f"renovation state {state!r} (as built), assumed because no source says what has "
+            "been renovated"
+        )
+    return (
+        f"Model: {kind}, built {year}, archetype {archetype}, "
+        f"{condition}; ventilation {ventilation} ({source})"
+    )
+
+
+def _record_summary(record, receipt, state, building, school=None):
+    """The same sentence for a record model, from its receipt."""
+    year = receipt.fields["construction_year"]["model_value"]
+    ventilation = receipt.fields["ventilation"]
+    assignment = receipt.identities["archetype_assignment"]
+    if ventilation["model_state"] == "reported_raw_mapping":
+        source = "from the energy declaration"
+    elif receipt.identities["overrides"].get("ventilation"):
+        source = "given"
+    else:
+        source = "assumed, the usual type for its age"
+    if "construction_year" in receipt.identities["overrides"]:
+        year = f"{year} (given by you)"
+    archetype = assignment["archetype_id"]
+    if donor := assignment.get("earlier_build_donor"):
+        archetype += (
+            f" with the walls, roof and windows of {donor['archetype_id']} "
+            "(built before the stricter energy rules of 2012)"
+        )
+    elif "single_family_later_build" in receipt.identities:
+        archetype += (
+            " with its better insulated variant (built under stricter energy rules)"
+        )
+    elif receipt.identities["overrides"].get("component_states"):
+        archetype += " with the component states you gave"
+    purposes = (record.facts or {}).get("purposes")
+    return _model_summary(
+        _kind(record.type.value, school, purposes),
+        year,
+        archetype,
+        None if assignment["era"] == "SE.07" else state or "existing",
+        building.hvac.airflow.topology,
+        source,
+        given=state is not None,
+    )
+
+
+def _log_model(name, summary):
+    """Log what a building was built from, under the name the user sees."""
+    logger.info(
+        "%s: %s",
+        name,
+        summary.removeprefix("Model: "),
+        extra={"epsm_event": "portfolio.building.built"},
+    )
 
 
 def _all_records(stock):
@@ -612,6 +694,17 @@ def building_from_archetype(
             "system; " + "; ".join(report.requirements)
         )
     assumptions.append(_ventilation_assumption(building.hvac.airflow, ventilation))
+    assumptions.insert(
+        0,
+        _model_summary(
+            _kind(category, school),
+            int(construction_year),
+            assignment["archetype_id"],
+            "existing",
+            building.hvac.airflow.topology,
+            "given" if ventilation else "assumed, the usual type for its age",
+        ),
+    )
     building.hvac = building.hvac.with_changes(
         delivery=_delivery(
             heating, building.hvac.airflow.topology, int(construction_year), assumptions
@@ -809,7 +902,8 @@ class Portfolio(Sequence):
             ``active_dates``, and for schools ``preschool``, ``night_setpoint_c``,
             ``closed_setpoint_c`` and ``systems_run``.
         weather : epsm_core.Weather or path
-            Annual weather for every building.
+            Annual weather for every building. It must be given; only ``from_stock``
+            finds the weather itself.
         **defaults
             Values used for every building that does not give its own, such as
             ``heating="district_heat"`` or ``climate_zone="SE.Zone3"``.
@@ -837,7 +931,7 @@ class Portfolio(Sequence):
         cls,
         stock,
         *,
-        weather,
+        weather=None,
         detail="simple",
         use="normal",
         labels=None,
@@ -850,10 +944,17 @@ class Portfolio(Sequence):
         Parameters
         ----------
         stock : epsm_db.Stock or iterable of epsm_db.BuildingRecord
-            A selection such as ``Database.stock(municipality=...)``, or records
-            from ``stock.records()``.
-        weather : epsm_core.Weather or path
-            Annual weather for every building.
+            A selection such as ``Database().stock(municipality=...)``; its
+            records are read for you. A list of records works too, for example
+            when you have picked some out.
+        weather : int, epsm_core.Weather or path, optional
+            Annual weather for every building. Left out, it is found from the
+            records: the place is the centre of the buildings, and the year is the
+            calendar year that covers most of the months measured in their energy
+            declarations. A year such as ``2022`` chooses the year only. Both
+            download SMHI's open data with smhi2epw the first time, which takes some
+            seconds, and send only the centre's coordinates, rounded to about 1 km.
+            A weather file or its path is used as it is.
         detail : {'simple', 'record'}, optional
             ``'simple'`` extrudes each footprint by its storey count and applies
             the Data archetype. ``'record'`` builds the detailed record model
@@ -902,9 +1003,11 @@ class Portfolio(Sequence):
         ------
         ValueError
             No record could become a building, or an option has an unknown value.
+            Also when the weather cannot be found: the buildings lie more than 25 km
+            from their centre, or no energy declaration gives its period.
         TypeError
             An option does not exist for this ``detail``. Both errors list the
-            choices, and are raised before any record is read.
+            choices. Unknown options are found before any record is read.
 
         Notes
         -----
@@ -923,12 +1026,9 @@ class Portfolio(Sequence):
             return cls._from_record_models(
                 stock, weather, defaults, use, names, members, own
             )
-        from epsm_core import Weather
-
-        if not isinstance(weather, Weather):
-            weather = Weather.from_epw(weather)
-        defaults.setdefault("calendar_year", weather.climate.calendar_year)
         records = _all_records(stock)
+        weather, weather_note = weather_for_records(records, weather)
+        defaults.setdefault("calendar_year", weather.climate.calendar_year)
         built, skipped, seen = [], [], set()
         for record in records:
             identifier = str(getattr(record, "building_id", "record"))
@@ -992,12 +1092,20 @@ class Portfolio(Sequence):
                 skipped.append({"building": name, "reason": reason})
                 continue
             building._source_record = _source_summary(record, identifier)
+            kind = _kind(category, options, facts.get("purposes"))
+            summary = f"Model: {kind}, built" + more[0].partition(", built")[2]
+            if "construction_year" in given:
+                summary = summary.replace(
+                    f"built {year}", f"built {year} (given by you)"
+                )
             building._assumptions = _hide(
                 (
                     f"Geometry: footprint of record {identifier} extruded by "
                     f"{storeys} storeys",
+                    summary,
                     *notes,
-                    *more,
+                    *([weather_note] if weather_note else []),
+                    *more[1:],
                 ),
                 record,
                 name,
@@ -1010,6 +1118,7 @@ class Portfolio(Sequence):
                 options,
             )
             built.append(building)
+            _log_model(name, building.assumptions[1])
         _check_names_used(names, seen)
         _check_names_used(members, seen, "groups")
         _check_names_used(own, seen, "overrides")
@@ -1026,13 +1135,10 @@ class Portfolio(Sequence):
     @classmethod
     def _from_record_models(cls, stock, weather, overrides, use, names, members, own):
         """Detailed record models as authoring buildings, one per usable record."""
-        from epsm_core import Weather
-
         from .record_assembly import EPSMBuilding, ModelAssemblyError, ModelPolicy
 
-        if not isinstance(weather, Weather):
-            weather = Weather.from_epw(weather)
         records = _all_records(stock)
+        weather, weather_note = weather_for_records(records, weather)
         policy = ModelPolicy(operating_standard=USES[use])
         built, skipped, seen = [], [], set()
         for record in records:
@@ -1073,11 +1179,16 @@ class Portfolio(Sequence):
                 receipt.identities["archetype_assignment"]["era"],
                 school,
             )
+            summary = _record_summary(
+                record, receipt, school.get("renovation_state"), building, school
+            )
             building._assumptions = _hide(
                 (
                     f"Geometry and systems: record model of {identifier} "
                     "(epsm.record_assembly, policy ubem_v1)",
+                    summary,
                     *notes,
+                    *([weather_note] if weather_note else []),
                     *_given_note(own.get(identifier)),
                     *receipt.assumptions,
                     *receipt.quality,
@@ -1095,6 +1206,7 @@ class Portfolio(Sequence):
                 _height_cautions(receipt),
             )
             built.append(building)
+            _log_model(name, building.assumptions[1])
         _check_names_used(names, seen)
         _check_names_used(members, seen, "groups")
         _check_names_used(own, seen, "overrides")
@@ -1185,6 +1297,7 @@ class Portfolio(Sequence):
         engine_options=None,
         renovations=None,
         assessment=None,
+        progress=None,
     ):
         """Run energy, climate impact and cost for every building and package.
 
@@ -1249,6 +1362,9 @@ class Portfolio(Sequence):
             Further ``epsm_lca.AssessmentSettings`` choices for advanced use,
             such as ``{"material_modules": ("A1A3", "A4", "A5.1")}`` or extra
             ``material_factors``. They override the defaults set here.
+        progress : bool, optional
+            Show how many buildings are done. On by default in a notebook, and off in
+            a script.
 
         Returns
         -------
@@ -1293,6 +1409,7 @@ class Portfolio(Sequence):
             assumptions=self.assumptions,
             skipped=self.skipped,
             groups=self.groups,
+            progress=progress,
         )
 
     def __repr__(self):

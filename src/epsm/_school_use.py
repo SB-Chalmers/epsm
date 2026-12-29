@@ -11,6 +11,25 @@ SCHOOL_OPTIONS = ("preschool", "night_setpoint_c", "closed_setpoint_c", "systems
 SYSTEMS_RUN = ("school_days", "weekdays")
 
 
+def spread_weekdays(year, count):
+    """``count`` weekdays spread evenly over ``year``, as ISO dates.
+
+    The calendar of an office, which has no holidays of its own. It lives here so
+    that the archetype route needs no database package.
+    """
+    current = date(year, 1, 1)
+    weekdays = []
+    while current.year == year:
+        if current.weekday() < 5:
+            weekdays.append(current.isoformat())
+        current += timedelta(days=1)
+    if len(weekdays) < count:
+        raise ValueError("Not enough weekdays for the normal-use calendar")
+    return tuple(
+        weekdays[round(i * (len(weekdays) - 1) / (count - 1))] for i in range(count)
+    )
+
+
 def _setpoints(options):
     return {
         name: options[name]
