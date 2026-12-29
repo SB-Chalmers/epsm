@@ -104,9 +104,13 @@ def test_every_column_matches_the_independent_recomputation(
         directory=tmp_path,
     )
     reported = results.to_dataframe()
-    assert set(reported["status"]) == {"complete"}
+    # A row is incomplete when a measure has no price (the roof board on a flat roof,
+    # epsm_data#225). Its carbon is whole, and that is what this test is about.
+    assert set(reported["status"]) <= {"complete", "incomplete"}
+    for column in ("coverage_carbon_a1_a5", "coverage_carbon_b4", "coverage_carbon_b6"):
+        assert set(reported[column]) == {"covered"}, column
     sources = lca_ledger.Sources()
-    compared = staged = 0
+    compared = staged = priced = 0
     for final, settings, cost_settings, energy in handed_over:
         case = lca_ledger.case_from(final, settings, cost_settings, energy, scenario)
         years = [None, *case["stage_years"]]
@@ -126,8 +130,13 @@ def test_every_column_matches_the_independent_recomputation(
                     if name == "saving" and not step:
                         continue
                     assert row[column] == pytest.approx(mine[name], rel=1e-9, abs=1e-6)
+                unpriced = "Cost:" in str(row["missing"])
                 for name in COST:
+                    if unpriced and math.isnan(row[name]):
+                        # No total is reported when a measure has no price.
+                        continue
                     assert row[name] == pytest.approx(mine[name], rel=1e-9, abs=1e-6)
+                priced += bool(step) and not unpriced
                 if step:
                     theirs = row["carbon_payback_years"]
                     if mine["carbon_payback_years"] is None:
@@ -140,6 +149,7 @@ def test_every_column_matches_the_independent_recomputation(
             staged += step == 2
     assert compared >= 3 * len(sample.buildings)
     assert staged, "no staged pathway reached its second step"
+    assert priced >= len(sample.buildings), "too few renovated rows have a whole cost"
 
 
 def test_boverket_transport_and_waste_values_follow_from_its_own_data():

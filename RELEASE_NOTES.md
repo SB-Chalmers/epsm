@@ -65,6 +65,8 @@ Changes on `dev` since 0.8.0rc1. Physical model inputs are unchanged unless a se
   one table of names can serve a part of the stock (#326).
 - `evaluate(workers=...)` in a script without `if __name__ == "__main__":` says what to do
   (#327).
+- The verification page has a carbon check on made-up schools, preschools and an office, with
+  what the results leave out for such buildings (#367).
 
 ## Studies of real buildings need less code
 

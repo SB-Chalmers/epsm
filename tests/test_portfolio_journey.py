@@ -244,11 +244,16 @@ def test_staged_energy_carbon_uses_each_state_from_its_year(results):
     assert stage_2["carbon_b6_kgco2e"] == pytest.approx(expected, rel=1e-6)
 
 
-def test_measure_that_does_not_fit_is_marked_not_applicable_and_skipped(results):
+def test_roof_step_fits_a_flat_roof_or_is_marked_not_applicable(results):
     envelope = results.filter(building="block", package="Envelope")[0]
-    assert any(
+    skipped = any(
         note.startswith("insulate_roof.attic_loose_glass_wool_200")
         for note in envelope["not_applicable"]
+    )
+    # The block has a flat roof: the roof board goes on it (epsm_data#225). A Data
+    # release from before that fix skips the step and says so.
+    assert skipped != (
+        "insulate_roof.roof_stone_wool_board_150" in envelope["measures"]
     )
     assert "insulate_wall.stone_wool_100" in envelope["measures"]
     assert "seal_envelope.renovated_joints" in envelope["measures"]
