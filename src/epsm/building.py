@@ -204,7 +204,7 @@ class Building(CoreBuilding):
             ) from error
         return scene_widget(self.scene(), height=height)
 
-    def plot(self, *, azimuth=215, elevation=30, ax=None):
+    def plot(self, *, azimuth=215, elevation=30, ax=None, legend=None):
         """Draw a still picture of the building, for a paper or a shared notebook.
 
         Parameters
@@ -215,7 +215,11 @@ class Building(CoreBuilding):
         elevation : float, optional
             Height of the view above the horizon, in degrees. 90 is straight down.
         ax : matplotlib.axes.Axes, optional
-            Draw into this axis.
+            Draw into this ordinary axis, one without ``projection="3d"``, with the
+            building's name as its title. ``ax.set_title("")`` removes the title.
+        legend : bool, optional
+            Show what the colours mean. A picture on its own has a legend, and one
+            drawn into ``ax`` has none, so that a row of buildings doesn't repeat it.
 
         Returns
         -------
@@ -237,10 +241,23 @@ class Building(CoreBuilding):
 
         scene = self.scene()
         if ax is not None:
-            draw(scene, azimuth=azimuth, elevation=elevation, ax=ax)
+            draw(
+                scene,
+                azimuth=azimuth,
+                elevation=elevation,
+                ax=ax,
+                title=self.identifier,
+                legend=bool(legend),
+            )
             return ax.figure
         figure, ax = pyplot.subplots(figsize=(6, 4), layout="constrained")
-        draw(scene, azimuth=azimuth, elevation=elevation, ax=ax)
+        draw(
+            scene,
+            azimuth=azimuth,
+            elevation=elevation,
+            ax=ax,
+            legend=legend is not False,
+        )
         # A notebook shows the returned figure; left open, it would be shown twice.
         pyplot.close(figure)
         return figure

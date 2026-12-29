@@ -21,7 +21,16 @@ _ELEMENTS = {
     "BASEMENT_WALL": "basement wall",
     "GROUND_FLOOR": "floor",
 }
-_COLUMNS = ("part", "name", "side", "insulation_mm", "u_value", "has_cost", "option_id")
+_COLUMNS = (
+    "part",
+    "name",
+    "side",
+    "insulation_mm",
+    "u_value",
+    "heat_recovery",
+    "has_cost",
+    "option_id",
+)
 
 
 def renovation_options(renovations=None):
@@ -72,9 +81,14 @@ def _row(candidate):
         "side": {"exterior": "outside", "interior": "inside"}.get(side),
         "insulation_mm": None if thickness is None else round(thickness * 1000),
         "u_value": None if window is None else window.u_value,
+        "heat_recovery": candidate.performance.get("sensible_recovery_effectiveness"),
         "has_cost": "yes" if candidate.cost is not None else "no",
         "option_id": candidate.candidate_id,
     }
+
+
+def _near(value, wanted):
+    return wanted is None or (value is not None and abs(value - wanted) <= 0.005)
 
 
 def _words(text):
@@ -118,7 +132,16 @@ class RenovationOptions:
         """
         return _table(self._of(part))
 
-    def pick(self, part, *, material=None, thickness_mm=None, u_value=None, side=None):
+    def pick(
+        self,
+        part,
+        *,
+        material=None,
+        thickness_mm=None,
+        u_value=None,
+        side=None,
+        heat_recovery=None,
+    ):
         """Pick one option for a ``RenovationPackage``.
 
         Parameters
@@ -127,13 +150,16 @@ class RenovationOptions:
             One of ``options.parts``, such as ``"wall"``, ``"attic"`` or ``"window"``.
         material : str, optional
             Words from the option's name, such as ``"stone wool"`` or ``"cellulose"``.
-            For a system, words such as ``"FTX 0.80"``.
+            For a system, words such as ``"exhaust"``.
         thickness_mm : float, optional
             Thickness of the added insulation.
         u_value : float, optional
             U-value of the new window, in W/(m² K).
         side : {'outside', 'inside'}, optional
             Side of the wall that is insulated.
+        heat_recovery : float, optional
+            Share of the heat in the exhaust air that new ventilation recovers, such
+            as ``0.80``.
 
         Returns
         -------
@@ -147,6 +173,10 @@ class RenovationOptions:
         """
         if side not in (None, "outside", "inside"):
             raise ValueError(f"side is 'outside' or 'inside', not {side!r}")
+        if heat_recovery is not None and not 0 < heat_recovery <= 1:
+            raise ValueError(
+                f"heat_recovery is a share such as 0.80, not {heat_recovery!r}"
+            )
         available = self._of(part)
         found = []
         for candidate in available:
@@ -156,9 +186,9 @@ class RenovationOptions:
                 continue
             if thickness_mm is not None and row["insulation_mm"] != thickness_mm:
                 continue
-            if u_value is not None and (
-                row["u_value"] is None or abs(row["u_value"] - u_value) > 0.005
-            ):
+            if not _near(row["u_value"], u_value):
+                continue
+            if not _near(row["heat_recovery"], heat_recovery):
                 continue
             if side is not None and row["side"] != side:
                 continue
@@ -167,8 +197,8 @@ class RenovationOptions:
             return found[0]
         if found:
             raise ValueError(
-                f"{len(found)} options match; add material, thickness_mm, u_value or "
-                f"side to choose one:\n{_lines(found)}"
+                f"{len(found)} options match; add material, thickness_mm, u_value, "
+                f"side or heat_recovery to choose one:\n{_lines(found)}"
             )
         own = ""
         if part in _ELEMENTS.values() or part == "basement ceiling":
@@ -245,10 +275,22 @@ class RenovationOptions:
         )
 
 
+class _OptionTable(Table):
+    """U-values and heat recovery differ in the second decimal, so show both."""
+
+    def _cells(self):
+        cells = super()._cells()
+        for line, row in zip(cells, self, strict=True):
+            for index, column in enumerate(self.columns):
+                if column in ("u_value", "heat_recovery") and row[column] is not None:
+                    line[index] = f"{row[column]:.2f}"
+        return cells
+
+
 def _table(candidates):
     rows = [_row(candidate) for candidate in candidates]
     columns = [c for c in _COLUMNS if any(row[c] is not None for row in rows)]
-    return Table(rows, columns)
+    return _OptionTable(rows, columns)
 
 
 def _lines(candidates):
@@ -260,6 +302,8 @@ def _lines(candidates):
             details.append(f"{row['insulation_mm']} mm insulation")
         if row["u_value"] is not None:
             details.append(f"U {row['u_value']:g}")
+        if row["heat_recovery"] is not None:
+            details.append(f"heat recovery {row['heat_recovery']:.2f}")
         lines.append(
             f"- {row['name']}" + (f" ({', '.join(details)})" if details else "")
         )

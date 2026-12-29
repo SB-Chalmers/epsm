@@ -195,8 +195,7 @@ def _cautions(category, use, applied, purposes, school=None, blend=None):
             "when the building is open and its electricity at night are EPSM assumptions"
         )
     if category == "school" and not (school or {}).get("preschool"):
-        details = [str((p or {}).get("detail") or "").lower() for p in purposes]
-        if any("förskola" in d or "forskola" in d for d in details):
+        if _declared_preschool(purposes):
             cautions.append(
                 "this is a preschool, but it is simulated with the use of a primary or "
                 "secondary school; preschool=True, for this building in overrides=, "
@@ -209,6 +208,22 @@ def _cautions(category, use, applied, purposes, school=None, blend=None):
                 "are no values for universities"
             )
     return tuple(cautions)
+
+
+def _declared_preschool(purposes):
+    """Whether the energy declaration names a preschool among the building's uses."""
+    details = [str((p or {}).get("detail") or "").lower() for p in purposes or ()]
+    return any("förskola" in d or "forskola" in d for d in details)
+
+
+def _kind(category, school, purposes=()):
+    """The building type in words, with the kind of school when it is known."""
+    if category == "school":
+        if (school or {}).get("preschool"):
+            return "preschool"
+        if _declared_preschool(purposes):
+            return "preschool (simulated with the use of a school)"
+    return category.replace("_", "-")
 
 
 def _area_caution(building):
@@ -314,9 +329,7 @@ def _hide(texts, record, name):
     return tuple(hidden)
 
 
-def _model_summary(
-    category, year, archetype, state, ventilation, source, *, given=False
-):
+def _model_summary(kind, year, archetype, state, ventilation, source, *, given=False):
     """One sentence on the archetype and renovation state a model was built from."""
     if state is None:
         condition = "one state only, as built"
@@ -328,12 +341,12 @@ def _model_summary(
             "been renovated"
         )
     return (
-        f"Model: {category.replace('_', '-')}, built {year}, archetype {archetype}, "
+        f"Model: {kind}, built {year}, archetype {archetype}, "
         f"{condition}; ventilation {ventilation} ({source})"
     )
 
 
-def _record_summary(record, receipt, state, building):
+def _record_summary(record, receipt, state, building, school=None):
     """The same sentence for a record model, from its receipt."""
     year = receipt.fields["construction_year"]["model_value"]
     ventilation = receipt.fields["ventilation"]
@@ -346,10 +359,23 @@ def _record_summary(record, receipt, state, building):
         source = "assumed, the usual type for its age"
     if "construction_year" in receipt.identities["overrides"]:
         year = f"{year} (given by you)"
+    archetype = assignment["archetype_id"]
+    if donor := assignment.get("earlier_build_donor"):
+        archetype += (
+            f" with the walls, roof and windows of {donor['archetype_id']} "
+            "(built before the stricter energy rules of 2012)"
+        )
+    elif "single_family_later_build" in receipt.identities:
+        archetype += (
+            " with its better insulated variant (built under stricter energy rules)"
+        )
+    elif receipt.identities["overrides"].get("component_states"):
+        archetype += " with the component states you gave"
+    purposes = (record.facts or {}).get("purposes")
     return _model_summary(
-        record.type.value,
+        _kind(record.type.value, school, purposes),
         year,
-        assignment["archetype_id"],
+        archetype,
         None if assignment["era"] == "SE.07" else state or "existing",
         building.hvac.airflow.topology,
         source,
@@ -672,7 +698,7 @@ def building_from_archetype(
     assumptions.insert(
         0,
         _model_summary(
-            category,
+            _kind(category, school),
             int(construction_year),
             assignment["archetype_id"],
             "existing",
@@ -1066,13 +1092,17 @@ class Portfolio(Sequence):
                 skipped.append({"building": name, "reason": reason})
                 continue
             building._source_record = _source_summary(record, identifier)
+            kind = _kind(category, options, facts.get("purposes"))
+            summary = f"Model: {kind}, built" + more[0].partition(", built")[2]
+            if "construction_year" in given:
+                summary = summary.replace(
+                    f"built {year}", f"built {year} (given by you)"
+                )
             building._assumptions = _hide(
                 (
                     f"Geometry: footprint of record {identifier} extruded by "
                     f"{storeys} storeys",
-                    more[0].replace(f"built {year}", f"built {year} (given by you)")
-                    if "construction_year" in given
-                    else more[0],
+                    summary,
                     *notes,
                     *([weather_note] if weather_note else []),
                     *more[1:],
@@ -1150,7 +1180,7 @@ class Portfolio(Sequence):
                 school,
             )
             summary = _record_summary(
-                record, receipt, school.get("renovation_state"), building
+                record, receipt, school.get("renovation_state"), building, school
             )
             building._assumptions = _hide(
                 (

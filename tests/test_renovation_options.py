@@ -65,7 +65,10 @@ def test_pick_by_material_thickness_side_and_u_value(options):
     assert inside.candidate_id == "insulate_wall.interior_stone_wool_70"
     assert options.pick("window", u_value=0.90).candidate_id == "replace_window.u_0_90"
     assert options.pick("attic", material="wood fibre").candidate_id.endswith("300")
-    assert "ftx_080" in options.pick("ventilation", material="FTX 0.80").candidate_id
+    ventilation = options.pick("ventilation", heat_recovery=0.80)
+    assert ventilation.candidate_id == "upgrade_ventilation.ftx_080"
+    assert "0.75" in repr(options.table("ventilation"))
+    assert "1.22" in repr(options.table("window"))
 
 
 def test_several_matches_or_none_list_the_options(options):
@@ -82,6 +85,33 @@ def test_several_matches_or_none_list_the_options(options):
 def test_a_picked_option_equals_its_id(options):
     picked = RenovationPackage("Windows", options.pick("window", u_value=0.90))
     assert picked == RenovationPackage("Windows", ["replace_window.u_0_90"])
+
+
+def test_picked_options_as_alternatives(options, sample, materials):
+    attic = options.pick("attic", material="stone wool")
+    flat = options.pick("roof", thickness_mm=250)
+    package = RenovationPackage("Roof", [[flat, attic.candidate_id]])
+    assert package.measures == ((flat.candidate_id, attic.candidate_id),)
+    with pytest.raises(ValueError, match="Repeated alternative"):
+        RenovationPackage("Roof", [[flat, flat.candidate_id]])
+    with pytest.raises(ValueError, match=r"\[attic, roof\]"):
+        RenovationPackage("Roof", [[flat, 3]])
+    with pytest.raises(ValueError, match="share such as 0.80"):
+        options.pick("ventilation", heat_recovery=80)
+
+    # Your own option joins the catalogue from inside a list too.
+    hemp = materials.from_boverket(HEMP).layer(thickness_mm=60)
+    walls = options.insulate("wall", hemp, service_life_years=40)
+    package = RenovationPackage("Walls", [[walls, "insulate_wall.stone_wool_100"]])
+    renovations = options_catalogue()
+    applied = package.apply(sample["a"], renovations=renovations).applied
+    assert walls.candidate_id in str(applied)
+
+
+def options_catalogue():
+    from epsm.evaluate import _catalogues
+
+    return _catalogues()[1]
 
 
 def test_own_hemp_lining_from_material_to_result(options, sample, materials, tmp_path):
@@ -178,6 +208,47 @@ def test_still_picture_shows_what_faces_the_viewer(sample):
     figure, ax = pyplot.subplots()
     assert building.plot(azimuth=180, elevation=0, ax=ax) is figure
     assert len(ax.patches) == 4
+    # A row of buildings: each has its name, and the legend only where asked for.
+    assert ax.get_title() == "a" and ax.get_legend() is None
+    building.plot(ax=ax, legend=True)
+    assert ax.get_legend() is not None
+    pyplot.close(figure)
+    solid = pyplot.figure().add_subplot(projection="3d")
+    with pytest.raises(ValueError, match="ordinary axis"):
+        building.plot(ax=solid)
+    pyplot.close("all")
+
+
+def test_roof_pieces_are_drawn_without_lines_between_them():
+    pytest.importorskip("matplotlib")
+    from matplotlib import pyplot
+
+    from epsm._picture import draw
+
+    def piece(name, *corners):
+        return dict(
+            id=name,
+            kind="surface",
+            parent=None,
+            boundary="Outdoors",
+            normal=[0.0, 0.0, 1.0],
+            vertices=[[x, y, 3.0] for x, y in corners],
+        )
+
+    # A square in two triangles has four edges, and no diagonal.
+    scene = {
+        "objects": [
+            piece("one", (0, 0), (10, 0), (10, 10)),
+            piece("two", (0, 0), (10, 10), (0, 10)),
+        ]
+    }
+    figure, ax = pyplot.subplots()
+    draw(scene, azimuth=180, elevation=90, ax=ax)
+    length = 0
+    for line in ax.lines:
+        x, y = line.get_data()
+        length += sum(((x[1:] - x[:-1]) ** 2 + (y[1:] - y[:-1]) ** 2) ** 0.5)
+    assert length == pytest.approx(40, abs=0.1)
     pyplot.close(figure)
 
 
@@ -202,6 +273,34 @@ def test_log_says_what_each_building_was_built_from(detail, caplog, sample):
     assert "mf_se02" in line and "'existing' (as built), assumed" in line
     assert "ventilation FTX (given)" in line and "id-1" not in line
     assert any(text.startswith("Model: ") for text in built.assumptions["House A"])
+
+
+@pytest.mark.parametrize("detail", ["simple", "record"])
+def test_log_names_preschools_and_every_archetype(detail, sample):
+    pytest.importorskip("epsm_db")
+    from dataclasses import replace
+
+    from test_record_building import _record
+
+    record = _record("school", 2008, storeys=1)
+
+    def summary(purposes, **options):
+        facts = {**record.facts, "purposes": purposes}
+        built = Portfolio.from_stock(
+            [replace(record, facts=facts)],
+            weather=sample.weather,
+            detail=detail,
+            **options,
+        )
+        (notes,) = built.assumptions.values()
+        return next(text for text in notes if text.startswith("Model: "))
+
+    assert summary([], preschool=True).startswith("Model: preschool, built 2008")
+    declared = summary([{"detail": "Förskola", "share": 1}])
+    assert "preschool (simulated with the use of a school)" in declared
+    assert summary([]).startswith("Model: school, built 2008")
+    if detail == "record":
+        assert "se06" in declared and "windows of" in declared and "se05" in declared
 
 
 def test_chosen_renovation_state_is_not_called_assumed(sample):

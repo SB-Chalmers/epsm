@@ -25,11 +25,15 @@ def _step(entry):
     if isinstance(entry, str):
         entry = (entry,)
     if isinstance(entry, (tuple, list)):
-        alternatives = tuple(entry)
+        alternatives = tuple(getattr(item, "candidate_id", item) for item in entry)
         if not alternatives or any(
             not isinstance(item, str) or not item.strip() for item in alternatives
         ):
-            raise ValueError("A measure is a catalogue ID or a list of alternative IDs")
+            raise ValueError(
+                "A measure is a catalogue ID or an option from "
+                "epsm.renovation_options(), or a list of alternative IDs or options, "
+                "such as [attic, roof]"
+            )
         if len(set(alternatives)) != len(alternatives):
             raise ValueError(f"Repeated alternative in {list(alternatives)}")
         return alternatives
@@ -41,6 +45,14 @@ def _step(entry):
         "A measure is a catalogue ID, a list of alternative IDs, a catalogue "
         f"candidate or an authored measure, not {type(entry).__name__}"
     )
+
+
+def _candidates(measures):
+    """The options given as objects, also those inside a list of alternatives."""
+    for entry in measures:
+        for item in entry if isinstance(entry, (tuple, list)) else (entry,):
+            if hasattr(item, "candidate_id"):
+                yield item
 
 
 def _label(step):
@@ -88,11 +100,11 @@ class RenovationPackage:
 
         - a candidate ID from the Data renovation catalogue, such as
           ``"insulate_wall.stone_wool_100"``;
-        - a list of alternative candidate IDs, preferred first, for measures
-          that depend on the building (attic insulation, or roof boards on a
-          compact roof);
         - an option from ``epsm.renovation_options()``, picked from the catalogue or
           made from your own layers;
+        - a list of alternative IDs or options, preferred first, for measures
+          that depend on the building, such as ``[attic, roof]`` for attic
+          insulation, or roof boards on a flat roof;
         - an authored ``epsm_data.RenovationMeasure``.
     description : str, optional
         One sentence on what the package does.
@@ -140,7 +152,7 @@ class RenovationPackage:
         object.__setattr__(
             self,
             "candidates",
-            tuple(entry for entry in measures if hasattr(entry, "candidate_id")),
+            tuple(_candidates(measures)),
         )
 
     @classmethod

@@ -15,6 +15,7 @@ COLOURS = {
     "Window": "#4d7ea8",
     "Floor": "#b8b8b8",
 }
+LINE = "#4a4a4a"
 
 
 def _camera(azimuth, elevation):
@@ -44,9 +45,36 @@ def _shade(colour, brightness):
     return tuple(min(1.0, value * brightness) for value in (red, green, blue))
 
 
-def draw(scene, *, azimuth, elevation, ax):
+def _plane(item):
+    """Roof faces with the same key are pieces of one flat or sloping roof."""
+    normal = tuple(round(value, 3) for value in item["normal"])
+    return (*normal, round(_dot(item["normal"], item["vertices"][0]), 2))
+
+
+def _roof_outlines(items, project):
+    """The outline of each roof plane, without the lines between its pieces."""
+    from shapely import Polygon, union_all
+
+    planes = {}
+    for item in items:
+        if _part(item) == "Roof":
+            planes.setdefault(_plane(item), []).append(Polygon(project(item)))
+    return {
+        plane: union_all(pieces, grid_size=1e-4).boundary.buffer(1e-3)
+        for plane, pieces in planes.items()
+    }
+
+
+def draw(scene, *, azimuth, elevation, ax, title=None, legend=True):
     """Draw the outside of ``scene`` into a matplotlib axis."""
     from matplotlib.patches import Patch, Polygon
+    from shapely import LinearRing, get_coordinates, get_parts
+
+    if ax.name == "3d":
+        raise ValueError(
+            "plot() draws a flat picture, so give it an ordinary axis, without "
+            "projection='3d'; azimuth= and elevation= turn the building"
+        )
 
     viewer, right, up = _camera(azimuth, elevation)
     outside = {
@@ -63,29 +91,46 @@ def draw(scene, *, azimuth, elevation, ax):
         corners = wall["vertices"]
         depth = sum(_dot(corner, viewer) for corner in corners) / len(corners)
         visible.append((depth, item["kind"] == "opening", item["id"], item))
+
+    def project(item):
+        return [(_dot(p, right), _dot(p, up)) for p in item["vertices"]]
+
+    outlines = _roof_outlines([item for *_, item in visible], project)
     parts = []
     for _, is_window, _, item in sorted(visible, key=lambda entry: entry[:3]):
         part = _part(item)
         parts.append(part)
         # Light from the upper left of the viewer tells the walls apart.
         light = _dot(item["normal"], [v - 0.5 * r for v, r in zip(viewer, right)])
+        face = _shade(COLOURS[part], 0.78 + 0.22 * max(0.0, min(1.0, light)))
+        corners = project(item)
+        # One order for faces and lines, so a nearer wall covers a roof's outline.
+        order = 1 + len(parts) / 1000
         ax.add_patch(
             Polygon(
-                [(_dot(p, right), _dot(p, up)) for p in item["vertices"]],
-                facecolor=_shade(
-                    COLOURS[part], 0.78 + 0.22 * max(0.0, min(1.0, light))
-                ),
-                edgecolor="#4a4a4a",
+                corners,
+                facecolor=face,
+                edgecolor=face if part == "Roof" else LINE,
                 linewidth=0.4 if is_window else 0.7,
                 joinstyle="round",
+                zorder=order,
             )
         )
+        if part == "Roof":
+            edges = LinearRing(corners).intersection(outlines[_plane(item)])
+            for edge in get_parts(edges):
+                x, y = get_coordinates(edge).T
+                ax.plot(x, y, color=LINE, linewidth=0.7, zorder=order)
     ax.autoscale_view()
     ax.set_aspect("equal")
     ax.set_axis_off()
+    if title:
+        ax.set_title(title)
+    if not legend:
+        return
     ax.legend(
         handles=[
-            Patch(facecolor=COLOURS[part], edgecolor="#4a4a4a", label=part)
+            Patch(facecolor=COLOURS[part], edgecolor=LINE, label=part)
             for part in COLOURS
             if part in parts
         ],

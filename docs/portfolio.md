@@ -263,8 +263,19 @@ windows = options.pick("window", u_value=0.90)
 package = epsm.RenovationPackage("Walls and windows", [walls, windows])
 ```
 
-When several options match, or none, `pick` lists them so that you can be more
+`options.pick("ventilation", heat_recovery=0.80)` picks new ventilation by the share of
+heat it recovers. When several options match, or none, `pick` lists them so that you can be more
 specific. `has_cost` in the table says whether the catalogue has a price.
+
+Pitched and flat roofs need different measures. Put both in a list, and each building
+gets the first one that fits:
+
+```python
+attic = options.pick("attic", material="stone wool", thickness_mm=300)
+flat_roof = options.pick("roof", thickness_mm=250)
+
+package = epsm.RenovationPackage("Roof", [[attic, flat_roof]])
+```
 
 ### Your own material and thickness
 
@@ -323,7 +334,16 @@ In the 3D view, click a surface to see its area and construction. It needs
 `pip install "epsm_viewer[notebook]"`. A notebook exported to HTML shows it only with an
 internet connection, because Jupyter loads its widget script from the web. Use `.plot()`
 for files you share. `plot(azimuth=45)` looks from the north-east, and
-`.plot().savefig("house.png", dpi=300)` saves the picture.
+`.plot().savefig("house.png", dpi=300)` saves the picture. To show several buildings side
+by side, give each one an axis; the building's name becomes the title:
+
+```python
+from matplotlib import pyplot
+
+figure, axes = pyplot.subplots(1, 2)
+portfolio["House A"].plot(ax=axes[0])
+portfolio["House B"].plot(ax=axes[1], legend=True)
+```
 
 A shape can show which building it is, so clear the output before you share a notebook
 whose buildings are private.
