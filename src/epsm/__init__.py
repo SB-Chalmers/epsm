@@ -13,6 +13,7 @@ First steps::
 
 Printing any of these objects names the next step. The ready-made packages are
 ``"envelope"``, ``"windows_ftx"``, ``"deep"`` and ``"heat_pump"``.
+``epsm.renovation_options()`` lists the measures to build your own from.
 ``epsm.StagedPackage`` applies packages in given years. RC is the default engine
 everywhere and is installed with epsm; ``engine="energyplus"`` needs EnergyPlus
 24.2 on this machine.
@@ -27,6 +28,7 @@ from importlib.metadata import version as _package_version
 
 from .building import Building
 from .logging import configure_logging, reset_logging
+from .options import renovation_options
 from .packages import RenovationPackage, StagedPackage
 from .portfolio import Portfolio
 from .sample import sample
@@ -46,6 +48,7 @@ __all__ = [
     "Portfolio",
     "RenovationPackage",
     "StagedPackage",
+    "renovation_options",
     "sample",
     "configure_logging",
     "reset_logging",

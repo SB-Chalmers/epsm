@@ -18,6 +18,7 @@
 | Window production carbon and window payback | Swedish product declarations and two Swedish studies | Inside the range of 14 declarations, 18 % above their mean; simple payback 26 to 28 years against 30 in the Umeå case |
 | Material factors | A published house renovation with embodied carbon per measure | Within a factor of 1.7, higher for windows and lower for roof insulation and the heat pump |
 | End of life, biogenic carbon, module D | A hand calculation on the sample house | Equal |
+| Schools, preschools and an office | The same recomputation, a hand calculation and CO2data's defaults for ventilation equipment | Arithmetic equal. Roof insulation was never applied to flat roofs (epsm_data#225). Ventilation equipment is a half to a third of the Finnish default |
 | The facade insulation inventory | Its own price and service-life source | A gap: the render was missing. Fixed in Data |
 
 ## The recomputation
@@ -283,6 +284,145 @@ only. [How far can I trust this?](trust.md) states this.
   the envelope of a new building, not a renovation.
 - Halawi (2024), degree project, KTH: a calculator for a district in Kista built
   on factors from other literature, with no case inventory of its own.
+
+## Schools and offices
+
+The sample buildings are homes. The same check was repeated on five made-up
+buildings from Data's archetypes, built with `Portfolio.from_archetypes` on the
+sample's Gothenburg weather and district heat: a one-storey school from 1965
+(1,400 m²), a two-storey school from 1990 (2,112 m²), preschools from 1975 and
+2005 (598 m² each) and a four-storey office from 1972 (2,376 m²). Each got wall
+insulation, roof insulation, new windows, FTX ventilation and a heat pump on
+their own, and the `envelope`, `windows_ftx` and `deep` packages, over 2027 to
+2076. The runs include two fixes that were open when this was written: Core's
+airflow fix (epsm_core#248) and Data's roof-board fix (epsm_data#225). Without the second,
+no roof insulation is applied to a flat-roofed archetype building, and the
+`envelope` and `deep` packages run without their roof step.
+
+The separate recomputation gives the same carbon in every row, to the last
+digit a float can hold. So the arithmetic holds for these buildings too. What
+follows is about the quantities and the rules.
+
+### The 1965 school by hand
+
+The school is 70 by 22.7 m with one storey of 3.6 m, a quarter of the facade
+is window, and its ventilation is exhaust only at 3 l/s per m².
+
+| Measure | Quantity | Carbon to install (A1 to A5) | Per unit |
+| --- | --- | --- | --- |
+| Walls, 100 mm stone wool and render | 501 m² wall, 8 and 36 kg/m² | 11,900 kg CO2e | 24 kg CO2e per m² wall |
+| Roof, 150 mm stone wool board | 1,591 m² roof, 19.5 kg/m² | 54,600 | 34 per m² roof |
+| Windows, U 0.90 | 167 m² | 16,300 | 98 per m² window |
+| Ventilation, new FTX system | 15 units of 280 kg, 1,440 kg of ducts, 94 terminals | 21,100 | 15 per m² floor |
+| Heat pump, air to water | 208 kW | 53,800 | 258 per kW |
+
+The energy follows from the same numbers. The exhaust fans use
+4,200 l/s × 0.6 W per l/s × 2,200 hours = 5,545 kWh a year and the FTX fans
+4,200 × 1.5 × 2,200 = 13,862 kWh, which is what the rows say. Operating carbon
+of the baseline is 254,712 kWh of district heat × 0.056 plus 5,545 kWh of
+electricity × 0.037, times 50 years: 723,450 kg CO2e.
+
+The heat pump is sized for the whole design heat load, 149 W per m² here,
+because the school ventilates at 3 l/s per m² without heat recovery. It is
+replaced after 20 and 40 years, so three units are counted.
+
+### Ventilation equipment against a Finnish default
+
+CO2data, the Finnish national database, gives default values for building
+services per m² of heated area. They come from Granlund's study of real Finnish
+projects (report *Building service R01.03*), take the highest of five cases and
+include a 20 % margin. They describe new buildings.
+
+| | Air handling units | | Whole ventilation system | |
+| --- | --- | --- | --- | --- |
+| | kg per m² | kg CO2e per m² | kg per m² | kg CO2e per m² |
+| CO2data, schools and daycare | 5.5 | 23 | 13.0 | 45 |
+| EPSM, the 1965 school | 3.0 | 11 | 4.1 | 15 |
+| CO2data, offices | 2.8 | 12 | 8.1 | 28 |
+| EPSM, the 1972 office | 1.3 | 5 | units only | |
+
+EPSM installs one 280 kg unit for every 300 l/s, a size meant for homes, and
+its ducts follow a layout for homes. For schools and offices its ventilation
+equipment is therefore about a half to a third of the Finnish default. In these
+examples that does not move the ranking, because the heat a new system saves is
+ten times its carbon, but it understates what the measure costs. CO2data
+replaces units after 20 years and ducts after 50. EPSM replaces the whole
+measure, ducts included, after 25. Sizing units for schools and offices is
+epsm_data#229. EPSM's figures here include transport and site waste, and
+CO2data's are production only.
+
+### A new unit for an old one costs no carbon
+
+Where a building already has FTX, the new unit's carbon equals the carbon of
+the replacement the old unit was about to need, and the two cancel. The 1990
+school shows it: the new units add 22,900 kg CO2e, and the replacements over
+the period fall by the same amount, from two sets to one. The same rule holds
+for windows and heat generators. It is the rule described under
+[Carbon payback now counts replacements](#carbon-payback-now-counts-replacements),
+and each row's `assumptions` say that existing parts are taken as replaced on
+schedule since construction.
+
+Two things follow that a reader of a ranking should know.
+
+- The result depends on the construction year. Windows last 40 years. In the
+  1990 school the old windows are due in 2030, so new windows in 2027 avoid one
+  replacement and pay back in 3 years. In the 1965 school they are taken as
+  replaced in 2005 and due in 2045, nothing is avoided, and the same windows
+  pay back in 18 years. A school a few years older or younger can land on
+  the other side.
+- Walls and roofs get no such credit, because the structure is never replaced
+  in the baseline. Facade insulation is itself replaced after 40 years, inside
+  the 50 years, so it is counted twice. Roof insulation lasts 50 years and is
+  counted once.
+
+### How the ranking moves
+
+Carbon saved over 50 years, in tonnes of CO2e, under three sets of rules:
+EPSM's defaults (Boverket's factors held constant), Energimyndigheten's
+scenario *Lokal miljöhänsyn*, where the factors for district heat and
+electricity fall by about 65 and 40 % by the end of the period, and the
+defaults without any replacements.
+
+| | Constant factors | Falling factors | No replacements |
+| --- | --- | --- | --- |
+| **School from 1965** | | | |
+| Walls | 11 | −6 | 24 |
+| Roof | 22 | −16 | 22 |
+| Windows | 5 | −6 | 5 |
+| Ventilation | 233 | 97 | 249 |
+| Heat pump | 355 | 70 | 463 |
+| Envelope | 40 | −27 | 52 |
+| Windows and FTX | 240 | 92 | 256 |
+| Deep renovation | 245 | 13 | 282 |
+| **School from 1990** | | | |
+| Walls | −3 | −22 | 19 |
+| Roof | −15 | −28 | −15 |
+| Windows | 59 | 30 | 30 |
+| Ventilation | 116 | 60 | 93 |
+| Heat pump | 213 | 37 | 285 |
+| Envelope | 42 | −20 | 35 |
+| Windows and FTX | 175 | 90 | 123 |
+| Deep renovation | 120 | −18 | 104 |
+
+In all five buildings the heat pump saves most with constant factors, and
+ventilation, alone or with windows, saves most or second most with falling
+factors. Insulation saves little carbon with constant factors and costs more
+than it saves with falling ones, because district heat is already low in
+carbon. That ventilation and the heat pump come before the envelope holds under
+all three sets of rules. The order between the heat pump and ventilation, and
+whether the envelope is worth its carbon at all, depends on the factors.
+
+### What these results leave out
+
+- Hot water, and electricity for lighting and equipment. The energy in a row is
+  space heating and fans (`energy_boundary`). They are the same before and
+  after a renovation, so savings are not affected, but the totals are not a
+  building's whole operating carbon.
+- Carbon stored in bio-based materials. Boverket's factors leave it out, so
+  wood fibre and stone wool are compared on fossil carbon alone, and nothing is
+  released at the end of life either. `epsm_lca.assess_biogenic` reports what
+  is stored, on its own.
+- Refrigerant in the heat pump, and maintenance.
 
 ## What the check found
 
