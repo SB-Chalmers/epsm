@@ -65,6 +65,7 @@ Changes on `dev` since 0.8.0rc1. Physical model inputs are unchanged unless a se
   one table of names can serve a part of the stock (#326).
 - `evaluate(workers=...)` in a script without `if __name__ == "__main__":` says what to do
   (#327).
+- An office made from an archetype no longer needs `epsm_db` for its calendar (#365).
 
 ## Studies of real buildings need less code
 

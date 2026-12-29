@@ -23,6 +23,7 @@ from ._school_use import (
     SCHOOL_OPTIONS,
     check_school_options,
     school_calendar,
+    spread_weekdays,
     use_notes,
     use_profile,
 )
@@ -248,11 +249,9 @@ def _calendar(category, year, active_dates, profile, school):
             normal_use=len(dates) == count,
         )
         return calendar, (f"In use on the {len(dates)} days given",)
-    from .record_assembly import _active_dates
-
     source = f"assumed: {count} weekdays spread evenly over the year"
     calendar.update(
-        active_dates=_active_dates(int(year), count), calendar_source=source
+        active_dates=spread_weekdays(int(year), count), calendar_source=source
     )
     return calendar, (f"Days in use are {source}; active_dates= sets your own",)
 
