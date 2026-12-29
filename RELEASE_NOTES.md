@@ -65,6 +65,10 @@ Changes on `dev` since 0.8.0rc1. Physical model inputs are unchanged unless a se
   one table of names can serve a part of the stock (#326).
 - `evaluate(workers=...)` in a script without `if __name__ == "__main__":` says what to do
   (#327).
+- A measure without a public example price is priced from Data's cost model when its kind
+  of work has a fitted factor: roof boards, interior and basement insulation and the brick
+  facing. Rows with them now have a whole cost, and their assumptions say so. The basement
+  floor with screed stays unpriced (#370).
 
 ## Studies of real buildings need less code
 

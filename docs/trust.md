@@ -199,6 +199,7 @@ from other checks:
 | Airtightness reached by window and wall work at no extra product or cost | Page | Sealing measure's impact and cost |
 | Removal of an old heat generator or ventilation unit priced from assumed hours | Row | Removal labour cost |
 | Window frames give no solar gain | Page | Solar gain through windows |
+| Measures without a public example price (roof boards, interior and basement insulation, brick facing) priced from Data's cost model, where the kind of work has a fitted factor | Row | Investment and replacement cost of those measures. The roof boards' factor is the one fitted on exterior insulation, and a new roof membrane is not in the price |
 | Hot water heated by the space-heating system in the energy class | Class `assumptions` | The energy performance number and possibly the class |
 
 A value you can pass yourself (ventilation, Atemp, heating, factors, prices,

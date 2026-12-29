@@ -1432,3 +1432,35 @@ def test_groups_given_once_serve_every_table(street, results, weather):
         Portfolio.from_stock(
             _declared_records()[:1], weather=weather, groups={"id-9": "North"}
         )
+
+
+def test_measure_without_example_price_is_priced_from_the_cost_model(weather, tmp_path):
+    """A roof board has no example price; Data's fitted cost model gives one (#370)."""
+    office = dict(
+        footprint=box(0, 0, 45, 15),
+        category="office",
+        construction_year=1972,
+        storeys=4,
+        storey_height_m=3.3,
+    )
+    pytest.importorskip("epsm_db")  # an archetype office needs it until #365
+    portfolio = Portfolio.from_archetypes([office], weather=weather)
+    board = "insulate_roof.roof_stone_wool_board_150"
+    floor = "insulate_basement.floor_eps_45_screed_50"
+    rows = portfolio.evaluate(
+        [RenovationPackage("Roof", [board]), RenovationPackage("Floor", [floor])],
+        directory=tmp_path,
+    ).rows
+    roof = next(row for row in rows if row["package"] == "Roof")
+    assert roof["status"] == "complete" and roof["investment"] > 0
+    assert any(
+        note.startswith(f"{board} is priced from Data's cost model")
+        and "roof membrane is not included" in note
+        for note in roof["assumptions"]
+    )
+    baseline = next(row for row in rows if row["package"] == "Baseline")
+    assert not any(board in note for note in baseline["assumptions"])
+    # The floor's kind of work has no fitted factor, so it stays unpriced and says so.
+    ground = next(row for row in rows if row["package"] == "Floor")
+    assert ground["status"] == "incomplete" and ground["investment"] is None
+    assert any(f"no cost estimate for {floor}" in gap for gap in ground["missing"])
