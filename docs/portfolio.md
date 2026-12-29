@@ -36,7 +36,7 @@ A single building works the same way: `building.check()` and
 | --- | --- | --- |
 | Buildings you authored | `Portfolio(buildings, weather=...)` | `epsm.Building` objects |
 | Footprints and archetypes | `Portfolio.from_archetypes(items, weather=...)` | Per building: footprint, category, construction year and storeys |
-| Database records | `Portfolio.from_stock(records, weather=...)` | `Database.stock(...).records()` from epsm_db |
+| Database stock | `Portfolio.from_stock(stock, weather=...)` | `stock = Database().stock(...)` from epsm_db |
 | Sample dataset | `epsm.sample()` | Nothing |
 
 `from_archetypes` and `from_stock` extrude each footprint by its storey count
@@ -47,7 +47,16 @@ floor area when not given, the storey height, the archetype's window share, the
 heating supply and the fan power. A record without a construction year, storey
 count or usable footprint is left out and listed in `portfolio.skipped`.
 
-`from_stock(records, weather=..., detail="record")` builds the detailed record
+`from_stock` reads the records from the stock itself. A record holds what the Database
+knows about one building. Read records yourself only to look at them or to pick some out;
+`from_stock` also takes a list of them:
+
+```python
+records = [record for record in stock if record.storeys == 3]
+portfolio = epsm.Portfolio.from_stock(records, weather="site-2022.epw")
+```
+
+`from_stock(stock, weather=..., detail="record")` builds the detailed record
 model instead: measured roofs, basements and attics, EPC Atemp, ventilation,
 heating carrier and programme shares, as described under
 [the record route](guide.md#buildings-from-database-records-record-route). It
