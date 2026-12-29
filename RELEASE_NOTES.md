@@ -68,6 +68,10 @@ Changes on `dev` since 0.8.0rc1. Physical model inputs are unchanged unless a se
 - The `envelope` and `deep` packages now include their roof step on flat roofs (Data's fix,
   epsm_data#225). Their results change on the sample and on every flat-roofed building; the
   verification, portfolio and trust pages give the new figures (#374).
+- Results say when a package ran without one of its measures because it did not fit the
+  building. `repr(results)` counts such rows, every table names them under its rows,
+  `results.measures_left_out` lists them and `evaluate()` logs a warning. Before, only the
+  `not_applicable` column showed it, and the row was still `complete` (#369).
 - The verification page has a carbon check on made-up schools, preschools and an office, with
   what the results leave out for such buildings (#367).
 - An office made from an archetype no longer needs `epsm_db` for its calendar (#365).
