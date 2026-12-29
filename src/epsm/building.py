@@ -174,6 +174,77 @@ class Building(CoreBuilding):
 
         return Portfolio([self], weather=weather).evaluate(packages, **options)
 
+    def view(self, *, height=500):
+        """Show the building in 3D in a notebook.
+
+        Drag to turn it, scroll to zoom and click a surface to see its area and
+        construction. Needs ``pip install "epsm_viewer[notebook]"``.
+
+        Parameters
+        ----------
+        height : int, optional
+            Height in pixels, from 200 to 4000.
+
+        Returns
+        -------
+        anywidget.AnyWidget
+            The view; as the last line of a cell it is displayed. It can also colour
+            the zones by a result, see epsm_viewer's documentation.
+
+        Notes
+        -----
+        The shape of a building can show which building it is. Clear the output
+        before you share a notebook whose buildings are private.
+        """
+        try:
+            from epsm_viewer import scene_widget
+        except ImportError as error:
+            raise ImportError(
+                'The 3D view needs: pip install "epsm_viewer[notebook]"'
+            ) from error
+        return scene_widget(self.scene(), height=height)
+
+    def plot(self, *, azimuth=215, elevation=30, ax=None):
+        """Draw a still picture of the building, for a paper or a shared notebook.
+
+        Parameters
+        ----------
+        azimuth : float, optional
+            Compass direction you look from, in degrees: 0 is north, 90 east and 180
+            south. 215 looks from the south-west.
+        elevation : float, optional
+            Height of the view above the horizon, in degrees. 90 is straight down.
+        ax : matplotlib.axes.Axes, optional
+            Draw into this axis.
+
+        Returns
+        -------
+        matplotlib.figure.Figure
+            The figure. ``figure.savefig("building.png", dpi=300)`` saves it.
+
+        Notes
+        -----
+        The picture shows the model: its walls, roof and window share. Neighbours are
+        left out. The shape of a building can show which building it is.
+        """
+        try:
+            from matplotlib import pyplot
+        except ImportError as error:
+            raise ImportError(
+                "plot() needs matplotlib: pip install 'epsm[examples]'"
+            ) from error
+        from ._picture import draw
+
+        scene = self.scene()
+        if ax is not None:
+            draw(scene, azimuth=azimuth, elevation=elevation, ax=ax)
+            return ax.figure
+        figure, ax = pyplot.subplots(figsize=(6, 4), layout="constrained")
+        draw(scene, azimuth=azimuth, elevation=elevation, ax=ax)
+        # A notebook shows the returned figure; left open, it would be shown twice.
+        pyplot.close(figure)
+        return figure
+
     def compare(self, record=None):
         """Compare like-unit model properties with preserved source evidence."""
         from .records import compare_record

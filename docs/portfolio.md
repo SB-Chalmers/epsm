@@ -251,14 +251,51 @@ Schools differ in this, so ask the owner when you can.
 `evaluate(["envelope", "deep"])` takes ready-made packages by name.
 `RenovationPackage.standard(id)` gives one of the ready-made packages from the
 Data renovation catalogue: `envelope`, `windows_ftx`, `deep` and `heat_pump`.
-Build your own from catalogue measure IDs:
+Build your own by picking from the list of options:
 
 ```python
-package = epsm.RenovationPackage("Walls and windows", [
-    "insulate_wall.stone_wool_100",
-    "replace_window.u_0_90",
-])
+options = epsm.renovation_options()
+options.table("wall")                    # or options.table() for all of them
+
+walls = options.pick("wall", material="stone wool", thickness_mm=100)
+windows = options.pick("window", u_value=0.90)
+
+package = epsm.RenovationPackage("Walls and windows", [walls, windows])
 ```
+
+When several options match, or none, `pick` lists them so that you can be more
+specific. `has_cost` in the table says whether the catalogue has a price.
+
+### Your own material and thickness
+
+A material gets a thickness as a layer, and the layers are added to the wall:
+
+```python
+from epsm_data import Material
+
+Material.search("hemp")
+
+hemp = Material.from_boverket("6000000201")
+gypsum = Material.from_boverket("6000000020", conductivity=0.25)
+
+lining = [
+    hemp.layer(thickness_mm=120),
+    gypsum.layer(thickness_mm=13),
+]
+walls = options.insulate("wall", lining, side="inside", service_life_years=40)
+
+package = epsm.RenovationPackage("Hemp walls", [walls])
+```
+
+List the layers from the outside to the inside of the building. Boverket gives the
+climate impact, the density and, for most insulation, the conductivity.
+[Your own material](https://github.com/SB-Chalmers/epsm_data/blob/main/docs/authoring.md#your-own-material-layer-and-renovation)
+says what is assumed and which parts you can insulate. Without `service_life_years`
+the climate total is missing, and without `cost` the investment is missing.
+
+### Measure IDs
+
+A package also takes catalogue IDs, such as `"insulate_wall.stone_wool_100"`.
 
 A list in place of one ID gives alternatives; the first that fits the building
 is used. An unknown ID is refused before anything runs, with the closest known
@@ -275,7 +312,32 @@ Your own measures are not priced, so their investment and global cost stay incom
 calendar years. Each stage gets its own row. Its energy counts from that year,
 and its materials and investment are dated to that year.
 
+## Look at a building
+
+```python
+portfolio["House A"].view()    # 3D in a notebook: drag to turn, scroll to zoom
+portfolio["House A"].plot()    # a still picture, for a paper or a shared notebook
+```
+
+In the 3D view, click a surface to see its area and construction. It needs
+`pip install "epsm_viewer[notebook]"`. A notebook exported to HTML shows it only with an
+internet connection, because Jupyter loads its widget script from the web. Use `.plot()`
+for files you share. `plot(azimuth=45)` looks from the north-east, and
+`.plot().savefig("house.png", dpi=300)` saves the picture.
+
+A shape can show which building it is, so clear the output before you share a notebook
+whose buildings are private.
+
 ## Evaluate
+
+In a notebook, `evaluate()` shows how many buildings are done. `progress=False` turns
+that off.
+
+`epsm.configure_logging()` at the top of a notebook shows a log. `from_stock` then writes
+one line per building with its type, construction year, archetype, renovation state and
+ventilation, and says what was assumed. The same sentence comes first among the choices in
+`portfolio.assumptions`. The renovation state is `existing`, as built, unless you choose
+another, because the records don't say what has been renovated.
 
 `evaluate()` runs the baseline once per building, then each package and stage,
 and assesses climate impact and cost over the period.

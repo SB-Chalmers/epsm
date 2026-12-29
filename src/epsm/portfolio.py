@@ -9,6 +9,7 @@ building into every result row.
 
 from __future__ import annotations
 
+import logging
 from collections.abc import Sequence
 from dataclasses import dataclass
 
@@ -30,6 +31,8 @@ from ._stock_weather import weather_for_records
 from .portfolio_results import Table
 
 __all__ = ["Portfolio", "CheckReport", "building_from_archetype"]
+
+logger = logging.getLogger(__name__)
 
 #: Share of the outer-outline floor area taken as Atemp when no Atemp is known.
 #: The record route reports the same factor (``ModelPolicy.atemp_net_to_gross_area``).
@@ -309,6 +312,59 @@ def _hide(texts, record, name):
             text = text.replace(f": {part}", "")
         hidden.append(text)
     return tuple(hidden)
+
+
+def _model_summary(
+    category, year, archetype, state, ventilation, source, *, given=False
+):
+    """One sentence on the archetype and renovation state a model was built from."""
+    if state is None:
+        condition = "one state only, as built"
+    elif given:
+        condition = f"renovation state {state!r}, chosen by you"
+    else:
+        condition = (
+            f"renovation state {state!r} (as built), assumed because no source says what has "
+            "been renovated"
+        )
+    return (
+        f"Model: {category.replace('_', '-')}, built {year}, archetype {archetype}, "
+        f"{condition}; ventilation {ventilation} ({source})"
+    )
+
+
+def _record_summary(record, receipt, state, building):
+    """The same sentence for a record model, from its receipt."""
+    year = receipt.fields["construction_year"]["model_value"]
+    ventilation = receipt.fields["ventilation"]
+    assignment = receipt.identities["archetype_assignment"]
+    if ventilation["model_state"] == "reported_raw_mapping":
+        source = "from the energy declaration"
+    elif receipt.identities["overrides"].get("ventilation"):
+        source = "given"
+    else:
+        source = "assumed, the usual type for its age"
+    if "construction_year" in receipt.identities["overrides"]:
+        year = f"{year} (given by you)"
+    return _model_summary(
+        record.type.value,
+        year,
+        assignment["archetype_id"],
+        None if assignment["era"] == "SE.07" else state or "existing",
+        building.hvac.airflow.topology,
+        source,
+        given=state is not None,
+    )
+
+
+def _log_model(name, summary):
+    """Log what a building was built from, under the name the user sees."""
+    logger.info(
+        "%s: %s",
+        name,
+        summary.removeprefix("Model: "),
+        extra={"epsm_event": "portfolio.building.built"},
+    )
 
 
 def _all_records(stock):
@@ -613,6 +669,17 @@ def building_from_archetype(
             "system; " + "; ".join(report.requirements)
         )
     assumptions.append(_ventilation_assumption(building.hvac.airflow, ventilation))
+    assumptions.insert(
+        0,
+        _model_summary(
+            category,
+            int(construction_year),
+            assignment["archetype_id"],
+            "existing",
+            building.hvac.airflow.topology,
+            "given" if ventilation else "assumed, the usual type for its age",
+        ),
+    )
     building.hvac = building.hvac.with_changes(
         delivery=_delivery(
             heating, building.hvac.airflow.topology, int(construction_year), assumptions
@@ -1003,9 +1070,12 @@ class Portfolio(Sequence):
                 (
                     f"Geometry: footprint of record {identifier} extruded by "
                     f"{storeys} storeys",
+                    more[0].replace(f"built {year}", f"built {year} (given by you)")
+                    if "construction_year" in given
+                    else more[0],
                     *notes,
                     *([weather_note] if weather_note else []),
-                    *more,
+                    *more[1:],
                 ),
                 record,
                 name,
@@ -1018,6 +1088,7 @@ class Portfolio(Sequence):
                 options,
             )
             built.append(building)
+            _log_model(name, building.assumptions[1])
         _check_names_used(names, seen)
         _check_names_used(members, seen, "groups")
         _check_names_used(own, seen, "overrides")
@@ -1078,10 +1149,14 @@ class Portfolio(Sequence):
                 receipt.identities["archetype_assignment"]["era"],
                 school,
             )
+            summary = _record_summary(
+                record, receipt, school.get("renovation_state"), building
+            )
             building._assumptions = _hide(
                 (
                     f"Geometry and systems: record model of {identifier} "
                     "(epsm.record_assembly, policy ubem_v1)",
+                    summary,
                     *notes,
                     *([weather_note] if weather_note else []),
                     *_given_note(own.get(identifier)),
@@ -1101,6 +1176,7 @@ class Portfolio(Sequence):
                 _height_cautions(receipt),
             )
             built.append(building)
+            _log_model(name, building.assumptions[1])
         _check_names_used(names, seen)
         _check_names_used(members, seen, "groups")
         _check_names_used(own, seen, "overrides")
@@ -1191,6 +1267,7 @@ class Portfolio(Sequence):
         engine_options=None,
         renovations=None,
         assessment=None,
+        progress=None,
     ):
         """Run energy, climate impact and cost for every building and package.
 
@@ -1255,6 +1332,9 @@ class Portfolio(Sequence):
             Further ``epsm_lca.AssessmentSettings`` choices for advanced use,
             such as ``{"material_modules": ("A1A3", "A4", "A5.1")}`` or extra
             ``material_factors``. They override the defaults set here.
+        progress : bool, optional
+            Show how many buildings are done. On by default in a notebook, and off in
+            a script.
 
         Returns
         -------
@@ -1299,6 +1379,7 @@ class Portfolio(Sequence):
             assumptions=self.assumptions,
             skipped=self.skipped,
             groups=self.groups,
+            progress=progress,
         )
 
     def __repr__(self):
