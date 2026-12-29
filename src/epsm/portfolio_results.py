@@ -1060,9 +1060,51 @@ class PortfolioResults(Sequence):
             for name, text in self.limits.items()
             if view in ("all", "trust") or view in LIMITS[name][1]
         ]
-        if not shown:
+        limits = ("", f"Known limits (see {_LIMITS_SOURCE}):", *shown) if shown else ()
+        return (*self._skipped_notes(), *limits)
+
+    @property
+    def measures_left_out(self):
+        """Measures a package left out because they did not fit the building.
+
+        One entry per building, package and measure, with the reason. Such a row
+        can still be ``complete``: it describes the package without that measure,
+        so compare packages across buildings with this in mind.
+
+        Examples
+        --------
+        >>> PortfolioResults([]).measures_left_out
+        ()
+        """
+        found = {}
+        for row in self._rows:
+            if row["status"] == "not applicable":
+                continue
+            for reason in row.get("not_applicable", ()):
+                found[(row["building"], row["package"], reason)] = None
+        return tuple(found)
+
+    def _skipped_notes(self, most=8):
+        """Lines under a table that name the measures left out of a package."""
+        skipped = self.measures_left_out
+        if not skipped:
             return ()
-        return ("", f"Known limits (see {_LIMITS_SOURCE}):", *shown)
+        by_reason = {}
+        for building, package, reason in skipped:
+            by_reason.setdefault((package, reason), []).append(building)
+        lines = []
+        for (package, reason), buildings in by_reason.items():
+            names = ", ".join(dict.fromkeys(buildings))
+            lines.append(f"  {package}, on {names}: {reason}.")
+        more = len(lines) - most
+        if more > 0:
+            lines = [*lines[:most], f"  ... and {more} more; see .measures_left_out."]
+        return (
+            "",
+            "Measures left out because they do not fit the building (the rest of the "
+            "package was applied):",
+            *lines,
+        )
 
     def to_dataframe(self):
         """Return every column as a pandas DataFrame, one row per result row.
@@ -1458,6 +1500,10 @@ class PortfolioResults(Sequence):
             return "PortfolioResults(0 rows; evaluate a Portfolio to fill it)"
         incomplete = sum(row["status"] != "complete" for row in self._rows)
         state = f", {incomplete} not complete" if incomplete else ""
+        left_out = self.measures_left_out
+        if left_out:
+            rows = len({(building, package) for building, package, _ in left_out})
+            state += f", {rows} with a measure left out (see .measures_left_out)"
         if self.limits:
             state += f", known limits: {', '.join(self.limits)}"
         hint = "try .table('trust')" if incomplete else "try .plot('carbon')"
