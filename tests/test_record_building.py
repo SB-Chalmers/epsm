@@ -163,3 +163,35 @@ def test_record_model_with_exhaust_fans_reports_complete_delivered_energy(
     delivered = evaluation.energy.delivered_by_carrier
     assert delivered["district_heat"] > 0 and delivered["electricity"] > 0
     assert evaluation.annual_energy() is not None
+
+
+def _roof_with(weather, **given):
+    record = _record("single_family", 1975, pitched=True, storeys=2)
+    portfolio = epsm.Portfolio.from_stock(
+        [record],
+        weather=weather,
+        detail="record",
+        overrides={record.building_id: given},
+    )
+    (building,) = portfolio
+    return building.geometry, " ".join(portfolio.assumptions[record.building_id])
+
+
+@pytest.mark.parametrize(
+    "given", [{"storey_height_m": 3.0}, {"storeys": 2, "storey_height_m": 2.8}]
+)
+def test_a_given_storey_height_under_the_eaves_keeps_the_pitched_roof(weather, given):
+    geometry, assumptions = _roof_with(weather, **given)
+    assert geometry.parts[0].roof.shape == "gable"
+    assert geometry.parts[0].roof.topology == "cold_attic"
+    assert geometry.parts[0].storey_elevations_m[-1] == pytest.approx(
+        2 * given["storey_height_m"]
+    )
+    assert "recorded pitched roof is kept" in assumptions
+
+
+def test_a_given_storey_height_above_the_eaves_gives_a_flat_roof(weather):
+    geometry, assumptions = _roof_with(weather, storey_height_m=4.0)
+    assert geometry.parts[0].roof.shape == "flat"
+    assert geometry.parts[0].storey_elevations_m[-1] == pytest.approx(8.0)
+    assert "above the recorded eaves at 6.0 m" in assumptions

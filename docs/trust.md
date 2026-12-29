@@ -178,7 +178,7 @@ from other checks:
 | Assumption | Shown in | Effect |
 | --- | --- | --- |
 | Constructions of the archetype's existing state; no renovations since construction | Row | A building renovated since it was built uses less than its archetype; the catalogue's cohort checks give the spread ([validation](validation.md#buildings-the-archetype-catalogue)) |
-| RC instead of EnergyPlus | Row (engine and policies) | Within 1 % before renovation, up to 7 % lower after ([Engines](#engines)) |
+| RC instead of EnergyPlus | Row (engine and policies) | Homes: within 1 % before renovation, up to 7 % lower after. Schools: a wider spread, lower on well-insulated ones ([Engines](#engines)) |
 | One-year EnergyPlus run with Kiva ground | Limit `one-year Kiva ground` | EnergyPlus heating 0 to 7 % high, 3 % on average |
 | Existing equipment counted from the construction year and replaced on schedule | Row | B4 carbon and replacement cost of the baseline and of every package |
 | Service lives with no public table: ventilation units, sealing, PV, basement insulation | Page | How often B4 replacements happen within the period |
@@ -214,6 +214,13 @@ delivered energy is within 1 % of EnergyPlus before renovation. After
 renovation RC comes out up to 7 % lower, most after envelope insulation on the
 multifamily blocks. Both engines rank the packages in the same order. To see
 the difference for your buildings, run both and compare.
+
+These figures come from homes. For schools the spread between the engines is
+wider, and it grows the better insulated the building is, mostly once heat
+recovery is added. On a well-insulated school RC can come out well below
+EnergyPlus, so use RC to compare and screen packages and confirm the final
+choice with EnergyPlus (`engine="energyplus"`). The cause is being studied in
+[epsm_rc#228](https://github.com/SB-Chalmers/epsm_rc/issues/228).
 
 EnergyPlus here means version 24.2.0 in its official re-release (tag v24.2.0a,
 build 94a887817b), which fixes two bugs in the original 24.2.0. Every EPSM

@@ -47,7 +47,7 @@ load reference area must be supplied or explicitly selected through a preset.
 `engine="energyplus"`. Without `settings=`, RC uses the same default `RCSettings`
 as `evaluate()`: the ISO 52016-1 hourly model, sensible-only heat recovery without
 a supply-temperature limit, and ISO 13370 ground. RC's ISO 13370 model can't describe
-some foundations, such as one around a courtyard. Those buildings run with a simplified
+some foundations, such as a basement under several building parts. Those buildings run with a simplified
 ground model, the conductance multiplier, and both `portfolio.check()` and the building's
 assumptions say so. Don't choose `ground_policy="conductance_multiplier"` yourself for
 other buildings: it can be far off for a large slab or a heated basement. The settings are
