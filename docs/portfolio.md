@@ -172,7 +172,10 @@ them. These buildings can be simulated, but the results may mislead:
   roof, a tall storey was split into several, or the recorded storeys and heated area
   disagree. A sports hall that is open to its roof
   is a typical case. Give what you know:
-  `overrides={building_id: {"storeys": 1, "storey_height_m": 7.5}}`.
+  `overrides={building_id: {"storeys": 1, "storey_height_m": 7.5}}`. If the storeys
+  fit under the recorded eaves, the recorded pitched roof and its attic are kept. If
+  they reach above the eaves, as in a hall open to its roof, the model gets a flat roof
+  at the given height. The assumptions say which.
 - EPSM has no profile for a part of the building, such as a sports hall that the energy
   declaration lists as a bath, a shop or a restaurant. A generic weekday use stands in
   there, and options for schools don't change it.

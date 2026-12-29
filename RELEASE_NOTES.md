@@ -26,7 +26,9 @@ Changes on `dev` since 0.8.0rc1. Physical model inputs are unchanged unless a se
   Results do not change (#340).
 - `portfolio.check()` says when a record model's height is doubtful, such as a sports hall
   modelled only up to its eaves. `storey_height_m` in `from_stock` and its `overrides` sets
-  the height of a record model, under a flat roof. Results do not change without it (#343).
+  the height of a record model. When the storeys fit under the recorded eaves, the recorded
+  pitched roof and its attic are kept; when they reach above them, the model gets a flat
+  roof. Results do not change without it (#343, #360).
 - **Results of some record models change.** A non-residential building whose measured roof
   height is above its recorded ridge uses the measured height, under a flat roof. One
   reported storey stays one storey up to 15 m, as in a sports hall, when the heated area
