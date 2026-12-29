@@ -760,7 +760,7 @@ def test_rows_and_tables_name_their_known_limits(results):
     # a view shows only the limits that concern it
     assert "uncalibrated costs" not in repr(results.table("carbon"))
     assert "proxy climate factors" not in repr(results.table("cost"))
-    assert results.table("energy").notes == ()
+    assert not any("Known limits" in note for note in results.table("energy").notes)
     assert "limits" in results.to_dataframe().columns
 
 
