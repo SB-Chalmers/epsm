@@ -244,11 +244,16 @@ def test_staged_energy_carbon_uses_each_state_from_its_year(results):
     assert stage_2["carbon_b6_kgco2e"] == pytest.approx(expected, rel=1e-6)
 
 
-def test_measure_that_does_not_fit_is_marked_not_applicable_and_skipped(results):
+def test_roof_step_fits_a_flat_roof_or_is_marked_not_applicable(results):
     envelope = results.filter(building="block", package="Envelope")[0]
-    assert any(
+    skipped = any(
         note.startswith("insulate_roof.attic_loose_glass_wool_200")
         for note in envelope["not_applicable"]
+    )
+    # The block has a flat roof: the roof board goes on it (epsm_data#225). A Data
+    # release from before that fix skips the step and says so.
+    assert skipped != (
+        "insulate_roof.roof_stone_wool_board_150" in envelope["measures"]
     )
     assert "insulate_wall.stone_wool_100" in envelope["measures"]
     assert "seal_envelope.renovated_joints" in envelope["measures"]
@@ -1436,6 +1441,14 @@ def test_groups_given_once_serve_every_table(street, results, weather):
 
 def test_measure_without_example_price_is_priced_from_the_cost_model(weather, tmp_path):
     """A roof board has no example price; Data's fitted cost model gives one (#370)."""
+def test_archetype_office_needs_no_database_package(weather, monkeypatch):
+    """An office's calendar is spread weekdays, which epsm_db has no part in (#365)."""
+    import sys
+
+    for name in [n for n in sys.modules if n.split(".")[0] == "epsm_db"]:
+        monkeypatch.delitem(sys.modules, name)
+    monkeypatch.delitem(sys.modules, "epsm.record_assembly", raising=False)
+    monkeypatch.setitem(sys.modules, "epsm_db", None)
     office = dict(
         footprint=box(0, 0, 45, 15),
         category="office",
@@ -1464,3 +1477,8 @@ def test_measure_without_example_price_is_priced_from_the_cost_model(weather, tm
     ground = next(row for row in rows if row["package"] == "Floor")
     assert ground["status"] == "incomplete" and ground["investment"] is None
     assert any(f"no cost estimate for {floor}" in gap for gap in ground["missing"])
+    portfolio = Portfolio.from_archetypes([office], weather=weather)
+    notes = portfolio.assumptions["building-1"]
+    assert any("225 weekdays spread evenly" in note for note in notes)
+    fraction = portfolio["building-1"].operation.occupancy_fraction.annual_values
+    assert sum(any(fraction[24 * n : 24 * n + 24]) for n in range(365)) == 225

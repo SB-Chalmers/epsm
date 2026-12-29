@@ -36,7 +36,7 @@ A single building works the same way: `building.check()` and
 | --- | --- | --- |
 | Buildings you authored | `Portfolio(buildings, weather=...)` | `epsm.Building` objects |
 | Footprints and archetypes | `Portfolio.from_archetypes(items, weather=...)` | Per building: footprint, category, construction year and storeys |
-| Database stock | `Portfolio.from_stock(stock, weather=...)` | `stock = Database().stock(...)` from epsm_db |
+| Database stock | `Portfolio.from_stock(stock)` | `stock = Database().stock(...)` from epsm_db; `weather=` only to choose your own |
 | Sample dataset | `epsm.sample()` | Nothing |
 
 `from_archetypes` and `from_stock` extrude each footprint by its storey count
@@ -78,7 +78,6 @@ buildings = pd.read_csv("buildings.csv", index_col="building_id")
 stock = Database().stock(building_ids=buildings.index)
 portfolio = epsm.Portfolio.from_stock(
     stock,
-    weather="site-2022.epw",
     detail="record",
     use="measured",
     labels=buildings["name"],
@@ -163,6 +162,28 @@ as it is. Those buildings belong to that year: to run them with weather for anot
 year, build the portfolio again with that weather. `portfolio.check()` says so when the
 years differ.
 
+### The weather
+
+`from_stock(stock)` finds the weather itself. The place is the centre of the buildings.
+The year is the calendar year that covers most of the months measured in their energy
+declarations. `portfolio.assumptions` states the year and the reason. `from_archetypes`
+has no records to go by, so it always needs `weather=`.
+
+```python
+portfolio = epsm.Portfolio.from_stock(stock)                           # found for you
+portfolio = epsm.Portfolio.from_stock(stock, weather=2022)             # you choose the year
+portfolio = epsm.Portfolio.from_stock(stock, weather="site-2022.epw")  # your own file
+```
+
+The first two use [smhi2epw](https://github.com/SB-Chalmers/smhi2epw), which comes with
+`pip install "epsm[database]"`. It downloads SMHI's open data once and keeps the file in
+`~/.cache/epsm/weather`. Only the centre's coordinates are sent, rounded to about 1 km.
+
+A portfolio has one weather file. When a building lies more than 25 km from the centre,
+`from_stock` stops and asks you to make one portfolio per place. When no declaration
+gives a twelve-month period, it asks you for the year. Declarations often cover
+different periods, so one year cannot match them all.
+
 ### Warnings to read before you evaluate
 
 `portfolio.check()` says how many buildings have warnings, and its table starts with
@@ -234,14 +255,62 @@ Schools differ in this, so ask the owner when you can.
 `evaluate(["envelope", "deep"])` takes ready-made packages by name.
 `RenovationPackage.standard(id)` gives one of the ready-made packages from the
 Data renovation catalogue: `envelope`, `windows_ftx`, `deep` and `heat_pump`.
-Build your own from catalogue measure IDs:
+Build your own by picking from the list of options:
 
 ```python
-package = epsm.RenovationPackage("Walls and windows", [
-    "insulate_wall.stone_wool_100",
-    "replace_window.u_0_90",
-])
+options = epsm.renovation_options()
+options.table("wall")                    # or options.table() for all of them
+
+walls = options.pick("wall", material="stone wool", thickness_mm=100)
+windows = options.pick("window", u_value=0.90)
+
+package = epsm.RenovationPackage("Walls and windows", [walls, windows])
 ```
+
+`options.pick("ventilation", heat_recovery=0.80)` picks new ventilation by the share of
+heat it recovers. When several options match, or none, `pick` lists them so that you can be more
+specific. `has_cost` in the table says whether the catalogue has a price.
+
+Pitched and flat roofs need different measures. Put both in a list, and each building
+gets the first one that fits:
+
+```python
+attic = options.pick("attic", material="stone wool", thickness_mm=300)
+flat_roof = options.pick("roof", thickness_mm=250)
+
+package = epsm.RenovationPackage("Roof", [[attic, flat_roof]])
+```
+
+### Your own material and thickness
+
+A material gets a thickness as a layer, and the layers are added to the wall:
+
+```python
+from epsm_data import Material
+
+Material.search_boverket("hemp")
+
+hemp = Material.from_boverket("6000000201")
+gypsum = Material.from_boverket("6000000020", conductivity=0.25)
+
+lining = [
+    hemp.layer(thickness_mm=120),
+    gypsum.layer(thickness_mm=13),
+]
+walls = options.insulate("wall", lining, side="inside", service_life_years=40)
+
+package = epsm.RenovationPackage("Hemp walls", [walls])
+```
+
+List the layers from the outside to the inside of the building. Boverket gives the
+climate impact, the density and, for most insulation, the conductivity.
+[Your own material](https://github.com/SB-Chalmers/epsm_data/blob/main/docs/authoring.md#your-own-material-layer-and-renovation)
+says what is assumed and which parts you can insulate. Without `service_life_years`
+the climate total is missing, and without `cost` the investment is missing.
+
+### Measure IDs
+
+A package also takes catalogue IDs, such as `"insulate_wall.stone_wool_100"`.
 
 A list in place of one ID gives alternatives; the first that fits the building
 is used. An unknown ID is refused before anything runs, with the closest known
@@ -258,7 +327,41 @@ Your own measures are not priced, so their investment and global cost stay incom
 calendar years. Each stage gets its own row. Its energy counts from that year,
 and its materials and investment are dated to that year.
 
+## Look at a building
+
+```python
+portfolio["House A"].view()    # 3D in a notebook: drag to turn, scroll to zoom
+portfolio["House A"].plot()    # a still picture, for a paper or a shared notebook
+```
+
+In the 3D view, click a surface to see its area and construction. It needs
+`pip install "epsm_viewer[notebook]"`. A notebook exported to HTML shows it only with an
+internet connection, because Jupyter loads its widget script from the web. Use `.plot()`
+for files you share. `plot(azimuth=45)` looks from the north-east, and
+`.plot().savefig("house.png", dpi=300)` saves the picture. To show several buildings side
+by side, give each one an axis; the building's name becomes the title:
+
+```python
+from matplotlib import pyplot
+
+figure, axes = pyplot.subplots(1, 2)
+portfolio["House A"].plot(ax=axes[0])
+portfolio["House B"].plot(ax=axes[1], legend=True)
+```
+
+A shape can show which building it is, so clear the output before you share a notebook
+whose buildings are private.
+
 ## Evaluate
+
+In a notebook, `evaluate()` shows how many buildings are done. `progress=False` turns
+that off.
+
+`epsm.configure_logging()` at the top of a notebook shows a log. `from_stock` then writes
+one line per building with its type, construction year, archetype, renovation state and
+ventilation, and says what was assumed. The same sentence comes first among the choices in
+`portfolio.assumptions`. The renovation state is `existing`, as built, unless you choose
+another, because the records don't say what has been renovated.
 
 `evaluate()` runs the baseline once per building, then each package and stage,
 and assesses climate impact and cost over the period.
