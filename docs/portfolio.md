@@ -36,7 +36,7 @@ A single building works the same way: `building.check()` and
 | --- | --- | --- |
 | Buildings you authored | `Portfolio(buildings, weather=...)` | `epsm.Building` objects |
 | Footprints and archetypes | `Portfolio.from_archetypes(items, weather=...)` | Per building: footprint, category, construction year and storeys |
-| Database stock | `Portfolio.from_stock(stock, weather=...)` | `stock = Database().stock(...)` from epsm_db |
+| Database stock | `Portfolio.from_stock(stock)` | `stock = Database().stock(...)` from epsm_db; `weather=` only to choose your own |
 | Sample dataset | `epsm.sample()` | Nothing |
 
 `from_archetypes` and `from_stock` extrude each footprint by its storey count
@@ -78,7 +78,6 @@ buildings = pd.read_csv("buildings.csv", index_col="building_id")
 stock = Database().stock(building_ids=buildings.index)
 portfolio = epsm.Portfolio.from_stock(
     stock,
-    weather="site-2022.epw",
     detail="record",
     use="measured",
     labels=buildings["name"],
@@ -162,6 +161,28 @@ of the weather file, so an actual-year file for 2022 or a leap year such as 2024
 as it is. Those buildings belong to that year: to run them with weather for another
 year, build the portfolio again with that weather. `portfolio.check()` says so when the
 years differ.
+
+### The weather
+
+`from_stock(stock)` finds the weather itself. The place is the centre of the buildings.
+The year is the calendar year that covers most of the months measured in their energy
+declarations. `portfolio.assumptions` states the year and the reason. `from_archetypes`
+has no records to go by, so it always needs `weather=`.
+
+```python
+portfolio = epsm.Portfolio.from_stock(stock)                           # found for you
+portfolio = epsm.Portfolio.from_stock(stock, weather=2022)             # you choose the year
+portfolio = epsm.Portfolio.from_stock(stock, weather="site-2022.epw")  # your own file
+```
+
+The first two use [smhi2epw](https://github.com/SB-Chalmers/smhi2epw), which comes with
+`pip install "epsm[database]"`. It downloads SMHI's open data once and keeps the file in
+`~/.cache/epsm/weather`. Only the centre's coordinates are sent, rounded to about 1 km.
+
+A portfolio has one weather file. When a building lies more than 25 km from the centre,
+`from_stock` stops and asks you to make one portfolio per place. When no declaration
+gives a twelve-month period, it asks you for the year. Declarations often cover
+different periods, so one year cannot match them all.
 
 ### Warnings to read before you evaluate
 

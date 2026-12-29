@@ -26,6 +26,7 @@ from ._school_use import (
     use_notes,
     use_profile,
 )
+from ._stock_weather import weather_for_records
 from .portfolio_results import Table
 
 __all__ = ["Portfolio", "CheckReport", "building_from_archetype"]
@@ -809,7 +810,8 @@ class Portfolio(Sequence):
             ``active_dates``, and for schools ``preschool``, ``night_setpoint_c``,
             ``closed_setpoint_c`` and ``systems_run``.
         weather : epsm_core.Weather or path
-            Annual weather for every building.
+            Annual weather for every building. It must be given; only ``from_stock``
+            finds the weather itself.
         **defaults
             Values used for every building that does not give its own, such as
             ``heating="district_heat"`` or ``climate_zone="SE.Zone3"``.
@@ -837,7 +839,7 @@ class Portfolio(Sequence):
         cls,
         stock,
         *,
-        weather,
+        weather=None,
         detail="simple",
         use="normal",
         labels=None,
@@ -853,8 +855,14 @@ class Portfolio(Sequence):
             A selection such as ``Database().stock(municipality=...)``; its
             records are read for you. A list of records works too, for example
             when you have picked some out.
-        weather : epsm_core.Weather or path
-            Annual weather for every building.
+        weather : int, epsm_core.Weather or path, optional
+            Annual weather for every building. Left out, it is found from the
+            records: the place is the centre of the buildings, and the year is the
+            calendar year that covers most of the months measured in their energy
+            declarations. A year such as ``2022`` chooses the year only. Both
+            download SMHI's open data with smhi2epw the first time, which takes some
+            seconds, and send only the centre's coordinates, rounded to about 1 km.
+            A weather file or its path is used as it is.
         detail : {'simple', 'record'}, optional
             ``'simple'`` extrudes each footprint by its storey count and applies
             the Data archetype. ``'record'`` builds the detailed record model
@@ -903,9 +911,11 @@ class Portfolio(Sequence):
         ------
         ValueError
             No record could become a building, or an option has an unknown value.
+            Also when the weather cannot be found: the buildings lie more than 25 km
+            from their centre, or no energy declaration gives its period.
         TypeError
             An option does not exist for this ``detail``. Both errors list the
-            choices, and are raised before any record is read.
+            choices. Unknown options are found before any record is read.
 
         Notes
         -----
@@ -924,12 +934,9 @@ class Portfolio(Sequence):
             return cls._from_record_models(
                 stock, weather, defaults, use, names, members, own
             )
-        from epsm_core import Weather
-
-        if not isinstance(weather, Weather):
-            weather = Weather.from_epw(weather)
-        defaults.setdefault("calendar_year", weather.climate.calendar_year)
         records = _all_records(stock)
+        weather, weather_note = weather_for_records(records, weather)
+        defaults.setdefault("calendar_year", weather.climate.calendar_year)
         built, skipped, seen = [], [], set()
         for record in records:
             identifier = str(getattr(record, "building_id", "record"))
@@ -998,6 +1005,7 @@ class Portfolio(Sequence):
                     f"Geometry: footprint of record {identifier} extruded by "
                     f"{storeys} storeys",
                     *notes,
+                    *([weather_note] if weather_note else []),
                     *more,
                 ),
                 record,
@@ -1027,13 +1035,10 @@ class Portfolio(Sequence):
     @classmethod
     def _from_record_models(cls, stock, weather, overrides, use, names, members, own):
         """Detailed record models as authoring buildings, one per usable record."""
-        from epsm_core import Weather
-
         from .record_assembly import EPSMBuilding, ModelAssemblyError, ModelPolicy
 
-        if not isinstance(weather, Weather):
-            weather = Weather.from_epw(weather)
         records = _all_records(stock)
+        weather, weather_note = weather_for_records(records, weather)
         policy = ModelPolicy(operating_standard=USES[use])
         built, skipped, seen = [], [], set()
         for record in records:
@@ -1079,6 +1084,7 @@ class Portfolio(Sequence):
                     f"Geometry and systems: record model of {identifier} "
                     "(epsm.record_assembly, policy ubem_v1)",
                     *notes,
+                    *([weather_note] if weather_note else []),
                     *_given_note(own.get(identifier)),
                     *receipt.assumptions,
                     *receipt.quality,
