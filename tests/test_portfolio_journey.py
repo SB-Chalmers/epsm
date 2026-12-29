@@ -1432,3 +1432,25 @@ def test_groups_given_once_serve_every_table(street, results, weather):
         Portfolio.from_stock(
             _declared_records()[:1], weather=weather, groups={"id-9": "North"}
         )
+
+
+def test_archetype_office_needs_no_database_package(weather, monkeypatch):
+    """An office's calendar is spread weekdays, which epsm_db has no part in (#365)."""
+    import sys
+
+    for name in [n for n in sys.modules if n.split(".")[0] == "epsm_db"]:
+        monkeypatch.delitem(sys.modules, name)
+    monkeypatch.delitem(sys.modules, "epsm.record_assembly", raising=False)
+    monkeypatch.setitem(sys.modules, "epsm_db", None)
+    office = dict(
+        footprint=box(0, 0, 45, 15),
+        category="office",
+        construction_year=1972,
+        storeys=4,
+        storey_height_m=3.3,
+    )
+    portfolio = Portfolio.from_archetypes([office], weather=weather)
+    notes = portfolio.assumptions["building-1"]
+    assert any("225 weekdays spread evenly" in note for note in notes)
+    fraction = portfolio["building-1"].operation.occupancy_fraction.annual_values
+    assert sum(any(fraction[24 * n : 24 * n + 24]) for n in range(365)) == 225
