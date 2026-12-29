@@ -965,12 +965,25 @@ def _geometry(record, policy, receipt, overrides):
                 raise ValueError(
                     "storey_height_m needs the number of storeys: give storeys"
                 )
-            pitched = False
             height = float(given_height) * n
-            receipt.assumptions.append(
-                f"Component {i}: storey height {given_height:g} m given; {n:g} storeys "
-                "under a flat roof, without an attic"
-            )
+            if pitched and height <= eave + HEIGHT_TOLERANCE_M:
+                receipt.assumptions.append(
+                    f"Component {i}: storey height {given_height:g} m given; {n:g} storeys "
+                    f"fit under the recorded eaves at {eave:.1f} m, so the recorded "
+                    "pitched roof is kept"
+                )
+            else:
+                reason = (
+                    f"above the recorded eaves at {eave:.1f} m"
+                    if pitched
+                    else "and the record has no usable pitched roof"
+                )
+                pitched = False
+                receipt.assumptions.append(
+                    f"Component {i}: storey height {given_height:g} m given; {n:g} storeys "
+                    f"reach {height:.1f} m, {reason}, so they are modelled under a flat "
+                    "roof, without an attic"
+                )
         elif measured_form != "flat" and not pitched:
             receipt.assumptions.append(
                 f"Component {i}: unclear/missing-eave roof completed as compact flat roof at representative height"
