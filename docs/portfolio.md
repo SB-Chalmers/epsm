@@ -36,7 +36,7 @@ A single building works the same way: `building.check()` and
 | --- | --- | --- |
 | Buildings you authored | `Portfolio(buildings, weather=...)` | `epsm.Building` objects |
 | Footprints and archetypes | `Portfolio.from_archetypes(items, weather=...)` | Per building: footprint, category, construction year and storeys |
-| Database stock | `Portfolio.from_stock(stock, weather=...)` | `stock = Database().stock(...)` from epsm_db |
+| Database stock | `Portfolio.from_stock(stock)` | `stock = Database().stock(...)` from epsm_db; `weather=` only to choose your own |
 | Sample dataset | `epsm.sample()` | Nothing |
 
 `from_archetypes` and `from_stock` extrude each footprint by its storey count
@@ -166,7 +166,8 @@ years differ.
 
 `from_stock(stock)` finds the weather itself. The place is the centre of the buildings.
 The year is the calendar year that covers most of the months measured in their energy
-declarations. `portfolio.assumptions` states the year and the reason.
+declarations. `portfolio.assumptions` states the year and the reason. `from_archetypes`
+has no records to go by, so it always needs `weather=`.
 
 ```python
 portfolio = epsm.Portfolio.from_stock(stock)                           # found for you

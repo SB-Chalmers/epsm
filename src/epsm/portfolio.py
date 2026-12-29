@@ -810,7 +810,8 @@ class Portfolio(Sequence):
             ``active_dates``, and for schools ``preschool``, ``night_setpoint_c``,
             ``closed_setpoint_c`` and ``systems_run``.
         weather : epsm_core.Weather or path
-            Annual weather for every building.
+            Annual weather for every building. It must be given; only ``from_stock``
+            finds the weather itself.
         **defaults
             Values used for every building that does not give its own, such as
             ``heating="district_heat"`` or ``climate_zone="SE.Zone3"``.
