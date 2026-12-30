@@ -411,10 +411,12 @@ def _assess(final, evaluations, plan, stage_years, found=None, lives=None):
             energy[step] = evaluation.annual_energy()
         except ValueError as error:
             energy_gaps[step] = f"Energy: {error}"
+    model_prices = _ModelPrices.load()
     cost_settings = CostSettings.from_catalogue(
         renovations,
         currency=plan.currency,
         price_year=plan.price_year,
+        cost_model=model_prices,
         carrier_prices=prices,
         discount_rate=plan.discount_rate,
         flat_profile_for_annual_energy=True,
@@ -447,9 +449,11 @@ def _assess(final, evaluations, plan, stage_years, found=None, lives=None):
         "operating_cost": "Energy cost: ",
         "replacement_cost": "Replacement cost: ",
     }
-    rows = []
+    rows, applied = [], set()
     for row in pathway.rows:
         step, marks = row.step, row.coverage
+        applied.update(row.measure_ids)
+        modelled = model_prices.notes(applied) if model_prices else ()
         state = {part: mark["status"] for part, mark in marks.items()}
         b4_parts = {state["replacements"], state["existing_components"]}
         missing = [gap for s, gap in energy_gaps.items() if s in (0, step)]
@@ -518,7 +522,7 @@ def _assess(final, evaluations, plan, stage_years, found=None, lives=None):
                     if applies
                 ),
                 missing=tuple(dict.fromkeys(missing)),
-                assumptions=tuple(notes),
+                assumptions=(*notes, *modelled),
                 settings_id=settings_id,
             )
         )
@@ -580,6 +584,53 @@ def _fallback_steps(carbon, catalogue, renovations):
         for record in step["contributions"]
         if str(record.get("source", "")).startswith(sources)
     }
+
+
+class _ModelPrices:
+    """Data's cost model, for measures that have no example price of their own.
+
+    A measure is priced here only when the catalogue gives it no estimate at all
+    and its kind of work has a fitted calibration factor. Catalogue estimates,
+    also partial ones, are kept as they are.
+    """
+
+    def __init__(self, model):
+        self.model = model
+        self.price_year = model.price_year
+        self.used = {}
+
+    @classmethod
+    def load(cls):
+        try:
+            from epsm_data.renovation import load_cost_model
+        except ImportError:
+            return None
+        model = load_cost_model()
+        if not getattr(model, "fitted_to", None):
+            return None
+        return cls(model)
+
+    def estimate(self, candidate):
+        if candidate.cost is not None:
+            raise KeyError(candidate.candidate_id)
+        work = self.model.measures[candidate.candidate_id]["work_type"]
+        fitted = self.model.fitted_work_types
+        if fitted is not None and work not in fitted:
+            raise KeyError(candidate.candidate_id)
+        estimate = self.model.estimate(candidate)
+        self.used[candidate.candidate_id] = tuple(
+            note for note in estimate.notes if "not included" in note
+        )
+        return estimate
+
+    def notes(self, measure_ids):
+        """One sentence per measure of a row that the model priced."""
+        return tuple(
+            f"{measure} is priced from Data's cost model, which has no example "
+            "price for it"
+            + "".join(f"; {note.rstrip('.')}" for note in self.used[measure])
+            for measure in sorted(set(measure_ids) & set(self.used))
+        )
 
 
 @lru_cache(maxsize=1)

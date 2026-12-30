@@ -142,21 +142,21 @@ building. Rerun the script after a change to Data or the engines.
 
 | Assumption | Alternative | Energy per m² | Carbon total | Global cost | Shown in |
 | --- | --- | --- | --- | --- | --- |
-| Ventilation system from the era default | FTX instead of the default | −27 to −18 % | −25 to −6 % | −12 to −5 % | Row |
-| FTX heat recovery for units before 2022 | 0.80 instead of 0.60–0.75 | up to −15 % | up to −13 % | up to −7 % | Row |
+| Ventilation system from the era default | FTX instead of the default | −27 to −18 % | −24 to −6 % | −11 to −5 % | Row |
+| FTX heat recovery for units before 2022 | 0.80 instead of 0.60–0.75 | up to −15 % | up to −12 % | up to −7 % | Row |
 | Heat pump seasonal COP (Data's field average) | COP × 0.8 / × 1.2 | +25 / −17 % | up to +13 / −8 % | up to +18 / −12 % | Row |
 | Fuel boiler efficiency | 0.75 / 0.95 | +20 / −5 % | (no fuel factor) | up to +14 / −4 % | Row |
 | Sveby occupant solar shading (0.71 houses, 1.0 multi-family) | the other value | up to ±12 % | up to ±10 % | up to ±9 % | Row |
 | Climate factors held constant (Boverket) | Energimyndigheten scenarios | – | −38 to −13 % | – | Settings |
-| Energy prices held constant | × 0.75 / × 1.25 | – | – | −24 to −7 % / +7 to +24 % | Settings; price year in Row |
-| Discount rate 3 % real | 0 % / 5 % | – | – | +4 to +52 % / −22 to −3 % | Settings |
-| Cost model not calibrated | all prices ±30 % | – | – | ±8 to 14 % (baseline), ±16 to 24 % (packages) | Limit `uncalibrated costs` |
+| Energy prices held constant | × 0.75 / × 1.25 | – | – | −24 to −6 % / +6 to +24 % | Settings; price year in Row |
+| Discount rate 3 % real | 0 % / 5 % | – | – | +1 to +52 % / −22 to −2 % | Settings |
+| Cost model not calibrated | all prices ±30 % | – | – | ±8 to 14 % (baseline), ±16 to 25 % (packages) | Limit `uncalibrated costs` |
 
 **Medium** (2 to 10 %):
 
 | Assumption | Alternative | Energy per m² | Carbon total | Global cost | Shown in |
 | --- | --- | --- | --- | --- | --- |
-| Atemp as 88 % of the outline floor area | 80 % / 95 % | +4 to +6 % / −4 to −3 % | −5 to −2 % / +2 to +4 % | −4 to −2 % / +1 to +3 % | Row |
+| Atemp as 88 % of the outline floor area | 80 % / 95 % | +4 to +6 % / −4 to −3 % | −4 to −2 % / +2 to +4 % | −4 to −2 % / +1 to +3 % | Row |
 | Window share of the facade (archetype or EPSM assumption) | ±0.05 | −2 to +3 % | −8 to +8 % | −9 to +9 % (window prices scale with area) | Row |
 | Design outdoor temperature from the weather file (−11.9 °C) | −8 / −16 °C | – | up to ∓4 % (heat pump package) | up to ∓3 % | Row |
 | Ventilation F where the default is S | F | 0 to +2 % | −4 to +3 % | 0 to +3 % | Row |
@@ -199,6 +199,7 @@ from other checks:
 | Airtightness reached by window and wall work at no extra product or cost | Page | Sealing measure's impact and cost |
 | Removal of an old heat generator or ventilation unit priced from assumed hours | Row | Removal labour cost |
 | Window frames give no solar gain | Page | Solar gain through windows |
+| Measures without a public example price (roof boards, interior and basement insulation, brick facing) priced from Data's cost model, where the kind of work has a fitted factor | Row | Investment and replacement cost of those measures. The roof boards' factor is the one fitted on exterior insulation, and a new roof membrane is not in the price |
 | Ventilation units sized for homes (280 kg per 300 l/s) and ducts on a layout for homes, also in schools and offices | Page | Production and replacement impact of new ventilation; a half to a third of CO2data's default for schools and offices |
 | Energy in a row is space heating and fans; hot water, lighting and equipment are left out | Row (`energy_boundary`) | Operating carbon and energy cost totals; savings are not affected |
 | Hot water heated by the space-heating system in the energy class | Class `assumptions` | The energy performance number and possibly the class |
