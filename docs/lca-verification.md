@@ -18,7 +18,7 @@
 | Window production carbon and window payback | Swedish product declarations and two Swedish studies | Inside the range of 14 declarations, 18 % above their mean; simple payback 26 to 28 years against 30 in the Umeå case |
 | Material factors | A published house renovation with embodied carbon per measure | Within a factor of 1.7, higher for windows and lower for roof insulation and the heat pump |
 | End of life, biogenic carbon, module D | A hand calculation on the sample house | Equal |
-| Schools, preschools and an office | The same recomputation, a hand calculation and CO2data's defaults for ventilation equipment | Arithmetic equal. Roof insulation was never applied to flat roofs (epsm_data#225). Ventilation equipment is a half to a third of the Finnish default |
+| Schools, preschools and an office | The same recomputation, a hand calculation and CO2data's defaults for ventilation equipment | Arithmetic equal. Roof insulation was not applied to flat roofs of buildings made from archetypes, offices from 1960 excepted (epsm_data#225, fixed). Ventilation equipment is a half to a third of the Finnish default |
 | The facade insulation inventory | Its own price and service-life source | A gap: the render was missing. Fixed in Data |
 
 ## The recomputation
@@ -485,6 +485,17 @@ factors):
 
 The roof board saves carbon on the 1950s block and costs more than it saves on
 the other two. New windows are unchanged.
+
+Which buildings lacked the roof step before the fix:
+
+| Made with | Homes | Schools, preschools, offices before 1960 | Offices from 1960 |
+| --- | --- | --- | --- |
+| `Portfolio.from_archetypes` | no roof step | no roof step | roof step |
+| `from_stock(detail="simple")` | no roof step | no roof step | roof step |
+| `from_stock(detail="record")` | no roof step | roof step | roof step |
+
+A record model of a school or an office holds its flat roof as a roof element,
+so the roof board always fitted there and those results do not change.
 
 The 1950s block shows the other direction. Its windows have a 40-year life
 and are taken to have been renewed in 1995, so the baseline renews them again

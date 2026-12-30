@@ -66,8 +66,10 @@ Changes on `dev` since 0.8.0rc1. Physical model inputs are unchanged unless a se
 - `evaluate(workers=...)` in a script without `if __name__ == "__main__":` says what to do
   (#327).
 - The `envelope` and `deep` packages now include their roof step on flat roofs (Data's fix,
-  epsm_data#225). Their results change on the sample and on every flat-roofed building; the
-  verification, portfolio and trust pages give the new figures (#374).
+  epsm_data#225). Their results change on the sample and on flat-roofed buildings made from
+  archetypes or with `detail="simple"` (all but offices from 1960), and on record models of
+  flat-roofed homes. Record models of schools and offices already had the roof step. The
+  verification, portfolio and trust pages give the new figures (#374, #376).
 - A measure without a public example price is priced from Data's cost model when its kind
   of work has a fitted factor: roof boards, interior and basement insulation and the brick
   facing. Rows with them now have a whole cost, and their assumptions say so. The basement
