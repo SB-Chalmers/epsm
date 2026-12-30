@@ -468,6 +468,24 @@ after 40 years, the savings so far do not cover that, and the package is repaid
 for good only after 42.6 years. The paybacks in the render table above were
 computed with the old rule.
 
+### The roof step on flat roofs
+
+Both tables above were computed while the `envelope` package ran without its
+roof step on the sample: its three models have flat roofs, and no roof
+insulation was applied to a flat roof that a building holds as its top floor
+([epsm_data#225](https://github.com/SB-Chalmers/epsm_data/issues/225)). With
+the 150 mm roof board in the package, the sample gives (2027–2076, constant
+factors):
+
+| Building | Envelope: total | Saving | Carbon payback | Envelope, then heat pump in 2035 |
+| --- | --- | --- | --- | --- |
+| Single-family house, 1970s | 50.4 t | 0.4 t | 48.3 years | 18.8 years |
+| Multi-family block, 1950s | 732 t | 195 t | 12.0 years | 11.5 years |
+| Multi-family block, 1970 | 1 355 t | 154 t | 23.0 years | 15.7 years |
+
+The roof board saves carbon on the 1950s block and costs more than it saves on
+the other two. New windows are unchanged.
+
 The 1950s block shows the other direction. Its windows have a 40-year life
 and are taken to have been renewed in 1995, so the baseline renews them again
 in 2035 and 2075:
